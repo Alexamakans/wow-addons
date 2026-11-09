@@ -12,6 +12,9 @@ end
 -- Loads the named modules (files under GlobalInventory/) into a fresh ns.
 local function load(...)
     local ns = {}
+    -- Common.lua (ns.RecipeSlots) only touches the client to create its event frame.
+    CreateFrame = CreateFrame or function() return { RegisterEvent = function() end, SetScript = function() end } end
+    assert(loadfile("GlobalInventory/Common.lua"))("GlobalInventory", ns)
     for _, file in ipairs({ ... }) do
         assert(loadfile("GlobalInventory/" .. file .. ".lua"))("GlobalInventory", ns)
     end

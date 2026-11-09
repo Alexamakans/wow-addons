@@ -19,21 +19,6 @@ local SOURCE_NAMES = {
 
 local GREY, RED, GREEN = "|cff9d9d9d", "|cffff4040", "|cff40ff40"
 
--- Same selection as GlobalInventory's Craft.Slots: required, non-zero reagent slots.
-local function slotsOf(schematic)
-    local slots = {}
-    for _, slot in ipairs(schematic.reagentSlotSchematics or {}) do
-        if slot.required and slot.quantityRequired > 0 then
-            local itemIDs = {}
-            for _, reagent in ipairs(slot.reagents) do
-                if reagent.itemID then itemIDs[#itemIDs + 1] = reagent.itemID end
-            end
-            if #itemIDs > 0 then slots[#slots + 1] = { itemIDs = itemIDs, qty = slot.quantityRequired } end
-        end
-    end
-    return slots
-end
-
 local function money(copper)
     return GetMoneyString(math.floor(copper + 0.5), true)
 end
@@ -89,7 +74,6 @@ local function build()
         "TooltipBackdropTemplate")
     panel:SetWidth(WIDTH)
     panel:SetFrameStrata("HIGH")
-    panel:SetPoint("TOPLEFT", ProfessionsFrame, "TOPRIGHT", 4, 0)
     panel:Hide()
     panel.header = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     panel.header:SetPoint("TOPLEFT", PAD, -PAD)
@@ -105,6 +89,17 @@ local function hide()
     if panel then panel:Hide() end
 end
 
+-- Right of the profession window, or left of it when that would leave the screen.
+local function place()
+    panel:ClearAllPoints()
+    local right = ProfessionsFrame:GetRight()
+    if right and right + 4 + WIDTH > UIParent:GetRight() then
+        panel:SetPoint("TOPRIGHT", ProfessionsFrame, "TOPLEFT", -4, 0)
+    else
+        panel:SetPoint("TOPLEFT", ProfessionsFrame, "TOPRIGHT", 4, 0)
+    end
+end
+
 local function update()
     pending = false
     if not panel then return end
@@ -112,7 +107,7 @@ local function update()
     local group = ns.Group()
     if not group then return hide() end
     local schematic = C_TradeSkillUI.GetRecipeSchematic(recipeID, false)
-    local slots = schematic and slotsOf(schematic)
+    local slots = schematic and ns.RecipeSlots(schematic)
     if not slots or #slots == 0 then return hide() end
     local output
     if schematic.outputItemID then
@@ -147,9 +142,9 @@ local function update()
     y = y - 4
     local profitText
     if result.profit then
-        local color = result.profit >= 0 and GREEN or RED
-        local sign = result.profit < 0 and "-" or ""
-        profitText = color .. sign .. money(math.abs(result.profit)) .. "|r"
+        local profit = math.floor(result.profit + 0.5)
+        local color = profit >= 0 and GREEN or RED
+        profitText = color .. (profit < 0 and "-" or "") .. money(math.abs(profit)) .. "|r"
     else
         profitText = GREY .. "?|r"
     end
@@ -176,6 +171,7 @@ local function update()
         y = y - ROW_H
     end
     panel:SetHeight(-y + PAD)
+    place()
     panel:Show()
 end
 

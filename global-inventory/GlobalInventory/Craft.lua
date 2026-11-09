@@ -5,18 +5,9 @@ local Craft = {}
 ns.Craft = Craft
 
 -- Required, non-zero reagent slots of a C_TradeSkillUI.GetRecipeSchematic result.
+-- Resolved at call time: ns.RecipeSlots lives in Common.lua.
 function Craft.Slots(schematic)
-    local slots = {}
-    for _, slot in ipairs(schematic.reagentSlotSchematics) do
-        if slot.required and slot.quantityRequired > 0 then
-            local itemIDs = {}
-            for _, reagent in ipairs(slot.reagents) do
-                if reagent.itemID then itemIDs[#itemIDs + 1] = reagent.itemID end
-            end
-            slots[#slots + 1] = { itemIDs = itemIDs, qty = slot.quantityRequired }
-        end
-    end
-    return slots
+    return ns.RecipeSlots(schematic)
 end
 
 -- Reagent row (+x): group-owned copies of itemIDs outside the character's own bags.

@@ -48,6 +48,24 @@ function ns.TooltipItemLink(tooltip, data)
     return link, displayedID
 end
 
+-- Recipes ---------------------------------------------------------------------
+
+-- Required, non-zero reagent slots of a C_TradeSkillUI.GetRecipeSchematic result, as
+-- { {itemIDs = {...}, qty = n}, ... }. Slots without any item ID are skipped.
+function ns.RecipeSlots(schematic)
+    local slots = {}
+    for _, slot in ipairs(schematic and schematic.reagentSlotSchematics or {}) do
+        if slot.required and slot.quantityRequired > 0 then
+            local itemIDs = {}
+            for _, reagent in ipairs(slot.reagents) do
+                if reagent.itemID then itemIDs[#itemIDs + 1] = reagent.itemID end
+            end
+            if #itemIDs > 0 then slots[#slots + 1] = { itemIDs = itemIDs, qty = slot.quantityRequired } end
+        end
+    end
+    return slots
+end
+
 -- Chat ------------------------------------------------------------------------
 
 function ns.Print(msg)
