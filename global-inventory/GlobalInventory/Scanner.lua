@@ -48,7 +48,7 @@ end
 
 local function readEquipped()
     local items = {}
-    for slot = 0, 19 do
+    for slot = INVSLOT_FIRST_EQUIPPED or 1, 19 do
         local id = GetInventoryItemID("player", slot)
         if id then
             items[id] = (items[id] or 0) + (GetInventoryItemCount("player", slot) or 1)

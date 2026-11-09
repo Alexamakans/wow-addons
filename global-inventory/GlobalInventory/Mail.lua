@@ -17,12 +17,13 @@ local function recordItem(id, name, quality, icon, link)
     })
 end
 
--- Item counts from a read(a) function returning name, itemID, texture, count, quality.
+-- Item counts from a read(a) function returning name, itemID, texture, count, quality, canUse, isCurrency.
+-- Currency attachments carry a currency ID, not an item ID, so they are skipped.
 local function readAttachments(max, read, linkOf, items)
     items = items or {}
     for a = 1, max do
-        local name, id, texture, count, quality = read(a)
-        if id then
+        local name, id, texture, count, quality, _, isCurrency = read(a)
+        if id and not isCurrency then
             items[id] = (items[id] or 0) + (count or 1)
             recordItem(id, name, quality, texture, linkOf and linkOf(a))
         end

@@ -17,7 +17,7 @@ end
 
 local function onDragUpdate()
     local cx, cy = Minimap:GetCenter()
-    local scale = UIParent:GetEffectiveScale()
+    local scale = Minimap:GetEffectiveScale()
     local x, y = GetCursorPosition()
     ns.settings.minimapAngle = math.deg(math.atan2(y / scale - cy, x / scale - cx)) % 360
     place()

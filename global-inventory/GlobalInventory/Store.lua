@@ -29,6 +29,9 @@ function Store.New(data)
             for id, count in pairs(entry.items) do self:_index(id, guid, loc, count) end
         end
     end
+    for id in pairs(data.items) do
+        if not self.index[id] then data.items[id] = nil end
+    end
     return self
 end
 

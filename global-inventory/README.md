@@ -6,14 +6,14 @@ A World of Warcraft: Forever addon (interface 16001) that shows what all your ch
 
 - Bags 0–4, the reagent bag and the keyring. They are read whenever they change.
 - The bank (character bank tabs). It can only be read while the bank is open, so it is as old as your last visit.
-- Mail. It is read when the mailbox is open. Mail you send to your own characters is credited to them immediately. Returned mail is credited back to the sender.
+- Mail. It is read when the mailbox is open. Mail you send to your own characters is credited to them immediately. Returned mail is credited back to the sender. Only the mails the mailbox shows (about 50) are read. Attachments in mail beyond that are not counted until the inbox shrinks.
 - Equipped items and gold.
 
 Characters are grouped by realm ID (taken from the character GUID) plus faction. You only see characters in your own group. Nothing from another realm or faction is shown, and mail sent to those characters is ignored. Guild banks are not tracked.
 
 ## Tooltips
 
-Item tooltips get a line with the count for each character, with the location breakdown. Data older than a day shows its age, like "(3d)". Turn this off with the **Show counts in item tooltips** option.
+Item tooltips get a line with the count for each character, with the location breakdown. Bank and mail entries older than a day show their age, like "(3d)". Turn this off with the **Show counts in item tooltips** option.
 
 ## Professions
 

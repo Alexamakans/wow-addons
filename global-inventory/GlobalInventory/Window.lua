@@ -74,6 +74,7 @@ local function initRow(row, data)
         row.Icon:Hide()
         row.Name:SetPoint("LEFT", row, "LEFT", INDENT, 0)
         row.Name:SetFontObject("GameFontHighlightSmall")
+        row.Name:SetTextColor(1, 1, 1)
         row.Name:SetText(("%s  %d"):format(data.name or "?", data.total))
         row.Total:SetText("|cff999999" .. (data.text or "") .. "|r")
     end
