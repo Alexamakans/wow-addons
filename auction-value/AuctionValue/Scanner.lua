@@ -10,6 +10,8 @@ ns.Scanner = Scanner
 
 local COOLDOWN = 900 -- seconds between full scans
 local CHUNK = 500    -- auctions read per frame
+local SAVE_CHUNK = 200 -- items summarised per frame
+local TIMEOUT = 60   -- seconds a scan may wait on the client
 
 local button, ticker
 local ahOpen = false
@@ -27,7 +29,13 @@ end
 local function updateButton()
     if not button then return end
     if scan then
-        button:SetText(("Scanning… %d%%"):format(scan.percent or 0))
+        if scan.phase == "resolve" or scan.phase == "relink" then
+            button:SetText("Loading items…")
+        elseif scan.phase == "save" then
+            button:SetText("Saving…")
+        else
+            button:SetText(("Scanning… %d%%"):format(scan.percent or 0))
+        end
         button:Disable()
         return
     end
@@ -46,29 +54,36 @@ local function finish()
     updateButton()
 end
 
-local function summarize(s)
-    local byKey, any = {}, false
-    for key, list in pairs(s.lists) do
-        local stats = ns.Stats.Summarize(list)
-        if stats then byKey[key] = stats; any = true end
-    end
-    if any then ns.db:RecordScan(ns.Group(), byKey, ns.Now()) end
-    finish()
-end
-
 -- Runs fn(i) for i = from..to in chunks, one chunk per frame, then done().
 -- Stops quietly if the scan was replaced or aborted.
-local function chunked(s, from, to, fn, done)
+local function chunked(s, from, to, fn, done, size)
     local i = from
     local function step()
         if scan ~= s then return end
-        local last = math.min(i + CHUNK - 1, to)
+        local last = math.min(i + (size or CHUNK) - 1, to)
         for n = i, last do fn(n) end
         i = last + 1
         if i > to then return done() end
         C_Timer.After(0, step)
     end
     step()
+end
+
+local function summarize(s)
+    if scan ~= s then return end
+    s.phase = "save"
+    updateButton()
+    local keys = {}
+    for key in pairs(s.lists) do keys[#keys + 1] = key end
+    local byKey, any = {}, false
+    chunked(s, 1, #keys, function(n)
+        local key = keys[n]
+        local stats = ns.Stats.Summarize(s.lists[key])
+        if stats then byKey[key] = stats; any = true end
+    end, function()
+        if any then ns.db:RecordScan(ns.Group(), byKey, ns.Now()) end
+        finish()
+    end, SAVE_CHUNK)
 end
 
 local function addAuction(s, key, unit, qty)
@@ -83,6 +98,7 @@ end
 -- Third pass: the items are loaded, so read the links that were missing.
 local function relink(s)
     s.phase = "relink"
+    updateButton()
     local pending = s.pending
     chunked(s, 1, #pending, function(n)
         local p = pending[n]
@@ -95,6 +111,7 @@ end
 local function resolve(s)
     if #s.pending == 0 then return summarize(s) end
     s.phase = "resolve"
+    updateButton()
     local container = ContinuableContainer:Create()
     local seen = {}
     for _, p in ipairs(s.pending) do
@@ -140,8 +157,18 @@ function Scanner:Start()
     if not group or remaining() > 0 then return end
     scan = { phase = "waiting", percent = 0, lists = {}, pending = {} }
     ns.db:SetLastScanRequest(group, ns.Now())
+    local s = scan
     C_AuctionHouse.ReplicateItems()
     updateButton()
+    -- Give up if the client never answers or an item never loads.
+    C_Timer.After(TIMEOUT, function()
+        if scan ~= s then return end
+        if s.phase == "waiting" then
+            finish()
+        elseif s.phase == "resolve" then
+            summarize(s)
+        end
+    end)
 end
 
 local function createButton()
@@ -173,7 +200,7 @@ ns.On("AUCTION_HOUSE_CLOSED", function()
     if s then
         if s.phase == "resolve" or s.phase == "relink" then
             summarize(s)
-        else
+        elseif s.phase ~= "save" then
             finish()
         end
     end
