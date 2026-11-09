@@ -231,5 +231,47 @@ test("scanner: bank only read while open, kept after closing", function()
     eq(ns.store:Count(2589, G), 7)
 end)
 
+-- Mail ------------------------------------------------------------------------------
+local function newMail()
+    local game = { sending = {}, inbox = {}, hooks = {} }
+    _G.hooksecurefunc = function(name, fn) game.hooks[name] = fn end
+    _G.GetSendMailItem = function(a)
+        local it = game.sending[a]
+        if it then return it.name, it.id, 1, it.count, 1 end
+    end
+    local ns = { Now = function() return 100 end }
+    local handlers = {}
+    ns.On = function(event, fn) handlers[event] = fn end
+    for _, file in ipairs({ "Store", "Mail" }) do
+        assert(loadfile("GlobalInventory/" .. file .. ".lua"))("GlobalInventory", ns)
+    end
+    ns.store = newStore(game.data)
+    ns.guid, ns.group = A, G
+    return ns, game, handlers
+end
+
+test("mail: items sent to my own character appear in their mail", function()
+    local ns, game, h = newMail()
+    game.sending[1] = { id = 2589, count = 5, name = "Linen Cloth" }
+    game.hooks.SendMail("Bob")
+    h.MAIL_SEND_SUCCESS()
+    eq(ns.store:Count(2589, G), 5)
+    game.hooks.SendMail("Bob")
+    h.MAIL_FAILED(); h.MAIL_SEND_SUCCESS()
+    eq(ns.store:Count(2589, G), 5)
+end)
+
+test("mail: sending to strangers or other groups records nothing", function()
+    local ns, game, h = newMail()
+    game.sending[1] = { id = 2589, count = 5, name = "Linen Cloth" }
+    ns.store:UpdateCharacter(B, { name = "Zed", realmName = "Realm", faction = "Alliance" })
+    ns.store:UpdateCharacter(X, { name = "Bob", realmName = "Other", faction = "Alliance" })
+    for _, who in ipairs({ "Stranger", "Bob-OtherRealm" }) do
+        game.hooks.SendMail(who)
+        h.MAIL_SEND_SUCCESS()
+    end
+    eq(ns.store:Count(2589, G), 0)
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)
