@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="GLOBALINVENTORY_TOGGLE" header="GLOBALINVENTORY" category="ADDONS">
+        GlobalInventory_Toggle()
+    </Binding>
+</Bindings>

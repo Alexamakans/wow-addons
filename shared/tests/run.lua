@@ -32,6 +32,7 @@ local function client(saved)
         function f:RegisterEvent(event) self.events[event] = true end
         function f:UnregisterEvent(event) self.events[event] = nil end
         function f:GetName() return "Stub" end
+        function f:GetText() return "" end
         return f
     end
     local stubs = {
@@ -47,6 +48,7 @@ local function client(saved)
         UnitLevel = function() return 10 end,
         GetTime = function() return 0 end,
         GetMoney = function() return 0 end,
+        GetMoneyString = function(copper) return tostring(copper) end,
         UnitGUID = function() return "Player-1-00000001" end,
         UnitName = function() return "Tester" end,
         GetRealmName = function() return "Realm" end,
