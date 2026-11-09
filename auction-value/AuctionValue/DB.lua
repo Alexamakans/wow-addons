@@ -1,0 +1,127 @@
+-- The price store: per realm+faction group, per item, the current snapshot and
+-- one summary per day for the last 7 days. Pure Lua; callers pass the time.
+--
+--   data.version, data.vendor[itemID] = copper,
+--   data.groups[group] = { lastScan, lastScanRequest, items = {
+--       [key] = { cur = {l,m,h,q,t}, seen = {l,q,t}, days = { [day] = {l,m,h,q} } } } }
+local _, ns = ...
+
+local DB = {}
+DB.__index = DB
+ns.DB = DB
+
+local DAY = 86400
+local KEEP = 7 -- days kept: today-6 .. today
+
+local function dayOf(t) return math.floor(t / DAY) end
+
+function DB.New(data)
+    data.version = 1
+    data.vendor = data.vendor or {}
+    data.groups = data.groups or {}
+    return setmetatable({ data = data }, DB)
+end
+
+local function group(self, name)
+    local g = self.data.groups[name]
+    if not g then
+        g = { items = {} }
+        self.data.groups[name] = g
+    end
+    return g
+end
+
+local function pruneDays(item, today)
+    for day in pairs(item.days) do
+        if day < today - (KEEP - 1) then item.days[day] = nil end
+    end
+end
+
+function DB:RecordScan(name, byKey, t)
+    local g = group(self, name)
+    local today = dayOf(t)
+    for key, s in pairs(byKey) do
+        local item = g.items[key]
+        if not item then
+            item = { days = {} }
+            g.items[key] = item
+        end
+        item.days = item.days or {}
+        item.cur = { l = s.l, m = s.m, h = s.h, q = s.q, t = t }
+        item.days[today] = { l = s.l, m = s.m, h = s.h, q = s.q }
+        pruneDays(item, today)
+    end
+    g.lastScan = t
+end
+
+function DB:RecordSeen(name, key, low, qty, t)
+    local g = group(self, name)
+    local item = g.items[key]
+    if not item then
+        item = { days = {} }
+        g.items[key] = item
+    end
+    item.seen = { l = low, q = qty, t = t }
+end
+
+function DB:SetVendor(itemID, unit) self.data.vendor[itemID] = unit end
+function DB:Vendor(itemID) return self.data.vendor[itemID] end
+
+-- A table, "none" (the latest full scan did not list the item) or nil (never seen).
+function DB:Current(name, key)
+    local g = self.data.groups[name]
+    local item = g and g.items[key]
+    if not item then return nil end
+    local cur, seen = item.cur, item.seen
+    if not cur then
+        if not seen then return nil end
+        return { l = seen.l, q = seen.q, t = seen.t }
+    end
+    if seen and seen.t > cur.t then
+        return { l = seen.l, m = cur.m, h = cur.h, q = seen.q, t = seen.t }
+    end
+    if g.lastScan and g.lastScan > cur.t then return "none" end
+    return cur
+end
+
+-- Means of l/m/h over the days present in today-6 .. today; n = days present.
+function DB:Week(name, key, now)
+    local g = self.data.groups[name]
+    local item = g and g.items[key]
+    if not item or not item.days then return nil end
+    local today = dayOf(now)
+    local l, m, h, n = 0, 0, 0, 0
+    for day = today - (KEEP - 1), today do
+        local d = item.days[day]
+        if d then
+            l, m, h, n = l + d.l, m + d.m, h + d.h, n + 1
+        end
+    end
+    if n == 0 then return nil end
+    return { l = l / n, m = m / n, h = h / n, n = n }
+end
+
+-- Drops days and records older than 7 days, then items left empty.
+function DB:Prune(now)
+    local today, cutoff = dayOf(now), now - KEEP * DAY
+    for _, g in pairs(self.data.groups) do
+        for key, item in pairs(g.items) do
+            item.days = item.days or {}
+            pruneDays(item, today)
+            if item.cur and item.cur.t < cutoff then item.cur = nil end
+            if item.seen and item.seen.t < cutoff then item.seen = nil end
+            if not item.cur and not item.seen and next(item.days) == nil then
+                g.items[key] = nil
+            end
+        end
+    end
+end
+
+function DB:LastScanRequest(name)
+    local g = self.data.groups[name]
+    return g and g.lastScanRequest
+end
+
+function DB:SetLastScanRequest(name, t)
+    group(self, name).lastScanRequest = t
+end
