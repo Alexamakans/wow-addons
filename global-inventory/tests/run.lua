@@ -86,5 +86,19 @@ test("store: FindByName ignores case and realm suffix, stays in the group", func
     eq(store:FindByName("Xan", G), nil)
 end)
 
+-- Format ----------------------------------------------------------------------------
+test("format: breakdown", function()
+    local Format = load("Format").Format
+    local now, SEP = 1000000, " · "
+    local fresh = { loc = {
+        bags = { items = {}, time = now }, bank = { items = {}, time = now }, mail = { items = {}, time = now } } }
+    eq(Format.Breakdown({ bags = 4, bank = 8, total = 12 }, fresh, now, SEP), "bags 4 · bank 8")
+    eq(Format.Breakdown({ mail = 11, total = 11 }, fresh, now, SEP), "mail")
+    local stale = { loc = { bags = fresh.loc.bags, bank = { items = {}, time = now - 3 * 86400 } } }
+    eq(Format.Breakdown({ bags = 4, bank = 8, total = 12 }, stale, now, SEP), "bags 4 · bank 8 (3d)")
+    local noBank = { loc = { bags = fresh.loc.bags, mail = fresh.loc.mail } }
+    eq(Format.Breakdown({ bags = 4, mail = 2, total = 6 }, noBank, now, SEP), "bags 4 · mail 2")
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)
