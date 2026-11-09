@@ -71,5 +71,38 @@ test("db: week averages only present days", function()
     eq(db:Week("g", "missing", 8 * DAY), nil)
 end)
 
+local function priceDB(prices, vendor)
+    local ns = loadModules("DB", "Price")
+    local db = ns.DB.New({})
+    local byKey = {}
+    for key, med in pairs(prices) do byKey[key] = { l = med, m = med, h = med, q = 1 } end
+    db:RecordScan("g", byKey, 5 * DAY + 100)
+    for id, v in pairs(vendor or {}) do db:SetVendor(id, v) end
+    return db, ns.Price
+end
+local NOW = 5 * DAY + 200
+
+test("price: verdict ah vs vendor", function()
+    local db, P = priceDB({ a = 100, b = 40 })
+    local kind, diff = P.Verdict(db, "g", "a", 50, NOW)
+    eq(kind, "ah"); eq(diff, 45)
+    kind, diff = P.Verdict(db, "g", "b", 50, NOW)
+    eq(kind, "vendor"); eq(diff, 12)
+    eq((P.Verdict(db, "g", "a", 0, NOW)), "ahonly")
+    eq((P.Verdict(db, "g", "none", 50, NOW)), nil)
+end)
+
+test("price: recipe cost picks cheapest, flags unknown", function()
+    local db, P = priceDB({ ["1"] = 30, ["2"] = 20, ["9"] = 200 }, { [3] = 5 })
+    local slots = { { itemIDs = { 1, 2 }, qty = 2 }, { itemIDs = { 3 }, qty = 4 } }
+    local function have(id) return id == 1 and 1 or 0 end
+    local r = P.Recipe(db, "g", slots, { 9, 1, 1 }, have, "weekMed", NOW)
+    eq(r.total, 60); eq(r.toBuy, 40); eq(r.value, 190); eq(r.profit, 130); eq(r.complete, true)
+    eq(r.rows[1].unit, 20); eq(r.rows[1].have, 1)
+    db:SetVendor(3, nil)
+    r = P.Recipe(db, "g", slots, { 9, 1, 1 }, have, "weekMed", NOW)
+    eq(r.total, nil); eq(r.profit, nil); eq(r.complete, false); eq(r.rows[2].cost, nil)
+end)
+
 print(("%d passed, %d failures"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)
