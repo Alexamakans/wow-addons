@@ -100,5 +100,28 @@ test("format: breakdown", function()
     eq(Format.Breakdown({ bags = 4, mail = 2, total = 6 }, noBank, now, SEP), "bags 4 · mail 2")
 end)
 
+-- Search ----------------------------------------------------------------------------
+test("search: tiers rank exact > prefix > word-start > substring > subsequence", function()
+    local Score = load("Store", "Format", "Search").Search.Score
+    local a, b = Score("linen cloth", "Linen Cloth"), Score("linen", "Linen Cloth")
+    local c, d = Score("cloth", "Bolt of Cloth"), Score("olt", "Bolt of Cloth")
+    local e = Score("lncl", "Linen Cloth")
+    assert(a and b and c and d and e, "all match")
+    assert(a > b and b > c and c > d and d > e, "tier order")
+    eq(Score("htolc", "Linen Cloth"), nil)
+end)
+
+test("search: rows sorted by score then name", function()
+    local store, ns = newStore()
+    ns = load("Store", "Format", "Search")
+    local names = { [1] = "Linen Cloth", [2] = "Linen Bandage", [3] = "Cloth Gloves", [4] = "Wool Cloth" }
+    local items = {}
+    for id, name in pairs(names) do items[id] = 1; store:SetItemInfo(id, { name = name }) end
+    store:SetLocation(A, "bags", items, 100)
+    local rows = ns.Search.Rows(store, G, "cloth", {}, 100)
+    eq(#rows, 3)
+    eq(rows[1].name, "Cloth Gloves"); eq(rows[2].name, "Linen Cloth"); eq(rows[3].name, "Wool Cloth")
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)
