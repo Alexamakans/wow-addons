@@ -121,7 +121,8 @@ local function resolve(s)
         end
     end
     container:ContinueOnLoad(function()
-        if scan ~= s then return end
+        -- A close or the watchdog may already have moved on to saving.
+        if scan ~= s or s.phase ~= "resolve" then return end
         relink(s)
     end)
 end
