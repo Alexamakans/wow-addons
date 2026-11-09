@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: Gathering
+## Notes: Alternates Find Herbs, Find Minerals and Find Treasure automatically.
+## Author: Alexamakans
+## Version: 0.2.0
+## SavedVariables: GatheringSettings
+
+Common.lua
+Core.lua
+Tracking.lua
+Options.lua
+Commands.lua

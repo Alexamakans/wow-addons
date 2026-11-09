@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: MouseTooltip
+## Notes: Shows default-positioned tooltips at the mouse cursor.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: MouseTooltipSettings
+
+Common.lua
+Core.lua
+Options.lua
+Commands.lua

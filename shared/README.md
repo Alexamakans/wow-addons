@@ -1,0 +1,28 @@
+# Shared code
+
+`Common.lua` holds the helpers every addon in this repository uses. WoW only loads files from inside an addon's own folder, so each addon embeds a copy as `<Addon>/Common.lua`, listed first in its `.toc`.
+
+- `ns.Print`, `ns.Debug` (only while the `debug` setting is on), `ns.OnOff`, `ns.PrintHelp`: chat output, prefixed with the addon's name in `ns.COLOR` (light blue by default).
+- `ns.IsSecret(v)`: whether the game is hiding a value from addons.
+- `ns.On(event, fn)`: the event bus.
+- `ns.OnLoaded(fn)`: runs once `<Addon>Settings` is loaded into `ns.settings`. Settings from older versions are dropped and missing ones get their default from `ns.DEFAULTS`. Callbacks run in the order registered.
+- `ns.Options`: the options window (Esc → Options → AddOns). Call `Begin`, then add `Checkbox`, `Slider`, `Dropdown`, `ColorSwatch` or `Header`, then `End`. Each control is bound to a key in `ns.DEFAULTS`, and the default's type picks the setting type. `ns.Options:Open()` opens the window.
+
+An addon's `Core.lua` sets `ns.DEFAULTS` (and `ns.COLOR` if wanted) and registers anything else it saves with `ns.OnLoaded`.
+
+## Changing it
+
+Edit `shared/Common.lua`, never the copies, then copy it into every addon:
+
+```sh
+scripts/sync-shared.sh           # update the copies
+scripts/sync-shared.sh --check   # fail if any copy is out of date
+```
+
+## Tests
+
+```sh
+luajit shared/tests/run.lua   # from the repository root
+```
+
+This tests the helpers, then loads every addon from its `.toc` against a stub client. Each addon has to load, build its options window and run its slash commands without errors, and its embedded `Common.lua` has to match.

@@ -1,0 +1,213 @@
+-- luajit shared/tests/run.lua (from the repository root): Common.lua's helpers,
+-- and every addon loaded from its .toc against a permissive stub client:
+-- ADDON_LOADED, PLAYER_LOGIN, the options window and the slash commands must
+-- run without errors.
+local realPrint = print
+local passed, failed = 0, 0
+local function test(name, fn)
+    local ok, err = pcall(fn)
+    if ok then passed = passed + 1 else failed = failed + 1; realPrint("FAIL " .. name .. ": " .. tostring(err)) end
+end
+local function eq(got, want, msg)
+    if got ~= want then error((msg and msg .. ": " or "") .. "expected " .. tostring(want) .. ", got " .. tostring(got), 2) end
+end
+
+-- Anything the stubs don't define: callable, indexable, returns itself.
+local magic
+magic = setmetatable({}, {
+    __index = function() return magic end,
+    __newindex = function() end,
+    __call = function() return magic end,
+})
+
+-- A fresh client: an environment for the addon's files, its events and settings UI.
+-- saved: names of saved variables, nil until the addon creates them.
+local function client(saved)
+    local env, scripts, printed, settings = {}, {}, {}, {}
+    -- Frames get only the events they registered, as in the game.
+    local function frame()
+        local f = setmetatable({ events = {} }, { __index = function() return magic end })
+        function f:SetScript(name, fn) if name == "OnEvent" then scripts[#scripts + 1] = { frame = self, fn = fn } end end
+        function f:HookScript() end
+        function f:RegisterEvent(event) self.events[event] = true end
+        function f:UnregisterEvent(event) self.events[event] = nil end
+        function f:GetName() return "Stub" end
+        return f
+    end
+    local stubs = {
+        print = function(...) printed[#printed + 1] = table.concat({ ... }, " ") end,
+        CreateFrame = frame,
+        hooksecurefunc = function() end,
+        issecretvalue = function() return false end,
+        -- Values the addons compute with.
+        UnitLevel = function() return 10 end,
+        GetTime = function() return 0 end,
+        GetMoney = function() return 0 end,
+        InCombatLockdown = function() return false end,
+        C_SkillInfo = { GetSkillLineInfoByID = function() return nil end },
+        C_Minimap = { GetNumTrackingTypes = function() return 0 end },
+        SlashCmdList = {},
+        C_Timer = { After = function() end, NewTicker = function() return magic end },
+        Settings = {
+            VarType = { Boolean = "boolean", Number = "number", String = "string" },
+            RegisterVerticalLayoutCategory = function(name)
+                settings.category = name
+                return { GetID = function() return name end }, { AddInitializer = function() end }
+            end,
+            RegisterAddOnSetting = function(_, var, key, tbl, varType, _, default)
+                settings[key] = { var = var, varType = varType, default = default, tbl = tbl }
+                return { SetValueChangedCallback = function(_, fn) settings[key].onChange = fn end }
+            end,
+            CreateCheckbox = function() end, CreateSlider = function() end,
+            CreateDropdown = function(_, _, options) options() end, CreateColorSwatch = function() end,
+            CreateSliderOptions = function() return { SetLabelFormatter = function() end } end,
+            CreateControlTextContainer = function()
+                local data = {}
+                return { Add = function(_, v, l) data[#data + 1] = { v, l } end, GetData = function() return data end }
+            end,
+            RegisterAddOnCategory = function() settings.registered = true end,
+            OpenToCategory = function(id) settings.opened = id end,
+        },
+    }
+    stubs._G = env
+    local isSaved = {}
+    for _, name in ipairs(saved or {}) do isSaved[name] = true end
+    setmetatable(env, { __index = function(_, k)
+        if isSaved[k] then return nil end
+        if stubs[k] ~= nil then return stubs[k] end
+        if _G[k] ~= nil then return _G[k] end
+        return magic
+    end })
+    local function fire(event, ...)
+        for _, s in ipairs(scripts) do
+            if s.frame.events[event] then s.fn(s.frame, event, ...) end
+        end
+    end
+    return env, fire, printed, settings
+end
+
+local function savedVariables(dir, name)
+    for line in io.lines(dir .. "/" .. name .. ".toc") do
+        local list = line:match("^## SavedVariables:%s*(.+)$")
+        if list then
+            local names = {}
+            for v in list:gmatch("[%w_]+") do names[#names + 1] = v end
+            return names
+        end
+    end
+    return {}
+end
+
+local function loadAddon(dir, name, env, ns)
+    for line in io.lines(dir .. "/" .. name .. ".toc") do
+        if line:match("%.lua$") then
+            local chunk = assert(loadfile(dir .. "/" .. line))
+            setfenv(chunk, env)
+            chunk(name, ns)
+        end
+    end
+end
+
+-- Common.lua on its own ----------------------------------------------------------
+
+local function common(name, defaults)
+    local env, fire, printed, settings = client({ name .. "Settings" })
+    local ns = { DEFAULTS = defaults }
+    local chunk = assert(loadfile("shared/Common.lua"))
+    setfenv(chunk, env)
+    chunk(name, ns)
+    return ns, env, fire, printed, settings
+end
+
+test("settings: defaults filled in, old settings dropped, then OnLoaded in order", function()
+    local ns, env, fire = common("Demo", { a = true, b = 5 })
+    env.DemoSettings = { b = 7, gone = 1 }
+    local order = {}
+    ns.OnLoaded(function() order[#order + 1] = "first:" .. tostring(ns.settings.b) end)
+    ns.OnLoaded(function() order[#order + 1] = "second" end)
+    fire("ADDON_LOADED", "Other")
+    eq(#order, 0, "another addon loading")
+    fire("ADDON_LOADED", "Demo")
+    eq(table.concat(order, ","), "first:7,second")
+    eq(ns.settings, env.DemoSettings)
+    eq(ns.settings.a, true); eq(ns.settings.gone, nil)
+end)
+
+test("chat: prefix in the addon's colour, debug only when on", function()
+    local ns, _, fire, printed = common("Demo", { debug = false })
+    ns.COLOR = "ff0000"
+    ns.Print("hi")
+    eq(printed[1], "|cffff0000Demo:|r hi")
+    fire("ADDON_LOADED", "Demo")
+    ns.Debug("hidden")
+    eq(#printed, 1)
+    ns.settings.debug = true
+    ns.Debug("shown")
+    eq(#printed, 2)
+end)
+
+test("options: setting types follow the defaults, callbacks fire", function()
+    local ns, _, fire, _, settings = common("Demo", { on = true, size = 1.5, side = "LEFT" })
+    local changed = 0
+    ns.OnLoaded(function()
+        local o = ns.Options
+        o:Begin()
+        o:Checkbox("on", "On", "tip", function() changed = changed + 1 end)
+        o:Slider("size", "Size", "tip", 1, 3, 0.1, tostring)
+        o:Dropdown("side", "Side", { { "LEFT", "Left" } }, "tip")
+        o:End()
+    end)
+    fire("ADDON_LOADED", "Demo")
+    eq(settings.category, "Demo"); eq(settings.registered, true)
+    eq(settings.on.var, "DEMO_ON"); eq(settings.on.varType, "boolean")
+    eq(settings.size.varType, "number"); eq(settings.side.varType, "string")
+    eq(settings.on.tbl, ns.settings, "reads and writes the saved settings")
+    settings.on.onChange()
+    eq(changed, 1)
+    ns.Options:Open()
+    eq(settings.opened, "Demo")
+end)
+
+-- Every addon --------------------------------------------------------------------
+
+local ADDONS = {}
+for toc in io.popen("ls */*/*.toc"):lines() do
+    local dir, name = toc:match("^(.+)/([^/]+)%.toc$")
+    ADDONS[#ADDONS + 1] = { dir = dir, name = name }
+end
+
+test("every addon embeds the current Common.lua", function()
+    local want = io.open("shared/Common.lua"):read("*a")
+    for _, a in ipairs(ADDONS) do
+        local f = io.open(a.dir .. "/Common.lua")
+        eq(f and f:read("*a") == want, true, a.dir .. "/Common.lua (run scripts/sync-shared.sh)")
+    end
+end)
+
+for _, a in ipairs(ADDONS) do
+    test(a.name .. ": loads, builds its options and runs its commands", function()
+        local env, fire, _, settings = client(savedVariables(a.dir, a.name))
+        local ns = {}
+        loadAddon(a.dir, a.name, env, ns)
+        fire("ADDON_LOADED", a.name)
+        fire("PLAYER_LOGIN")
+        eq(type(env[a.name .. "Settings"]), "table", "saved settings")
+        eq(settings.registered, true, "options window registered")
+        for key, s in pairs(settings) do
+            if type(s) == "table" and s.var then
+                eq(ns.DEFAULTS[key] ~= nil, true, "option " .. key .. " has a default")
+                eq(s.varType, type(ns.DEFAULTS[key]), "option " .. key .. " type")
+            end
+        end
+        local commands = 0
+        for _, fn in pairs(env.SlashCmdList) do
+            commands = commands + 1
+            fn("")
+            fn("no-such-command")
+        end
+        eq(commands > 0, true, "has a slash command")
+    end)
+end
+
+realPrint(("%d passed, %d failed"):format(passed, failed))
+os.exit(failed == 0 and 0 or 1)

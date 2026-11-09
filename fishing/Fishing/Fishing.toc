@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: Fishing
+## Notes: One key to cast, apply lures and reel in. Auto-loot, splash boost and session stats.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: FishingSettings, FishingState
+
+Common.lua
+Core.lua
+Stats.lua
+Fishing.lua
+Options.lua
+Commands.lua

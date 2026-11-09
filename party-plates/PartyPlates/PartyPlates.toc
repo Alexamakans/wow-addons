@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: PartyPlates
+## Notes: Makes your party members' nameplates stand out.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: PartyPlatesSettings
+
+Common.lua
+Core.lua
+Plates.lua
+Options.lua
+Commands.lua

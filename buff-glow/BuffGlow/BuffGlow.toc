@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: BuffGlow
+## Notes: Action buttons glow when the buff they cast is missing or running out.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: BuffGlowSettings, BuffGlowData
+
+Common.lua
+Core.lua
+Glow.lua
+Options.lua
+Commands.lua

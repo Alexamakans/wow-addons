@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: ThreatPercent
+## Notes: Shows your threat on each mob as a percentage next to its nameplate.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: ThreatPercentSettings
+
+Common.lua
+Core.lua
+Threat.lua
+Options.lua
+Commands.lua

@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: RankCheck
+## Notes: Marks action bar spells that are not your highest known rank.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: RankCheckSettings
+
+Common.lua
+Core.lua
+Scanner.lua
+Options.lua
+Commands.lua

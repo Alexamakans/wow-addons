@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: TrainerPlan
+## Notes: Shows what your class trainer teaches at each level. Visit your class trainer once per class.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: TrainerPlanSettings, TrainerPlanData
+
+Common.lua
+Core.lua
+Scanner.lua
+Plan.lua
+Window.lua
+Panel.lua
+Options.lua
+Commands.lua
