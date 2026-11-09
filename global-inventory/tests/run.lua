@@ -273,5 +273,20 @@ test("mail: sending to strangers or other groups records nothing", function()
     eq(ns.store:Count(2589, G), 0)
 end)
 
+-- Professions -----------------------------------------------------------------------
+
+test("professions: reagent suffix sits after the count and never stacks", function()
+    local ns = { OnLoaded = function() end, On = function() end }
+    assert(loadfile("GlobalInventory/Professions.lua"))("GlobalInventory", ns)
+    local P = ns.Professions
+    local text = P.WithReagentSuffix("2/6 Linen Cloth", 15)
+    local count, extra, name = text:find("2/6"), text:find("(+15)", 1, true), text:find("Linen Cloth", 1, true)
+    assert(count and extra and name and count < extra and extra < name, text)
+    eq(P.WithReagentSuffix("2/6 Linen Cloth", 15), text)
+    local _, n = text:gsub("%(%+", "")
+    eq(n, 1)
+    eq(P.WithReagentSuffix("2/6 Linen Cloth", 0), "2/6 Linen Cloth")
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)
