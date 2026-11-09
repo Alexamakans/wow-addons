@@ -123,5 +123,39 @@ test("search: rows sorted by score then name", function()
     eq(rows[1].name, "Cloth Gloves"); eq(rows[2].name, "Linen Cloth"); eq(rows[3].name, "Wool Cloth")
 end)
 
+-- Craft -----------------------------------------------------------------------------
+test("craft: reagent extra counts everything but my bags and equipped", function()
+    local store, ns = newStore()
+    ns = load("Store", "Craft")
+    local id = 2589
+    store:SetLocation(A, "bags", { [id] = 2 }, 100)
+    store:SetLocation(A, "bank", { [id] = 5 }, 100)
+    store:SetLocation(B, "bags", { [id] = 10 }, 100)
+    store:SetLocation(B, "equipped", { [id] = 1 }, 100)
+    eq(ns.Craft.ReagentExtra(store, G, A, { id }), 15)
+end)
+
+test("craft: recipe extra is the bottleneck minus what I can craft now, never negative", function()
+    local store, ns = newStore()
+    ns = load("Store", "Craft")
+    local cloth, thread = 2589, 2592
+    store:SetLocation(A, "bags", { [cloth] = 10 }, 100)
+    store:SetLocation(B, "bags", { [thread] = 3 }, 100)
+    local slots = { { itemIDs = { cloth }, qty = 2 }, { itemIDs = { thread }, qty = 1 } }
+    eq(ns.Craft.RecipeExtra(store, G, slots, 1), 2)
+    eq(ns.Craft.RecipeExtra(store, G, slots, 4), 0)
+end)
+
+test("craft: optional and zero-quantity slots ignored", function()
+    local store, ns = newStore()
+    ns = load("Store", "Craft")
+    local schematic = { reagentSlotSchematics = {
+        { required = false, quantityRequired = 1, reagents = { { itemID = 2589 } } },
+        { required = true, quantityRequired = 0, reagents = { { itemID = 2592 } } },
+    } }
+    eq(#ns.Craft.Slots(schematic), 0)
+    eq(ns.Craft.RecipeExtra(store, G, ns.Craft.Slots(schematic), 0), 0)
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)
