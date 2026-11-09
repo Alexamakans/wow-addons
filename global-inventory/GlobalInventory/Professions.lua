@@ -55,18 +55,29 @@ local function decorateSlot(slot)
 end
 
 local function decorateRecipe(row, node, hideCraftableCount)
-    if hideCraftableCount or not ns.settings.recipeExtra then return end
+    if hideCraftableCount then return end
     local info = node:GetData().recipeInfo
     info = _G.Professions.GetHighestLearnedRecipe(info) or info
     local native = C_TradeSkillUI.GetCraftableCount(info.recipeID)
-    local x = ns.Craft.RecipeExtra(ns.store, ns.group, slotsFor(info.recipeID), native)
-    if x <= 0 then return end
-    row.Count:SetText((native > 0 and (" [" .. native .. "]") or "") .. " (+" .. x .. ") ")
-    row.Count:Show()
+    local x = 0
+    if ns.settings.recipeExtra then
+        x = ns.Craft.RecipeExtra(ns.store, ns.group, slotsFor(info.recipeID), native)
+    end
+    local nativeText = native > 0 and (" [" .. native .. "]") or ""
+    if x > 0 then
+        row.Count:SetText(nativeText .. " (+" .. x .. ") ")
+        row.Count:Show()
+    elseif native > 0 then
+        row.Count:SetText(nativeText .. " ")
+        row.Count:Show()
+    else
+        row.Count:Hide()
+    end
     -- Same label sizing as ProfessionsRecipeListRecipeMixin:Init.
     local rightFramesWidth = 0
     if row.LockedIcon:IsShown() then rightFramesWidth = row.LockedIcon:GetWidth() end
-    local width = row:GetWidth() - (rightFramesWidth + row.Count:GetStringWidth() + 10 + row.SkillUps:GetWidth())
+    local countWidth = row.Count:IsShown() and row.Count:GetStringWidth() or 0
+    local width = row:GetWidth() - (rightFramesWidth + countWidth + 10 + row.SkillUps:GetWidth())
     row.Label:SetWidth(row:GetWidth())
     row.Label:SetWidth(math.min(width, row.Label:GetStringWidth()))
 end
@@ -81,7 +92,9 @@ local function refresh()
     page.RecipeList.ScrollBox:ForEachFrame(function(row)
         if row.Count and row.giNode then decorateRecipe(row, row.giNode, row.giHide) end
     end)
-    for _, slot in ipairs(page.SchematicForm:GetSlots()) do decorateSlot(slot) end
+    for _, slot in ipairs(page.SchematicForm:GetSlots()) do
+        if not slot.continuableContainer:AreAnyLoadsOutstanding() then decorateSlot(slot) end
+    end
 end
 
 local installed
@@ -97,7 +110,11 @@ local function install()
     hooksecurefunc(ProfessionsReagentSlotMixin, "SetNameText", function(self, text)
         self.giBase = text
     end)
-    hooksecurefunc(ProfessionsReagentSlotMixin, "Update", decorateSlot)
+    hooksecurefunc(ProfessionsReagentSlotMixin, "Update", function(self)
+        -- Update() bails out while item loads are outstanding; leave its state alone then.
+        if self.continuableContainer:AreAnyLoadsOutstanding() then return end
+        decorateSlot(self)
+    end)
 
     ns.store:OnChange(function()
         if pending then return end
