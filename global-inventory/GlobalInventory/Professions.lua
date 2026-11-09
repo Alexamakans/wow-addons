@@ -99,6 +99,13 @@ end
 
 local installed
 
+-- Redraw soon; calls within 0.2 s share one redraw. Does nothing until the hooks are installed.
+function Professions.Refresh()
+    if not installed or pending then return end
+    pending = true
+    C_Timer.After(0.2, refresh)
+end
+
 local function install()
     if installed then return end
     installed = true
@@ -116,11 +123,7 @@ local function install()
         decorateSlot(self)
     end)
 
-    ns.store:OnChange(function()
-        if pending then return end
-        pending = true
-        C_Timer.After(0.2, refresh)
-    end)
+    ns.store:OnChange(Professions.Refresh)
 end
 
 ns.OnLoaded(function()

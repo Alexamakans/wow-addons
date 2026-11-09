@@ -9,22 +9,23 @@ end
 local function pickCharacter()
     MenuUtil.CreateContextMenu(nil, function(_, root)
         root:CreateTitle("Forget a character")
+        local any
         for _, guid in ipairs(ns.store:AllCharacters()) do
             local rec = ns.store:Char(guid)
             if guid ~= ns.guid and rec then
                 local label = (rec.name or "?") .. " — " .. (rec.realmName or "?") .. " (" .. (rec.faction or "?") .. ")"
+                any = true
                 root:CreateButton(label, function()
                     StaticPopup_Show("GLOBALINVENTORY_FORGET", label, nil, guid)
                 end)
             end
         end
+        if not any then root:CreateTitle("No other characters") end
     end)
 end
 
--- The profession window decorates itself on store changes; nudge it so the
--- (+x) options take effect at once.
 local function refreshProfessions()
-    ns.store:_changed()
+    ns.Professions.Refresh()
 end
 
 ns.OnLoaded(function()
@@ -45,7 +46,7 @@ ns.OnLoaded(function()
     o:Checkbox("tooltips", "Show counts in item tooltips",
         "Add a line to item tooltips with how many you own across your characters.")
     o:Checkbox("reagentExtra", "Show (+x) on profession reagents",
-        "Next to a reagent, show how many more copies your other characters and bank, mail and equipment hold.",
+        "Next to a reagent, show how many more copies this group owns in this character's bank and mail and in other characters' bags, bank and mail. Equipped items are not counted.",
         refreshProfessions)
     o:Checkbox("recipeExtra", "Show (+x) in the recipe list",
         "Next to a recipe, show how many more crafts your group's stock allows than this character can make.",

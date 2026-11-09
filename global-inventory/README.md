@@ -17,8 +17,8 @@ Item tooltips get a line with the count for each character, with the location br
 
 ## Professions
 
-- Reagent rows show "(+x)": how many copies the group owns outside the current character's bags and equipped items.
-- Recipe rows show "(+x)": how many more crafts the group's actual stock allows, beyond what the current character can make. Reagents sold by vendors are not assumed.
+- Reagent rows show "(+x)": how many more copies the group owns: the current character's bank and mail, plus other characters' bags, bank and mail. Equipped items are never counted.
+- Recipe rows show "(+x)": how many more crafts the group's actual stock allows, beyond what the current character can make. Reagents sold by vendors are not assumed, and equipped items are never counted.
 
 Each can be turned off in the options.
 
@@ -26,7 +26,7 @@ Each can be turned off in the options.
 
 - Fuzzy search. Exact matches rank highest, then prefix, word-start, substring and subsequence matches.
 - Click an item to expand per-character rows.
-- A footer shows the gold of every character.
+- A footer shows the group's total gold. Hover it to see each character's gold.
 - Shift-click an item to link it, ctrl-click to preview it.
 - Esc closes it.
 
