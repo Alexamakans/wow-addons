@@ -56,6 +56,8 @@ local function client(saved)
         time = os.time,
         InCombatLockdown = function() return false end,
         C_SkillInfo = { GetSkillLineInfoByID = function() return nil end },
+        Minimap = { GetWidth = function() return 140 end, GetCenter = function() return 100, 100 end },
+        GetCursorPosition = function() return 100, 100 end,
         C_Minimap = { GetNumTrackingTypes = function() return 0 end },
         SlashCmdList = {},
         C_Timer = { After = function() end, NewTicker = function() return magic end },
