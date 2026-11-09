@@ -12,6 +12,12 @@ function ns.IsSecret(v)
     return issecretvalue ~= nil and issecretvalue(v)
 end
 
+-- The realm number from a "Player-<realm>-<hex>" GUID; nil for anything else.
+function ns.RealmID(guid)
+    local id = type(guid) == "string" and guid:match("^Player%-(%d+)%-")
+    return id and tonumber(id) or nil
+end
+
 -- Chat ------------------------------------------------------------------------
 
 function ns.Print(msg)

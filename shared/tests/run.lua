@@ -134,6 +134,13 @@ local function common(name, defaults)
     return ns, env, fire, printed, settings
 end
 
+test("common: RealmID parses player GUIDs", function()
+    local ns = common("Demo", {})
+    eq(ns.RealmID("Player-6951-01214A99"), 6951)
+    eq(ns.RealmID("Creature-0-1"), nil)
+    eq(ns.RealmID(nil), nil)
+end)
+
 test("settings: defaults filled in, old settings dropped, then OnLoaded in order", function()
     local ns, env, fire = common("Demo", { a = true, b = 5 })
     env.DemoSettings = { b = 7, gone = 1 }
