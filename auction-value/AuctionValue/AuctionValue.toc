@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: AuctionValue
+## Notes: Auction house prices in item tooltips, from your own scans: lowest, median and week average, a sell-or-vendor verdict, and recipe costs.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: AuctionValueSettings, AuctionValueData
+
+Common.lua
+Core.lua
+Key.lua
+Stats.lua
+DB.lua
+Price.lua
+Scanner.lua
+Vendor.lua
+Tooltip.lua
+CraftPanel.lua
+Options.lua
+Commands.lua

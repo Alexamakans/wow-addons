@@ -1,0 +1,204 @@
+-- Auction house price capture. A full scan (C_AuctionHouse.ReplicateItems) is
+-- started from a Scan button on the auction house window, by /av scan, or
+-- automatically when the window opens. Everything it reads is processed in
+-- chunks across frames so the client never freezes, and recorded once at the end.
+-- Browse results you see while searching are recorded too ("seen" prices).
+local _, ns = ...
+
+local Scanner = {}
+ns.Scanner = Scanner
+
+local COOLDOWN = 900 -- seconds between full scans
+local CHUNK = 500    -- auctions read per frame
+
+local button, ticker
+local ahOpen = false
+-- nil when idle; otherwise the running scan:
+--   phase "waiting" (replicate requested), "read", "resolve" (loading items), "relink"
+local scan
+
+local function remaining()
+    local group = ns.Group()
+    local last = group and ns.db and ns.db:LastScanRequest(group)
+    if not last then return 0 end
+    return math.max(0, last + COOLDOWN - ns.Now())
+end
+
+local function updateButton()
+    if not button then return end
+    if scan then
+        button:SetText(("Scanning… %d%%"):format(scan.percent or 0))
+        button:Disable()
+        return
+    end
+    local left = remaining()
+    if left > 0 then
+        button:SetText(("Scan (%d:%02d)"):format(math.floor(left / 60), left % 60))
+        button:Disable()
+    else
+        button:SetText("Scan")
+        button:Enable()
+    end
+end
+
+local function finish()
+    scan = nil
+    updateButton()
+end
+
+local function summarize(s)
+    local byKey, any = {}, false
+    for key, list in pairs(s.lists) do
+        local stats = ns.Stats.Summarize(list)
+        if stats then byKey[key] = stats; any = true end
+    end
+    if any then ns.db:RecordScan(ns.Group(), byKey, ns.Now()) end
+    finish()
+end
+
+-- Runs fn(i) for i = from..to in chunks, one chunk per frame, then done().
+-- Stops quietly if the scan was replaced or aborted.
+local function chunked(s, from, to, fn, done)
+    local i = from
+    local function step()
+        if scan ~= s then return end
+        local last = math.min(i + CHUNK - 1, to)
+        for n = i, last do fn(n) end
+        i = last + 1
+        if i > to then return done() end
+        C_Timer.After(0, step)
+    end
+    step()
+end
+
+local function addAuction(s, key, unit, qty)
+    local list = s.lists[key]
+    if not list then
+        list = {}
+        s.lists[key] = list
+    end
+    list[#list + 1] = { unit = unit, qty = qty }
+end
+
+-- Third pass: the items are loaded, so read the links that were missing.
+local function relink(s)
+    s.phase = "relink"
+    local pending = s.pending
+    chunked(s, 1, #pending, function(n)
+        local p = pending[n]
+        local key = ns.Key.FromLink(C_AuctionHouse.GetReplicateItemLink(p.index))
+        if key then addAuction(s, key, p.unit, p.qty) end
+    end, function() summarize(s) end)
+end
+
+-- Second pass: wait for every item whose link was nil (one container).
+local function resolve(s)
+    if #s.pending == 0 then return summarize(s) end
+    s.phase = "resolve"
+    local container = ContinuableContainer:Create()
+    local seen = {}
+    for _, p in ipairs(s.pending) do
+        if not seen[p.itemID] then
+            seen[p.itemID] = true
+            container:AddContinuable(Item:CreateFromItemID(p.itemID))
+        end
+    end
+    container:ContinueOnLoad(function()
+        if scan ~= s then return end
+        relink(s)
+    end)
+end
+
+-- First pass: read every auction. Bid-only auctions (no buyout) are skipped.
+local function read(s)
+    s.phase = "read"
+    local n = C_AuctionHouse.GetNumReplicateItems()
+    if not n or n == 0 then return finish() end
+    chunked(s, 0, n - 1, function(i)
+        local _, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID =
+            C_AuctionHouse.GetReplicateItemInfo(i)
+        s.percent = math.floor((i + 1) / n * 100)
+        if not buyout or buyout <= 0 or not count or count <= 0 or not itemID then return end
+        local unit = buyout / count
+        local key = ns.Key.FromLink(C_AuctionHouse.GetReplicateItemLink(i))
+        if key then
+            addAuction(s, key, unit, count)
+        else
+            s.pending[#s.pending + 1] = { index = i, itemID = itemID, unit = unit, qty = count }
+        end
+    end, function()
+        s.percent = 100
+        updateButton()
+        resolve(s)
+    end)
+    updateButton()
+end
+
+function Scanner:Start()
+    if scan or not ahOpen or not ns.db then return end
+    local group = ns.Group()
+    if not group or remaining() > 0 then return end
+    scan = { phase = "waiting", percent = 0, lists = {}, pending = {} }
+    ns.db:SetLastScanRequest(group, ns.Now())
+    C_AuctionHouse.ReplicateItems()
+    updateButton()
+end
+
+local function createButton()
+    if button or not AuctionHouseFrame then return end
+    button = CreateFrame("Button", "AuctionValueScanButton", AuctionHouseFrame, "UIPanelButtonTemplate")
+    button:SetSize(100, 22)
+    -- In the title bar, just left of the close button.
+    button:SetPoint("TOPRIGHT", AuctionHouseFrame, "TOPRIGHT", -32, -3)
+    button:SetScript("OnClick", function() Scanner:Start() end)
+end
+
+ns.On("AUCTION_HOUSE_SHOW", function()
+    ahOpen = true
+    createButton()
+    updateButton()
+    if ticker then ticker:Cancel() end
+    ticker = C_Timer.NewTicker(1, updateButton)
+    C_Timer.After(1, function()
+        if ahOpen and ns.settings and ns.settings.autoScan then Scanner:Start() end
+    end)
+end)
+
+-- Replicate data may be gone once the window closes. Before the whole list has
+-- been read the scan is dropped quietly; after that, what was read is recorded.
+ns.On("AUCTION_HOUSE_CLOSED", function()
+    ahOpen = false
+    if ticker then ticker:Cancel(); ticker = nil end
+    local s = scan
+    if s then
+        if s.phase == "resolve" or s.phase == "relink" then
+            summarize(s)
+        else
+            finish()
+        end
+    end
+end)
+
+ns.On("REPLICATE_ITEM_LIST_UPDATE", function()
+    if scan and scan.phase == "waiting" then read(scan) end
+end)
+
+-- Passive capture of the prices shown while browsing.
+local function seen(results)
+    local group = ns.Group()
+    if not group or not ns.db or type(results) ~= "table" then return end
+    local now = ns.Now()
+    for _, r in ipairs(results) do
+        if r.minPrice and r.minPrice > 0 and r.itemKey then
+            ns.db:RecordSeen(group, ns.Key.Make(r.itemKey.itemID, r.itemKey.itemSuffix),
+                r.minPrice, r.totalQuantity, now)
+        end
+    end
+end
+
+ns.On("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function()
+    seen(C_AuctionHouse.GetBrowseResults())
+end)
+ns.On("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", function(added)
+    seen(added or C_AuctionHouse.GetBrowseResults())
+end)
