@@ -84,7 +84,8 @@ end)
 
 -- Builds Esc > Options > AddOns > <AddonName>. Controls read and write
 -- ns.settings directly, so slash commands and the window always agree. Call
--- Begin, add controls, then End, from an ns.OnLoaded callback.
+-- Begin, add controls, then End, from an ns.OnLoaded callback. Button is a row
+-- with no setting: onClick runs when its button is pressed.
 local Options = {}
 ns.Options = Options
 
@@ -134,6 +135,10 @@ end
 -- The colour is stored as an "AARRGGBB" hex string.
 function Options:ColorSwatch(key, label, tooltip, onChange)
     Settings.CreateColorSwatch(self.category, register(key, label, onChange), tooltip)
+end
+
+function Options:Button(label, buttonText, onClick, tooltip)
+    self.layout:AddInitializer(CreateSettingsButtonInitializer(label, buttonText, onClick, tooltip, true))
 end
 
 function Options:Open()

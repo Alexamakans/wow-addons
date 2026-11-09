@@ -37,6 +37,10 @@ local function client(saved)
     local stubs = {
         print = function(...) printed[#printed + 1] = table.concat({ ... }, " ") end,
         CreateFrame = frame,
+        CreateSettingsButtonInitializer = function(name, text, click)
+            settings.button = { name = name, text = text, click = click }
+            return {}
+        end,
         hooksecurefunc = function() end,
         issecretvalue = function() return false end,
         -- Values the addons compute with.
@@ -52,7 +56,9 @@ local function client(saved)
             VarType = { Boolean = "boolean", Number = "number", String = "string" },
             RegisterVerticalLayoutCategory = function(name)
                 settings.category = name
-                return { GetID = function() return name end }, { AddInitializer = function() end }
+                return { GetID = function() return name end }, { AddInitializer = function()
+                    settings.initializers = (settings.initializers or 0) + 1
+                end }
             end,
             RegisterAddOnSetting = function(_, var, key, tbl, varType, _, default)
                 settings[key] = { var = var, varType = varType, default = default, tbl = tbl }
@@ -166,6 +172,21 @@ test("options: setting types follow the defaults, callbacks fire", function()
     eq(changed, 1)
     ns.Options:Open()
     eq(settings.opened, "Demo")
+end)
+
+test("options: buttons are added to the layout and call back", function()
+    local ns, _, fire, _, settings = common("Demo", {})
+    local clicked = 0
+    ns.OnLoaded(function()
+        ns.Options:Begin()
+        ns.Options:Button("Forget", "Forget...", function() clicked = clicked + 1 end, "tip")
+        ns.Options:End()
+    end)
+    fire("ADDON_LOADED", "Demo")
+    eq(settings.button.name, "Forget"); eq(settings.button.text, "Forget...")
+    eq(settings.initializers, 1)
+    settings.button.click()
+    eq(clicked, 1)
 end)
 
 -- Every addon --------------------------------------------------------------------
