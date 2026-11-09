@@ -1,0 +1,90 @@
+-- Offline tests for GlobalInventory. Run: luajit tests/run.lua (from global-inventory/)
+-- Modules are pure or run against stubs; the real client is only needed for in-game checks.
+local failures, passed = 0, 0
+local function test(name, fn)
+    local ok, err = pcall(fn)
+    if ok then passed = passed + 1 else failures = failures + 1; print("FAIL " .. name .. ": " .. tostring(err)) end
+end
+local function eq(a, b, msg)
+    if a ~= b then error((msg or "") .. " expected " .. tostring(b) .. ", got " .. tostring(a), 2) end
+end
+
+-- Loads the named modules (files under GlobalInventory/) into a fresh ns.
+local function load(...)
+    local ns = {}
+    for _, file in ipairs({ ... }) do
+        assert(loadfile("GlobalInventory/" .. file .. ".lua"))("GlobalInventory", ns)
+    end
+    return ns
+end
+
+-- Store -----------------------------------------------------------------------------
+local A = "Player-6951-0000000A"
+local B = "Player-6951-0000000B"
+local H = "Player-6951-0000000C"
+local X = "Player-7000-0000000D"
+local G = "6951-Alliance"
+
+local function newStore(data)
+    local ns = load("Store")
+    local store = ns.Store.New(data or {})
+    store:UpdateCharacter(A, { name = "Alice", realmName = "Realm", faction = "Alliance", class = "MAGE" })
+    store:UpdateCharacter(B, { name = "Bob", realmName = "Realm", faction = "Alliance", class = "WARRIOR" })
+    store:UpdateCharacter(H, { name = "Hog", realmName = "Realm", faction = "Horde", class = "SHAMAN" })
+    store:UpdateCharacter(X, { name = "Xan", realmName = "Other", faction = "Alliance", class = "ROGUE" })
+    return store, ns
+end
+
+test("store: counts per location, scoped to realm + faction", function()
+    local store = newStore()
+    store:SetLocation(A, "bags", { [2589] = 4 }, 100)
+    store:SetLocation(A, "bank", { [2589] = 8 }, 100)
+    store:SetLocation(B, "mail", { [2589] = 11 }, 100)
+    store:SetLocation(H, "bags", { [2589] = 50 }, 100)
+    store:SetLocation(X, "bags", { [2589] = 60 }, 100)
+    local total, entries = store:Count(2589, G)
+    eq(total, 23)
+    eq(#entries, 2)
+    local by = {}
+    for _, e in ipairs(entries) do by[e.guid] = e end
+    eq(by[A].bags, 4); eq(by[A].bank, 8); eq(by[A].total, 12)
+    eq(by[B].mail, 11); eq(by[B].total, 11)
+    eq(by[H], nil); eq(by[X], nil)
+end)
+
+test("store: SetLocation replaces, and the index survives a reload", function()
+    local data = {}
+    local store, ns = newStore(data)
+    store:SetLocation(A, "bags", { [2589] = 4 }, 100)
+    store:SetLocation(A, "bags", { [2592] = 1 }, 200)
+    eq((store:Count(2589, G)), 0)
+    eq((store:Count(2592, G)), 1)
+    local ids = store:ItemIDs(G)
+    eq(#ids, 1); eq(ids[1], 2592)
+    local again = ns.Store.New(data)
+    eq((again:Count(2589, G)), 0)
+    eq((again:Count(2592, G)), 1)
+    eq(#again:ItemIDs(G), 1)
+end)
+
+test("store: Owned excludes equipped and the given bags", function()
+    local store = newStore()
+    store:SetLocation(A, "bags", { [2589] = 4 }, 100)
+    store:SetLocation(A, "equipped", { [2589] = 1 }, 100)
+    store:SetLocation(B, "bank", { [2589] = 3 }, 100)
+    eq(store:Owned(2589, G, A), 3)
+    eq(store:Owned(2589, G), 7)
+end)
+
+test("store: FindByName ignores case and realm suffix, stays in the group", function()
+    local store = newStore()
+    eq(store:FindByName("bob-SomeRealm", G), B)
+    eq(store:FindByName("BOB", G), B)
+    store:UpdateCharacter(H, { name = "Bob", realmName = "Realm", faction = "Horde", class = "SHAMAN" })
+    eq(store:FindByName("bob", G), B)
+    eq(store:FindByName("bob", "6951-Horde"), H)
+    eq(store:FindByName("Xan", G), nil)
+end)
+
+print(("%d passed, %d failed"):format(passed, failures))
+os.exit(failures == 0 and 0 or 1)
