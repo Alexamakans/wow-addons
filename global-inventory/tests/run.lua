@@ -157,5 +157,79 @@ test("craft: optional and zero-quantity slots ignored", function()
     eq(ns.Craft.RecipeExtra(store, G, ns.Craft.Slots(schematic), 0), 0)
 end)
 
+-- Scanner ---------------------------------------------------------------------------
+-- A simulated client: containers, bank, equipment, gold and a queued C_Timer.
+local function newGame()
+    local game = { bags = {}, bank = { [6] = {} }, bankIDs = { 6 }, equipped = {}, money = 0, timers = {} }
+    local function slots(bag)
+        local t = game.bags[bag] or game.bank[bag]
+        return t, t and t.n or 0
+    end
+    _G.Enum = { BankType = { Character = 2 } }
+    _G.C_Timer = { After = function(_, fn) game.timers[#game.timers + 1] = fn end }
+    _G.C_Bank = { FetchPurchasedBankTabIDs = function() return game.bankIDs end }
+    _G.C_Container = {
+        GetContainerNumSlots = function(bag) return (select(2, slots(bag))) end,
+        GetContainerItemInfo = function(bag, slot) return (slots(bag) or {})[slot] end,
+    }
+    _G.C_Item = { GetItemQualityByID = function() return 1 end, GetItemIconByID = function() return 1 end }
+    _G.GetInventoryItemID = function(_, slot) return game.equipped[slot] and game.equipped[slot].id end
+    _G.GetInventoryItemCount = function(_, slot) return game.equipped[slot].count end
+    _G.GetInventoryItemLink = function(_, slot) return game.equipped[slot].link end
+    _G.GetMoney = function() return game.money end
+    function game.flush()
+        local timers = game.timers
+        game.timers = {}
+        for _, fn in ipairs(timers) do fn() end
+    end
+    return game
+end
+
+local function newScanner()
+    local game = newGame()
+    local handlers = {}
+    local ns = { On = function(event, fn) handlers[event] = fn end, Now = function() return 100 end }
+    for _, file in ipairs({ "Store", "Scanner" }) do
+        assert(loadfile("GlobalInventory/" .. file .. ".lua"))("GlobalInventory", ns)
+    end
+    ns.store = ns.Store.New({})
+    ns.guid = A
+    ns.store:UpdateCharacter(A, { name = "Alice", realmName = "Realm", faction = "Alliance" })
+    return ns, game, handlers
+end
+
+test("scanner: bags include keyring and reagent bag, and nil links still count", function()
+    local ns, game, h = newScanner()
+    game.bags[0] = { n = 2, { itemID = 2589, stackCount = 5 } }
+    game.bags[5] = { n = 1, { itemID = 2592, stackCount = 3, hyperlink = "|cffffffff|Hitem:2592|h[Wool Cloth]|h|r" } }
+    game.bags[-1] = { n = 1, { itemID = 6948, stackCount = 1 } }
+    h.BAG_UPDATE(0); h.BAG_UPDATE(0)
+    eq(#game.timers, 1, "one flush per frame")
+    game.flush()
+    eq(ns.store:Count(2589, G), 5)
+    eq(ns.store:Count(2592, G), 3)
+    eq(ns.store:Count(6948, G), 1)
+    eq(ns.store:ItemInfo(2589).name, nil)
+    eq(ns.store:ItemInfo(2592).name, "Wool Cloth")
+    game.bags[0][1].hyperlink = "|cffffffff|Hitem:2589|h[Linen Cloth]|h|r"
+    h.BAG_UPDATE(0)
+    game.flush()
+    eq(ns.store:Count(2589, G), 5)
+    eq(ns.store:ItemInfo(2589).name, "Linen Cloth")
+end)
+
+test("scanner: bank only read while open, kept after closing", function()
+    local ns, game, h = newScanner()
+    game.bank[6] = { n = 1, { itemID = 2589, stackCount = 7 } }
+    h.BAG_UPDATE(6); game.flush()
+    eq(ns.store:Count(2589, G), 0)
+    h.BANKFRAME_OPENED(); game.flush()
+    eq(ns.store:Count(2589, G), 7)
+    h.BANKFRAME_CLOSED()
+    game.bank[6][1].stackCount = 1
+    h.BAG_UPDATE(6); game.flush()
+    eq(ns.store:Count(2589, G), 7)
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

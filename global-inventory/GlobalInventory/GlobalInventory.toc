@@ -1,0 +1,21 @@
+## Interface: 16001
+## Title: GlobalInventory
+## Notes: Search every character's bags, bank, mail and equipped items, and see how much of an item you own across them.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: GlobalInventorySettings, GlobalInventoryData
+
+Common.lua
+Core.lua
+Store.lua
+Format.lua
+Search.lua
+Craft.lua
+Scanner.lua
+Mail.lua
+Tooltip.lua
+Professions.lua
+Window.lua
+Minimap.lua
+Options.lua
+Commands.lua
