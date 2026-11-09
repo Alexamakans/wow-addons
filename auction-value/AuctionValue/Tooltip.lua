@@ -1,7 +1,5 @@
 -- Item tooltip price lines and the sell-or-vendor verdict: the current AH low/median/
 -- high, the 7-day averages, the verdict and, for stacks in bags, the stack's value.
--- The tooltip glue mirrors GlobalInventory/Tooltip.lua; it is a few lines, so it is
--- duplicated rather than shared.
 local _, ns = ...
 
 local LABEL = { 0.8, 0.8, 0.8 }
@@ -9,26 +7,6 @@ local WHITE = { 1, 1, 1 }
 local GREEN = { 0.2, 1, 0.2 }
 local ORANGE = { 1, 0.6, 0.1 }
 local GREY = "|cffaaaaaa"
-
-local function validTooltip(tooltip)
-    return tooltip == GameTooltip or tooltip == ItemRefTooltip
-        or tooltip == ShoppingTooltip1 or tooltip == ShoppingTooltip2
-        or tooltip == ItemRefShoppingTooltip1 or tooltip == ItemRefShoppingTooltip2
-end
-
--- Some getters hand over a link without the real item (recipes shown via a hyperlink,
--- merchant items), so the link is looked up again as Syndicator does.
-local function displayedLink(tooltip, info)
-    local _, link = TooltipUtil.GetDisplayedItem(tooltip)
-    local getter = info.getterName
-    if getter == "GetHyperlink" then
-        local _, newLink = C_Item.GetItemInfo(info.getterArgs[1])
-        link = newLink or link
-    elseif getter == "GetMerchantItem" then
-        link = GetMerchantItemLink(info.getterArgs[1]) or link
-    end
-    return link
-end
 
 -- Only bag slots give a reliable count; other tooltips return nil.
 local function stackCount(info)
@@ -64,12 +42,9 @@ end
 
 local function addLines(tooltip)
     if not (ns.settings and ns.settings.tooltips and ns.db) then return end
-    if tooltip:IsForbidden() or not validTooltip(tooltip) then return end
+    local link = ns.TooltipItemLink(tooltip)
+    if not link then return end
     local info = tooltip.processingInfo
-    -- Some tooltips (old-style addon scans) have no processing info.
-    if not info or info.excludeLines then return end
-
-    local link = displayedLink(tooltip, info)
     local key = ns.Key.FromLink(link)
     local group = ns.Group()
     if not (key and group) then return end
@@ -96,9 +71,9 @@ local function addLines(tooltip)
         local sell = link and select(11, C_Item.GetItemInfo(link))
         local verdict, diff = ns.Price.Verdict(ns.db, group, key, sell, now)
         if verdict == "ah" then
-            add(tooltip, "", "Sell on AH (+" .. money(diff) .. " each)", GREEN)
+            add(tooltip, "", diff > 0 and ("Sell on AH (+" .. money(diff) .. " each)") or "Sell on AH", GREEN)
         elseif verdict == "vendor" then
-            add(tooltip, "", "Vendor it (AH \226\136\146" .. money(diff) .. " each)", ORANGE)
+            add(tooltip, "", diff > 0 and ("Vendor it (AH \226\136\146" .. money(diff) .. " each)") or "Vendor it", ORANGE)
         elseif verdict == "ahonly" then
             add(tooltip, "", "AH only (no vendor price)", { 0.67, 0.67, 0.67 })
         end

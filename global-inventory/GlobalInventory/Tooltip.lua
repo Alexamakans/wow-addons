@@ -5,39 +5,10 @@ local _, ns = ...
 local GREY = { 0.8, 0.8, 0.8 }
 local GOLD = { 1, 0.82, 0 }
 
-local function validTooltip(tooltip)
-    return tooltip == GameTooltip or tooltip == ItemRefTooltip
-        or tooltip == ShoppingTooltip1 or tooltip == ShoppingTooltip2
-        or tooltip == ItemRefShoppingTooltip1 or tooltip == ItemRefShoppingTooltip2
-end
-
--- Some getters hand over a link without the real item (recipes shown via a hyperlink,
--- merchant items), so the link is looked up again as Syndicator does.
-local function displayedLink(tooltip, info)
-    local _, link = TooltipUtil.GetDisplayedItem(tooltip)
-    local getter = info.getterName
-    if getter == "GetHyperlink" then
-        local _, newLink = C_Item.GetItemInfo(info.getterArgs[1])
-        link = newLink or link
-    elseif getter == "GetMerchantItem" then
-        link = GetMerchantItemLink(info.getterArgs[1]) or link
-    end
-    return link
-end
-
 local function addLines(tooltip)
     if not (ns.settings and ns.settings.tooltips and ns.store) then return end
-    if tooltip:IsForbidden() or not validTooltip(tooltip) then return end
-    local info = tooltip.processingInfo
-    -- Some tooltips (old-style addon scans) have no processing info.
-    if not info or info.excludeLines then return end
-
-    local link = displayedLink(tooltip, info)
-    local itemID = link and C_Item.GetItemInfoInstant(link)
-    if not itemID then
-        local _, _, displayedID = TooltipUtil.GetDisplayedItem(tooltip)
-        itemID = displayedID
-    end
+    local link, displayedID = ns.TooltipItemLink(tooltip)
+    local itemID = link and C_Item.GetItemInfoInstant(link) or displayedID
     if not itemID then return end
 
     local total, entries = ns.store:Count(itemID, ns.group)

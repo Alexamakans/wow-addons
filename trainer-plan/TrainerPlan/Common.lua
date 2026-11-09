@@ -18,6 +18,36 @@ function ns.RealmID(guid)
     return id and tonumber(id) or nil
 end
 
+-- Tooltips ---------------------------------------------------------------------
+
+local function validTooltip(tooltip)
+    return tooltip == GameTooltip or tooltip == ItemRefTooltip
+        or tooltip == ShoppingTooltip1 or tooltip == ShoppingTooltip2
+        or tooltip == ItemRefShoppingTooltip1 or tooltip == ItemRefShoppingTooltip2
+end
+
+-- The item link of an item tooltip being post-processed, or nil when the tooltip is
+-- not one to add lines to (forbidden, not a standard item tooltip, or without
+-- processing info). Some getters hand over a link without the real item (recipes
+-- shown via a hyperlink, merchant items), so the link is looked up again as
+-- Syndicator does. The second result is the displayed item's ID, a fallback when
+-- the link is missing. The data argument is unused; the tooltip's own info is read.
+function ns.TooltipItemLink(tooltip, data)
+    if tooltip:IsForbidden() or not validTooltip(tooltip) then return nil end
+    local info = tooltip.processingInfo
+    -- Some tooltips (old-style addon scans) have no processing info.
+    if not info or info.excludeLines then return nil end
+    local _, link, displayedID = TooltipUtil.GetDisplayedItem(tooltip)
+    local getter = info.getterName
+    if getter == "GetHyperlink" then
+        local _, newLink = C_Item.GetItemInfo(info.getterArgs[1])
+        link = newLink or link
+    elseif getter == "GetMerchantItem" then
+        link = GetMerchantItemLink(info.getterArgs[1]) or link
+    end
+    return link, displayedID
+end
+
 -- Chat ------------------------------------------------------------------------
 
 function ns.Print(msg)

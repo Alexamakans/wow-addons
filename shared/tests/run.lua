@@ -141,6 +141,11 @@ test("common: RealmID parses player GUIDs", function()
     eq(ns.RealmID(nil), nil)
 end)
 
+test("common: TooltipItemLink ignores tooltips that are not whitelisted", function()
+    local ns = common("Demo", {})
+    eq(ns.TooltipItemLink({ IsForbidden = function() return false end }), nil)
+end)
+
 test("settings: defaults filled in, old settings dropped, then OnLoaded in order", function()
     local ns, env, fire = common("Demo", { a = true, b = 5 })
     env.DemoSettings = { b = 7, gone = 1 }
