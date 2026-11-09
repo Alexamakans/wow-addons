@@ -66,6 +66,7 @@ local function newFooterLine()
 end
 
 local function itemName(id)
+    if not id then return "Unknown reagent" end
     return C_Item.GetItemNameByID(id) or ("item:" .. id)
 end
 
@@ -129,7 +130,7 @@ local function update()
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, y)
         y = y - ROW_H
-        row.icon:SetTexture(C_Item.GetItemIconByID(data.itemID))
+        row.icon:SetTexture(data.itemID and C_Item.GetItemIconByID(data.itemID) or 134400) -- 134400: question mark
         row.name:SetText(itemName(data.itemID))
         local color = data.have < data.qty and RED or ""
         row.have:SetText(color .. data.have .. "/" .. data.qty .. (color ~= "" and "|r" or ""))

@@ -60,7 +60,9 @@ function ns.RecipeSlots(schematic)
             for _, reagent in ipairs(slot.reagents) do
                 if reagent.itemID then itemIDs[#itemIDs + 1] = reagent.itemID end
             end
-            if #itemIDs > 0 then slots[#slots + 1] = { itemIDs = itemIDs, qty = slot.quantityRequired } end
+            -- Kept even with no item IDs (e.g. a currency reagent), so callers treat it as
+            -- unowned and unpriced rather than silently dropping a requirement.
+            slots[#slots + 1] = { itemIDs = itemIDs, qty = slot.quantityRequired }
         end
     end
     return slots

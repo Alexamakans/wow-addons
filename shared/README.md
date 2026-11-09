@@ -6,7 +6,7 @@
 - `ns.IsSecret(v)`: whether the game is hiding a value from addons.
 - `ns.RealmID(guid)`: the realm number from a `Player-<realm>-<hex>` GUID, or nil for anything else.
 - `ns.TooltipItemLink(tooltip, data)`: for an item tooltip post-call, the displayed item link, and the displayed item ID as a second result, or nil when the tooltip should be left alone (forbidden, not one of the standard game or item-ref tooltips, or without processing info). Handles the hyperlink and merchant re-lookup.
-- `ns.RecipeSlots(schematic)`: the required, non-zero reagent slots of a `C_TradeSkillUI.GetRecipeSchematic` result as `{ {itemIDs = {...}, qty = n}, ... }`. Slots with no item IDs are skipped, and a nil schematic gives an empty list.
+- `ns.RecipeSlots(schematic)`: the required, non-zero reagent slots of a `C_TradeSkillUI.GetRecipeSchematic` result as `{ {itemIDs = {...}, qty = n}, ... }`. A required slot with no item IDs (a currency reagent, say) is kept with an empty `itemIDs`, so it counts as unowned and unpriced. A nil schematic gives an empty list.
 - `ns.On(event, fn)`: the event bus.
 - `ns.OnLoaded(fn)`: runs once `<Addon>Settings` is loaded into `ns.settings`. Settings from older versions are dropped and missing ones get their default from `ns.DEFAULTS`. Callbacks run in the order registered.
 - `ns.Options`: the options window (Esc → Options → AddOns). Call `Begin`, then add `Checkbox`, `Slider`, `Dropdown`, `ColorSwatch`, `Button` or `Header`, then `End`. `Button(label, buttonText, onClick, tooltip)` is a button row with no setting. Each control is bound to a key in `ns.DEFAULTS`, and the default's type picks the setting type. `ns.Options:Open()` opens the window.
