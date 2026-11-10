@@ -60,6 +60,13 @@ function Find.Items(store, faction, query, here)
     return rows
 end
 
+-- "/find @Name item": the player's name and the item text, or nil when the text doesn't
+-- start with @Name.
+function Find.ParseFor(text)
+    local name, rest = (text or ""):match("^@([^%s@]+)%s*(.-)%s*$")
+    return name, rest
+end
+
 -- The vendor of an item row to send the player to: the nearest one with a known
 -- position, or nil if none has one.
 function Find.Nearest(row)

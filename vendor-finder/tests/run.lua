@@ -101,5 +101,14 @@ test("find: nearest is the first vendor with a known position", function()
     eq(ns.Find.Nearest(rows[1]).name, "Far")
 end)
 
+test("find: /find @Name item", function()
+    local Find = load("Store", "Find").Find
+    local name, rest = Find.ParseFor("@Bob refreshing water ")
+    eq(name, "Bob"); eq(rest, "refreshing water")
+    name, rest = Find.ParseFor("@Bob-Realm")
+    eq(name, "Bob-Realm"); eq(rest, "")
+    eq(Find.ParseFor("water"), nil)
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

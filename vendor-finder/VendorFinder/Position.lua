@@ -4,17 +4,34 @@ local _, ns = ...
 local Position = {}
 ns.Position = Position
 
--- { mapID, x, y, continent, wx, wy } for where the player stands, or nil where the game
--- gives no position (inside most instances).
-function Position.Player()
-    local mapID = C_Map.GetBestMapForUnit("player")
+-- { mapID, x, y, continent, wx, wy } for where a unit stands, or nil where the game
+-- gives no position: inside most instances, and for anyone outside your party or raid.
+function Position.Unit(unit)
+    local mapID = C_Map.GetBestMapForUnit(unit)
     if type(mapID) ~= "number" then return nil end
-    local pos = C_Map.GetPlayerMapPosition(mapID, "player")
+    local pos = C_Map.GetPlayerMapPosition(mapID, unit)
     if not pos then return nil end
     local continent, world = C_Map.GetWorldPosFromMapPos(mapID, pos)
     if type(continent) ~= "number" or not world then return nil end
     local x, y = pos:GetXY()
     return { mapID = mapID, x = x, y = y, continent = continent, wx = world.x, wy = world.y }
+end
+
+function Position.Player()
+    return Position.Unit("player")
+end
+
+-- The party or raid unit token of the group member called name ("Name" or
+-- "Name-Realm"), or nil if nobody in the group has that name.
+function Position.GroupUnit(name)
+    if not name then return nil end
+    local short = name:match("^[^-]+"):lower()
+    local raid = IsInRaid()
+    for i = 1, GetNumGroupMembers() do
+        local unit = raid and ("raid" .. i) or ("party" .. i)
+        local n = UnitName(unit)
+        if type(n) == "string" and not ns.IsSecret(n) and n:lower() == short then return unit end
+    end
 end
 
 -- The zone (map) name for a map ID.

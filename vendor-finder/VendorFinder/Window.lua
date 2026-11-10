@@ -2,6 +2,9 @@
 -- of them, by name, before anything is typed). Click
 -- an item to list its vendors, nearest first; click a vendor to put the map waypoint on
 -- it. Rows come from Find.Items; this file only draws them.
+-- Finding for another player (/find @Name, or their right-click menu) measures from
+-- where they stand when they are in your group, and each waypoint you set is offered to
+-- them in a whisper with the map pin; you press Enter to send it.
 local _, ns = ...
 local Window = {}
 ns.Window = Window
@@ -15,6 +18,7 @@ local frame, scrollBox, searchBox
 local expanded = {} -- itemID -> true, for the session
 local target         -- npcID of the vendor the waypoint was last put on, with its name
 local status = ""
+local forPlayer      -- { name, unit }: finding on behalf of this player, or nil
 
 local function distanceText(v)
     if v.distance then return ("%d yd"):format(v.distance + 0.5) end
@@ -28,11 +32,22 @@ local function priceText(price)
     return GetMoneyString(price, true)
 end
 
-local function setWaypoint(v)
+-- Opens a whisper to the player we're finding for, with the map pin and what the vendor
+-- sells. Nothing is sent until they press Enter.
+local function share(v, itemID, itemName)
+    local pin = C_Map.GetUserWaypointHyperlink()
+    if not pin then return end
+    local _, itemLink = C_Item.GetItemInfo(itemID)
+    local text = ("%s sells %s here: %s"):format(v.name or "A vendor", itemLink or itemName or "it", pin)
+    ChatFrameUtil.SendTellWithMessage(forPlayer.name, text)
+end
+
+local function setWaypoint(v, itemID, itemName)
     local where = ns.Position.MapName(v.mapID) or "?"
     if ns.Position.SetWaypoint(v) then
         target = v.npcID
         status = ("Waypoint: %s, %s (%s)"):format(v.name or "?", where, distanceText(v))
+        if forPlayer then share(v, itemID, itemName) end
     elseif v.mapID then
         status = ("Can't put a waypoint on %s in %s."):format(v.name or "?", where)
     else
@@ -63,7 +78,7 @@ local function onRowClick(row)
         if link and HandleModifiedItemClick(link) then return end
         expanded[data.itemID] = not expanded[data.itemID] or nil
     else
-        setWaypoint(data.vendor)
+        setWaypoint(data.vendor, data.itemID, data.itemName)
     end
     Window:Refresh()
 end
@@ -140,7 +155,13 @@ local function create()
         self:StopMovingOrSizing()
         savePosition()
     end)
-    frame:SetScript("OnShow", function() Window:Refresh() end)
+    -- Typing goes straight into the search box. A whisper opened afterwards (sharing a
+    -- pin) takes the keyboard from it, since it comes later.
+    frame:SetScript("OnShow", function()
+        searchBox:SetFocus()
+        Window:Refresh()
+    end)
+    frame:SetScript("OnHide", function() setFor(nil) end)
     frame:Hide()
     table.insert(UISpecialFrames, "VendorFinderFrame") -- Esc closes it
 
@@ -176,8 +197,17 @@ local function create()
     frame.Footer:SetWordWrap(false)
 end
 
+-- Where distances are measured from, and a note when that isn't the player we're finding
+-- for (the game only gives positions for your party and raid).
+local function origin()
+    if not forPlayer then return ns.Position.Player() end
+    local pos = forPlayer.unit and ns.Position.Unit(forPlayer.unit)
+    if pos then return pos end
+    return ns.Position.Player(), ("%s isn't in your group, so distances are from you."):format(forPlayer.name)
+end
+
 local function search()
-    return ns.Find.Items(ns.store, ns.Faction(), searchBox:GetText(), ns.Position.Player())
+    return ns.Find.Items(ns.store, ns.Faction(), searchBox:GetText(), (origin()))
 end
 
 function Window:Refresh()
@@ -187,7 +217,9 @@ function Window:Refresh()
     for _, item in ipairs(items) do
         rows[#rows + 1] = { kind = "item", itemID = item.itemID, name = item.name, vendors = item.vendors }
         if expanded[item.itemID] then
-            for _, v in ipairs(item.vendors) do rows[#rows + 1] = { kind = "vendor", vendor = v } end
+            for _, v in ipairs(item.vendors) do
+                rows[#rows + 1] = { kind = "vendor", vendor = v, itemID = item.itemID, itemName = item.name }
+            end
         end
     end
     scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
@@ -197,27 +229,37 @@ function Window:Refresh()
             or "No vendors recorded yet. A vendor is remembered when you open its window.")
     end
     frame.Empty:SetShown(#rows == 0)
-    frame.Footer:SetText(status)
+    local _, note = origin()
+    frame.Footer:SetText(status ~= "" and status or note or "")
+end
+
+local function setFor(name, unit)
+    forPlayer = name and { name = name, unit = unit or ns.Position.GroupUnit(name) } or nil
+    frame:SetTitle(forPlayer and ("VendorFinder — for " .. name) or "VendorFinder")
 end
 
 function Window:Toggle()
     if not frame then create() end
+    setFor(nil)
     frame:SetShown(not frame:IsShown())
 end
 
--- Opens the window searching for query. The best match is expanded and, if the option
--- is on, the waypoint goes on its nearest vendor.
-function Window:Find(query)
+-- Opens the window searching for query, for yourself or, given forName (and the unit
+-- token when known, e.g. from a unit menu), on behalf of that player. The best match is
+-- expanded and, if the option is on, the waypoint goes on its nearest vendor. With no
+-- query, the window opens on the full list.
+function Window:Find(query, forName, forUnit)
     if not frame then create() end
+    frame:Show()
+    setFor(forName, forUnit)
     searchBox:SetText(query or "")
     status = ""
-    frame:Show()
-    local best = search()[1]
+    local best = (query or ""):match("%S") and search()[1]
     if best then
         expanded[best.itemID] = true
         local nearest = ns.Find.Nearest(best)
         if ns.settings.waypointOnFind and nearest then
-            setWaypoint(nearest)
+            setWaypoint(nearest, best.itemID, best.name)
         elseif not nearest then
             status = "None of its vendors has a known position."
         end

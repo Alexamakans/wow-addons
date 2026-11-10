@@ -12,5 +12,6 @@ Find.lua
 Position.lua
 Scanner.lua
 Window.lua
+Menu.lua
 Options.lua
 Commands.lua
