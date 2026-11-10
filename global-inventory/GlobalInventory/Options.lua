@@ -24,10 +24,6 @@ local function pickCharacter()
     end)
 end
 
-local function refreshProfessions()
-    ns.Professions.Refresh()
-end
-
 ns.OnLoaded(function()
     StaticPopupDialogs["GLOBALINVENTORY_FORGET"] = {
         text = "Forget everything GlobalInventory knows about %s?",
@@ -45,12 +41,6 @@ ns.OnLoaded(function()
         "Show the GlobalInventory button on the minimap.", function() ns.Minimap:Refresh() end)
     o:Checkbox("tooltips", "Show counts in item tooltips",
         "Add a line to item tooltips with how many you own across your characters.")
-    o:Checkbox("reagentExtra", "Show (+x) on profession reagents",
-        "Next to a reagent, show how many more copies this group owns in this character's bank and mail and in other characters' bags, bank and mail. Equipped items are not counted.",
-        refreshProfessions)
-    o:Checkbox("recipeExtra", "Show (+x) in the recipe list",
-        "Next to a recipe, show how many more crafts your group's stock allows than this character can make.",
-        refreshProfessions)
     o:Button("Forget a character", "Forget...", pickCharacter,
         "Delete everything saved about one of your other characters.")
     o:End()

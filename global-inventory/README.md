@@ -1,6 +1,6 @@
 # GlobalInventory
 
-A World of Warcraft: Forever addon (interface 16001) that shows what all your characters own: in item tooltips, in a search window and in the profession window.
+A World of Warcraft: Forever addon (interface 16001) that shows what all your characters own: in item tooltips and in a search window.
 
 ## What it tracks
 
@@ -17,10 +17,14 @@ Item tooltips get a line with the count for each character, with the location br
 
 ## Professions
 
-- Reagent rows show "(+x)": how many more copies the group owns: the current character's bank and mail, plus other characters' bags, bank and mail. Equipped items are never counted.
-- Recipe rows show "(+x)": how many more crafts the group's actual stock allows, beyond what the current character can make. Reagents sold by vendors are not assumed, and equipped items are never counted.
+The "(+x)" counts in the profession window (reagent rows and the recipe list) now come from the **CraftPlanner** addon, which reads this addon's stock through `GlobalInventoryAPI`.
 
-Each can be turned off in the options.
+## GlobalInventoryAPI
+
+A global table for other addons.
+
+- `Owned(itemID, opts)` returns how many copies the current group owns, in bags, bank and mail across your characters. Equipped items are never counted. With `opts.excludeOwnBags = true` this character's bags are left out.
+- `OnChange(fn)` calls `fn()` whenever the stored inventory changes.
 
 ## Search window
 
@@ -42,8 +46,6 @@ Esc → Options → AddOns → **GlobalInventory**.
 
 - Show minimap button.
 - Show counts in item tooltips.
-- Show (+x) on profession reagents.
-- Show (+x) in the recipe list.
 - **Forget a character** deletes everything saved about one of your other characters, after a confirmation.
 
 ## Commands

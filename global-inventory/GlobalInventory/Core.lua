@@ -5,8 +5,6 @@ ns.COLOR = "7fd4ff"
 
 ns.DEFAULTS = {
     tooltips = true,
-    reagentExtra = true,
-    recipeExtra = true,
     showMinimap = true,
     minimapAngle = 225,
     windowPoint = "CENTER",

@@ -8,13 +8,12 @@
 Common.lua
 Core.lua
 Store.lua
+API.lua
 Format.lua
 Search.lua
-Craft.lua
 Scanner.lua
 Mail.lua
 Tooltip.lua
-Professions.lua
 Window.lua
 Minimap.lua
 Options.lua

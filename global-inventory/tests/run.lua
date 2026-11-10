@@ -126,38 +126,19 @@ test("search: rows sorted by score then name", function()
     eq(rows[1].name, "Cloth Gloves"); eq(rows[2].name, "Linen Cloth"); eq(rows[3].name, "Wool Cloth")
 end)
 
--- Craft -----------------------------------------------------------------------------
-test("craft: reagent extra counts everything but my bags and equipped", function()
+-- API -------------------------------------------------------------------------------
+test("api: owned with and without my bags", function()
     local store, ns = newStore()
-    ns = load("Store", "Craft")
+    ns = load("API")
     local id = 2589
     store:SetLocation(A, "bags", { [id] = 2 }, 100)
     store:SetLocation(A, "bank", { [id] = 5 }, 100)
+    store:SetLocation(A, "equipped", { [id] = 1 }, 100)
     store:SetLocation(B, "bags", { [id] = 10 }, 100)
-    store:SetLocation(B, "equipped", { [id] = 1 }, 100)
-    eq(ns.Craft.ReagentExtra(store, G, A, { id }), 15)
-end)
-
-test("craft: recipe extra is the bottleneck minus what I can craft now, never negative", function()
-    local store, ns = newStore()
-    ns = load("Store", "Craft")
-    local cloth, thread = 2589, 2592
-    store:SetLocation(A, "bags", { [cloth] = 10 }, 100)
-    store:SetLocation(B, "bags", { [thread] = 3 }, 100)
-    local slots = { { itemIDs = { cloth }, qty = 2 }, { itemIDs = { thread }, qty = 1 } }
-    eq(ns.Craft.RecipeExtra(store, G, slots, 1), 2)
-    eq(ns.Craft.RecipeExtra(store, G, slots, 4), 0)
-end)
-
-test("craft: optional and zero-quantity slots ignored", function()
-    local store, ns = newStore()
-    ns = load("Store", "Craft")
-    local schematic = { reagentSlotSchematics = {
-        { required = false, quantityRequired = 1, reagents = { { itemID = 2589 } } },
-        { required = true, quantityRequired = 0, reagents = { { itemID = 2592 } } },
-    } }
-    eq(#ns.Craft.Slots(schematic), 0)
-    eq(ns.Craft.RecipeExtra(store, G, ns.Craft.Slots(schematic), 0), 0)
+    ns.store, ns.group, ns.guid = store, G, A
+    ns.API.Install()
+    eq(GlobalInventoryAPI.Owned(id), 17)
+    eq(GlobalInventoryAPI.Owned(id, { excludeOwnBags = true }), 15)
 end)
 
 -- Scanner ---------------------------------------------------------------------------
@@ -274,21 +255,6 @@ test("mail: sending to strangers or other groups records nothing", function()
         h.MAIL_SEND_SUCCESS()
     end
     eq(ns.store:Count(2589, G), 0)
-end)
-
--- Professions -----------------------------------------------------------------------
-
-test("professions: reagent suffix sits after the count and never stacks", function()
-    local ns = { OnLoaded = function() end, On = function() end }
-    assert(loadfile("GlobalInventory/Professions.lua"))("GlobalInventory", ns)
-    local P = ns.Professions
-    local text = P.WithReagentSuffix("2/6 Linen Cloth", 15)
-    local count, extra, name = text:find("2/6"), text:find("(+15)", 1, true), text:find("Linen Cloth", 1, true)
-    assert(count and extra and name and count < extra and extra < name, text)
-    eq(P.WithReagentSuffix("2/6 Linen Cloth", 15), text)
-    local _, n = text:gsub("%(%+", "")
-    eq(n, 1)
-    eq(P.WithReagentSuffix("2/6 Linen Cloth", 0), "2/6 Linen Cloth")
 end)
 
 print(("%d passed, %d failed"):format(passed, failures))
