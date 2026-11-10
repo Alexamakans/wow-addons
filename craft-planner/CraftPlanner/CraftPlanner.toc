@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: CraftPlanner
+## Notes: Prices, a buy/craft tree and "(+x)" counts in the profession window.
+## Author: Alexamakans
+## Version: 0.1.0
+## OptionalDeps: AuctionValue, GlobalInventory
+## SavedVariables: CraftPlannerSettings, CraftPlannerData
+
+Common.lua
+Core.lua
+Recipes.lua
+Plan.lua
+Extra.lua
+Options.lua

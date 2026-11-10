@@ -1,0 +1,133 @@
+-- Offline tests for CraftPlanner. Run: lua tests/run.lua (from craft-planner/)
+-- The core modules are pure; the real client is only needed for in-game checks.
+local failures, passed = 0, 0
+local function test(name, fn)
+    local ok, err = pcall(fn)
+    if ok then passed = passed + 1 else failures = failures + 1; print("FAIL " .. name .. ": " .. tostring(err)) end
+end
+local function eq(a, b, msg)
+    if a ~= b then error((msg or "") .. " expected " .. tostring(b) .. ", got " .. tostring(a), 2) end
+end
+
+-- Loads the named modules (files under CraftPlanner/) into a fresh ns.
+local function load(...)
+    local ns = {}
+    CreateFrame = CreateFrame or function() return { RegisterEvent = function() end, SetScript = function() end } end
+    assert(loadfile("CraftPlanner/Common.lua"))("CraftPlanner", ns)
+    for _, file in ipairs({ ... }) do
+        assert(loadfile("CraftPlanner/" .. file .. ".lua"))("CraftPlanner", ns)
+    end
+    return ns
+end
+
+local A, B, X = "Player-6951-0000000A", "Player-6951-0000000B", "Player-7000-0000000D"
+local G = "6951-Alliance"
+
+test("recipes: For prefers my recipe, else lowest id in group, else nil", function()
+    local ns = load("Recipes")
+    local data = {}
+    local store = ns.Recipes.New(data)
+    store:SetChar(A, { name = "Alice", realm = "Realm", group = G })
+    store:SetChar(B, { name = "Bob", realm = "Realm", group = G })
+    store:SetChar(X, { name = "Xan", realm = "Other", group = "7000-Alliance" })
+    store:Record(B, 20, { output = 5, qmin = 1, qmax = 1, slots = {}, skillLine = 1 })
+    store:Record(X, 10, { output = 5, qmin = 1, qmax = 1, slots = {}, skillLine = 1 })
+    local recipe, mine, crafter = store:For(5, G, A)
+    eq(recipe.recipeID, 20); eq(mine, false); eq(crafter, "Bob")
+    store:Record(A, 30, { output = 5, qmin = 1, qmax = 1, slots = {}, skillLine = 1 })
+    recipe, mine = store:For(5, G, A)
+    eq(recipe.recipeID, 30); eq(mine, true)
+    eq(store:For(6, G, A), nil)
+    store:SetCraft(5, true)
+    eq(store:IsCraft(5), true)
+    store:SetCraft(5, false)
+    eq(data.craft[5], nil)
+    -- a reload rebuilds byOutput from the saved tables
+    eq(ns.Recipes.New(data):For(5, G, A).recipeID, 30)
+end)
+
+-- ctx from plain tables. recipes[item] = { qmin, qmax, slots }; crafting = set of itemIDs.
+local function ctxOf(recipes, crafting, prices, bags)
+    return {
+        recipeFor = function(id) return recipes[id], true end,
+        isCraft = function(id) return crafting[id] == true end,
+        buy = function(id) return prices[id] end,
+        have = function(id) return (bags or {})[id] or 0 end,
+        maxDepth = 4,
+    }
+end
+
+local topSlots = { { itemIDs = { 1 }, qty = 2 }, { itemIDs = { 2 }, qty = 1 } }
+local yield2 = { [1] = { qmin = 2, qmax = 2, slots = { { itemIDs = { 3 }, qty = 3 } } } }
+local prices = { [1] = 100, [2] = 10, [3] = 20 }
+
+test("plan: buy vs craft cost, fractional yield", function()
+    local ns = load("Plan")
+    local plan = ns.Plan.Build(ctxOf(yield2, {}, prices), topSlots)
+    eq(plan.cost, 210); eq(plan.complete, true)
+    plan = ns.Plan.Build(ctxOf(yield2, { [1] = true }, prices), topSlots)
+    local row = plan.rows[1]
+    eq(row.mode, "craft"); eq(row.unit, 30)
+    eq(row.children[1].amount, 3); eq(row.children[1].cost, 60)
+    eq(plan.cost, 70)
+end)
+
+test("plan: cycles and depth cap price as buy, unknown propagates", function()
+    local ns = load("Plan")
+    local recipes = {
+        [1] = { qmin = 1, qmax = 1, slots = { { itemIDs = { 2 }, qty = 1 } } },
+        [2] = { qmin = 1, qmax = 1, slots = { { itemIDs = { 1 }, qty = 1 } } },
+    }
+    local plan = ns.Plan.Build(ctxOf(recipes, { [1] = true, [2] = true }, { [1] = 7, [2] = 9 }),
+        { { itemIDs = { 1 }, qty = 1 } })
+    local inner = plan.rows[1].children[1].children[1]
+    eq(inner.itemID, 1); eq(inner.mode, "buy"); eq(inner.canCraft, true)
+    eq(plan.cost, 7)
+
+    local chain, crafting = {}, {}
+    for i = 1, 6 do
+        chain[i] = { qmin = 1, qmax = 1, slots = { { itemIDs = { i + 1 }, qty = 1 } } }
+        crafting[i] = true
+    end
+    plan = ns.Plan.Build(ctxOf(chain, crafting, { [7] = 5 }), { { itemIDs = { 1 }, qty = 1 } })
+    local depth, node = 0, plan.rows[1]
+    while node do
+        if node.mode == "craft" then assert(node.depth <= 4, "craft below cap") end
+        depth = node.depth
+        node = node.children and node.children[1]
+    end
+    eq(depth, 5)
+
+    plan = ns.Plan.Build(ctxOf({}, {}, { [1] = 100 }), topSlots)
+    eq(plan.cost, nil); eq(plan.complete, false)
+end)
+
+test("plan: to-buy uses bags first and whole crafts", function()
+    local ns = load("Plan")
+    local ctx = ctxOf(yield2, { [1] = true }, prices, { [1] = 3 })
+    local plan = ns.Plan.Build(ctx, topSlots)
+    eq(ns.Plan.ToBuy(ctx, plan, 3), 150)
+    eq(ns.Plan.CraftsNeeded(6, 3, 2), 2)
+    eq(ns.Plan.CraftsNeeded(4, 9, 1), 1)
+    eq(ns.Plan.Value(100, 1, 3), 190)
+end)
+
+test("extra: reagent and recipe extra, suffix after the count", function()
+    local ns = load("Extra")
+    local E = ns.Extra
+    local cloth, thread = 2589, 2592
+    local stock = { [cloth] = 15, [thread] = 3 }
+    local owned = function(id) return stock[id] or 0 end
+    eq(E.ReagentExtra(owned, { cloth }), 15)
+    local slots = { { itemIDs = { cloth }, qty = 2 }, { itemIDs = { thread }, qty = 1 } }
+    eq(E.RecipeExtra(owned, slots, 1), 2)
+    eq(E.RecipeExtra(owned, slots, 4), 0)
+    eq(E.RecipeExtra(owned, {}, 0), 0)
+    local text = E.WithReagentSuffix("2/6 Linen Cloth", 15)
+    local count, extra, name = text:find("2/6"), text:find("(+15)", 1, true), text:find("Linen Cloth", 1, true)
+    assert(count and extra and name and count < extra and extra < name, text)
+    eq(E.WithReagentSuffix("2/6 Linen Cloth", 0), "2/6 Linen Cloth")
+end)
+
+print(("%d passed, %d failed"):format(passed, failures))
+os.exit(failures == 0 and 0 or 1)
