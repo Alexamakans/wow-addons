@@ -10,8 +10,8 @@ ns.OnLoaded(function()
     o:Begin()
     o:Checkbox("tooltips", "Show auction values in item tooltips",
         "Add the current and 7-day auction prices to item tooltips.")
-    o:Checkbox("verdict", "Show keep-or-vendor advice",
-        "Compare the auction median, after the 5% cut, with the vendor sell price.")
+    o:Checkbox("verdict", "Show \"Vendor it\" hint",
+        "Mark items whose vendor sell price beats the auction median after the 5% cut.")
     o:Checkbox("autoScan", "Scan automatically when the auction house opens",
         "Start a full scan when you open the auction house, if the scan cooldown is over.")
     o:Checkbox("craftPanel", "Show reagent costs in the profession window",

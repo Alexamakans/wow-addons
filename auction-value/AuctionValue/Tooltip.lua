@@ -1,10 +1,9 @@
 -- Item tooltip price lines and the sell-or-vendor verdict: the current AH low/median/
--- high, the 7-day averages, the verdict and, for stacks in bags, the stack's value.
+-- high, the 7-day averages, a "Vendor it" hint and, for stacks in bags, the stack's value.
 local _, ns = ...
 
 local LABEL = { 0.8, 0.8, 0.8 }
 local WHITE = { 1, 1, 1 }
-local GREEN = { 0.2, 1, 0.2 }
 local ORANGE = { 1, 0.6, 0.1 }
 local GREY = "|cffaaaaaa"
 
@@ -66,19 +65,11 @@ local function addLines(tooltip)
         add(tooltip, "AH 7d", triple(week.l, week.m, week.h) .. GREY .. "  (" .. week.n .. "d)|r")
     end
 
-    if ns.settings.verdict then
-        -- GetItemInfo returns nothing before the item is cached: no verdict then.
-        local verdict, diff
-        if C_Item.GetItemInfo(link) then
-            local sell = select(11, C_Item.GetItemInfo(link))
-            verdict, diff = ns.Price.Verdict(ns.db, group, key, sell, now)
-        end
-        if verdict == "ah" then
-            add(tooltip, "", diff > 0 and ("Sell on AH (+" .. money(diff) .. " each)") or "Sell on AH", GREEN)
-        elseif verdict == "vendor" then
-            add(tooltip, "", diff > 0 and ("Vendor it (AH \226\136\146" .. money(diff) .. " each)") or "Vendor it", ORANGE)
-        elseif verdict == "ahonly" then
-            add(tooltip, "", "AH only (no vendor price)", { 0.67, 0.67, 0.67 })
+    -- Only flag the case where vendoring beats the AH; the price lines say the rest.
+    if ns.settings.verdict and C_Item.GetItemInfo(link) then
+        local sell = select(11, C_Item.GetItemInfo(link))
+        if ns.Price.Verdict(ns.db, group, key, sell, now) == "vendor" then
+            add(tooltip, "", "Vendor it", ORANGE)
         end
     end
 

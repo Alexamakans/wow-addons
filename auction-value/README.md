@@ -25,7 +25,7 @@ Item tooltips get these lines:
 
 - **AH now**: low / med / high from the latest scan, with its age and the quantity on sale. For an item only seen while browsing, only the low is known.
 - **AH 7d**: the 7-day low / med / high.
-- A verdict, using the 7-day median (or the current median if there is no history). The auction house takes a 5% cut, so the median is multiplied by 0.95 and compared with the item's vendor sell price. It reads "Sell on AH" with the gain per item, or "Vendor it" with the loss per item if sold on the AH. Items with no sell price show "AH only (no vendor price)".
+- A verdict, using the 7-day median (or the current median if there is no history). The auction house takes a 5% cut, so the median is multiplied by 0.95 and compared with the item's vendor sell price. A short "Vendor it" line appears only when vendoring pays more; otherwise nothing is added.
 - **AH stack ×n**: the value of the stack, only for items in your bags and only if the stack holds more than one.
 
 Tooltips and the verdict can each be turned off.
