@@ -173,6 +173,12 @@ test("plan: crafts along a sub-row use the to-buy shortfall", function()
     plan = ns.Plan.Build(ctx, { { itemIDs = { 2 }, qty = 3 } })
     eq(ns.Plan.CraftsFor(ctx, plan, plan.rows[1].children[1], 1), 3)
     eq(ns.Plan.CraftsFor(ctx, plan, plan.rows[1], 1), 3)
+    -- A reagent set to buy still has the crafts its shortfall would take: 3 B, 1 in bags.
+    ctx = ctxOf(recipes, {}, { [2] = 5 }, { [2] = 1 })
+    plan = ns.Plan.Build(ctx, { { itemIDs = { 2 }, qty = 3 } })
+    eq(plan.rows[1].mode, "buy")
+    eq(ns.Plan.CraftsFor(ctx, plan, plan.rows[1], 1), 2)
+    eq(ns.Plan.ToBuy(ctx, plan, 1), 10)
 end)
 
 test("plan: qmin guard, ceil epsilon, top output seeds the cycle path", function()

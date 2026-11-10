@@ -124,8 +124,9 @@ end
 
 local listeners = {}
 
--- fn(node, topRecipeID, crafts, plan, ctx) runs when a row or sub-row set to craft is
--- clicked; plan and ctx are the open recipe's, for Plan.CraftsFor.
+-- fn(node, topRecipeID, crafts, plan, ctx) runs when a reagent slot, its price overlay or a
+-- sub-row is clicked and this character knows a recipe for it (set to craft or buy); plan
+-- and ctx are the open recipe's, for Plan.CraftsFor.
 function Reagents.OnRowClick(fn)
     listeners[#listeners + 1] = fn
 end
@@ -154,8 +155,13 @@ end
 
 local currentRecipeID, currentPlan, currentCtx
 
+-- Whether clicking the node opens its recipe.
+local function navigable(node)
+    return node ~= nil and node.recipe ~= nil and node.mine == true
+end
+
 local function rowClicked(node)
-    if not (node and node.mode == "craft") then return end
+    if not navigable(node) then return end
     local crafts = Reagents.Crafts()
     for _, fn in ipairs(listeners) do fn(node, currentRecipeID, crafts, currentPlan, currentCtx) end
 end
@@ -171,6 +177,26 @@ local function ctx(output)
 end
 
 -- Frames ------------------------------------------------------------------------------
+
+-- Blizzard's slot buttons -> the node drawn for them. Blizzard replaces the buttons' OnClick
+-- on every Init but never sets OnMouseUp, so that is hooked once per button.
+local slotNodes = setmetatable({}, { __mode = "k" })
+local hookedButtons = setmetatable({}, { __mode = "k" })
+
+local function slotMouseUp(button, mouse)
+    if mouse ~= "LeftButton" or IsModifiedClick() or not button:IsMouseOver() then return end
+    rowClicked(slotNodes[button])
+end
+
+local function hookSlot(slot, node)
+    local button = slot.Button
+    if not button then return end
+    slotNodes[button] = node
+    if not hookedButtons[button] then
+        hookedButtons[button] = true
+        button:HookScript("OnMouseUp", slotMouseUp)
+    end
+end
 
 local function hideTooltip() GameTooltip:Hide() end
 
@@ -253,6 +279,7 @@ local function setupRow(f)
         if node.crafter and not node.mine then
             GameTooltip:AddLine(node.crafter .. " crafts", 0.5, 0.5, 0.5)
         end
+        if navigable(node) then GameTooltip:AddLine("Click to open its recipe.", 0.6, 0.6, 0.6) end
         GameTooltip:Show()
     end)
     f:SetScript("OnLeave", hideTooltip)
@@ -295,6 +322,7 @@ local function ensureFrames(form)
 end
 
 local function releaseFrames()
+    wipe(slotNodes)
     if not overlays then return end
     overlays:ReleaseAll()
     rows:ReleaseAll()
@@ -336,7 +364,7 @@ local function drawOverlay(slot, node, priceW)
     f:SetFrameLevel(slot:GetFrameLevel() + 2)
     f.node = node
     setToggle(f.toggle, node)
-    f:EnableMouse(node.mode == "craft")
+    f:EnableMouse(navigable(node))
     f:Show()
 end
 
@@ -516,6 +544,7 @@ local function draw(form, schematic)
         local rss = slot:GetReagentSlotSchematic()
         local node = rss and bySlot[rss.slotIndex]
         entries[#entries + 1] = { slot = slot, node = node, h = slot:GetHeight() + (i > 1 and SLOT_GAP or 0) }
+        if node then hookSlot(slot, node) end
         if node then
             for _, child in ipairs(Reagents.Flatten(node)) do
                 entries[#entries + 1] = { node = child, sub = true, h = ROW_H }

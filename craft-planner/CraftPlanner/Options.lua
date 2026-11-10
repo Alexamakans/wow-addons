@@ -51,9 +51,11 @@ ns.OnLoaded(function()
     o:Dropdown("source", "Price source", {
         { "curLow", "Current low" },
         { "curMed", "Current median" },
+        { "curHigh", "Current high" },
         { "weekLow", "7-day low" },
         { "weekMed", "7-day median" },
-    }, "Which auction price is used for reagents and the crafted item.", ns.Refresh)
+        { "weekHigh", "7-day high" },
+    }, "Which auction price is used for reagents and the crafted item. High is the price three quarters of the listed quantity sells at or below.", ns.Refresh)
     o:Button("Forget a character", "Forget...", pickCharacter,
         "Delete the recipes saved for one of your other characters, e.g. one you deleted.")
     o:End()

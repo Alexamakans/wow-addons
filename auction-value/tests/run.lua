@@ -87,6 +87,9 @@ test("api: price by item id or key, unit cost prefers cheaper vendor", function(
     local A = AuctionValueAPI
     eq(A.Price(7, "curMed"), 20)
     eq(A.Price("7", "curLow"), 10)
+    eq(A.Price(7, "curHigh"), 30)
+    eq(A.Price(7, "weekHigh"), 30)
+    eq(A.Price(7, "bogus"), nil)
     eq(A.UnitCost(7, "curMed"), 15)
     eq(A.VendorBuy(7), 15)
     eq(A.Price(8, "curMed"), nil)

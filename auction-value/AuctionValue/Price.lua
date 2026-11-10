@@ -1,23 +1,29 @@
--- Price logic over the stored data: price sources (current or 7-day low/median)
+-- Price logic over the stored data: price sources (current or 7-day low/median/high)
 -- and the unit cost of a reagent. Pure Lua; callers pass the time.
 local _, ns = ...
 
 local Price = {}
 ns.Price = Price
 
--- source: "curLow", "curMed", "weekLow" or "weekMed". Nil when there is no data.
+-- source -> { "cur" or "week", field }. "High" is the quantity-weighted 75th percentile.
+local SOURCES = {
+    curLow = { "cur", "l" }, curMed = { "cur", "m" }, curHigh = { "cur", "h" },
+    weekLow = { "week", "l" }, weekMed = { "week", "m" }, weekHigh = { "week", "h" },
+}
+
+-- source: one of the SOURCES keys. Nil when there is no data (seen-only entries have only a low).
 function Price.Source(db, group, key, source, now)
-    if source == "curLow" or source == "curMed" then
-        local c = db:Current(group, key)
-        if type(c) ~= "table" then return nil end
-        if source == "curLow" then return c.l end
-        return c.m -- absent for seen-only entries
+    local s = SOURCES[source]
+    if not s then return nil end
+    local data
+    if s[1] == "cur" then
+        data = db:Current(group, key)
+        if type(data) ~= "table" then return nil end
+    else
+        data = db:Week(group, key, now)
+        if not data then return nil end
     end
-    local w = db:Week(group, key, now)
-    if not w then return nil end
-    if source == "weekLow" then return w.l end
-    if source == "weekMed" then return w.m end
-    return nil
+    return data[s[2]]
 end
 
 -- Cheapest of the vendor price and the chosen source; reagents have no suffixes.

@@ -11,7 +11,7 @@ Prices, a buy/craft tree and "(+x)" counts in the profession window.
 
 ## Click-through and breadcrumbs
 
-Set a reagent to craft, then click its price (or a sub-row) and its recipe opens, switching profession if needed, with the craft amount already set to what the parent recipe needs, less what you hold. For a sub-row, bags are used first at every level above it too, the same way as `To buy`. Only recipes this character knows are opened. A reagent an alt crafts is marked "‹Alt› crafts" and does nothing when clicked.
+Click a reagent you can craft (its slot, its price or a sub-row, whether it is set to buy or craft) and its recipe opens, switching profession if needed, with the craft amount already set to what the parent recipe needs, less what you hold. For a sub-row, bags are used first at every level above it too, the same way as `To buy`. Shift-click still links the reagent. Only recipes this character knows are opened. A recipe in the open profession is selected straight from the list; one in another profession (or hidden from the list by a search, filter or collapsed category) is asked for from the server. A reagent an alt crafts is marked "‹Alt› crafts" and does nothing when clicked.
 
 The amount you navigated with is kept: while the recipe you clicked through to is shown, the totals and any deeper click use the crumb's amount, even when Blizzard has lowered the amount box or disabled it because you lack the reagents. Changing the box yourself (typing, the arrows or the mouse wheel) switches back to the box's amount.
 
@@ -24,7 +24,7 @@ A breadcrumb bar (`Name ×N › Name ×N`) appears at the top of the recipe pane
 - Show reagent prices and the craft tree
 - Show (+x) on profession reagents
 - Show (+x) in the recipe list
-- Price source: current low, current median, 7-day low, 7-day median (default)
+- Price source: current low, median or high, or 7-day low, median (default) or high. High is the quantity-weighted 75th percentile.
 
 ## Optional dependencies
 
@@ -56,7 +56,7 @@ This has only been checked offline. Things to check in game:
 8. Change the amount box: totals update about 0.2 s later. Profit is red when negative and grey "incomplete" when a price is missing.
 9. Turn "Show reagent prices" off in `/cp`: Blizzard's grid returns and our frames disappear.
 10. Recrafting, guild/linked/NPC crafting and the minimized window show Blizzard's normal layout.
-11. Click a crafted reagent: its recipe opens, in another profession too, with the amount box set (clamped by Blizzard if you lack the reagents).
+11. Click a craftable reagent's slot, set to buy and then to craft: its recipe opens either way, in another profession too, with the amount box set (clamped by Blizzard if you lack the reagents). Shift-click on the slot still links it.
 12. The breadcrumb bar shows at the top of the recipe pane without overlapping the recipe icon or name; clicking an earlier crumb goes back with its amount; closing the window or picking from the list clears it.
 13. Clicking a crumb or reagent that switches profession keeps the trail (it may close and reopen the window).
 14. A recipe with 6 or more basic reagents: if the column does not fit, Blizzard's two-column grid stays, each slot shows its cost along its bottom under the name, no sub-rows, totals under the grid, nothing past the form's edge.

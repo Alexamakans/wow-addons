@@ -26,7 +26,7 @@ function API.Install()
     AuctionValueAPI = {
         AH_CUT = 0.95,
 
-        -- source: "curLow", "curMed", "weekLow" or "weekMed".
+        -- source: "curLow", "curMed", "curHigh", "weekLow", "weekMed" or "weekHigh".
         Price = function(k, source)
             local g = ns.Group()
             if not g or k == nil then return nil end

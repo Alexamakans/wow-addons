@@ -25,7 +25,7 @@ A global table for other addons. Everything answers for the current realm and fa
 
 | Function | Returns |
 |---|---|
-| `Price(key, source)` | Unit price in copper. `key` is an item key string (`"15215:588"`) or an item ID. `source` is `curLow`, `curMed`, `weekLow` or `weekMed`. |
+| `Price(key, source)` | Unit price in copper. `key` is an item key string (`"15215:588"`) or an item ID. `source` is `curLow`, `curMed`, `curHigh`, `weekLow`, `weekMed` or `weekHigh` (high: the quantity-weighted 75th percentile). |
 | `Current(key)` | The latest scan's entry `{l, m, h, q, t}` (plus `seen`), `"none"` if the latest scan missed the item, or nil |
 | `Week(key)` | The 7-day averages `{l, m, h, n}`, or nil |
 | `LastScan()` | Time of the latest complete scan |

@@ -89,6 +89,21 @@ function Nav.EffectiveCrafts()
     if info and info.recipeID == last.recipeID then return last.crafts end
 end
 
+-- Selects recipeID in the open profession's recipe list, as clicking it there would; false
+-- when the list doesn't show it (another profession, or hidden by a search, filter or a
+-- collapsed category). This needs no reply from the server, unlike OpenRecipe.
+local function selectInList(recipeID)
+    local p = page()
+    local list = p and p.RecipeList
+    if not (list and list.SelectRecipe and list:IsVisible()) then return false end
+    -- The list holds each recipe's first rank; Blizzard then shows the highest learned one.
+    local info = C_TradeSkillUI.GetRecipeInfo(recipeID)
+    if info and _G.Professions and _G.Professions.GetFirstRecipe then
+        info = _G.Professions.GetFirstRecipe(info) or info
+    end
+    return list:SelectRecipe({ recipeID = info and info.recipeID or recipeID }, true) ~= nil
+end
+
 local function open(recipeID, crafts)
     if not (C_TradeSkillUI and C_TradeSkillUI.OpenRecipe) then return end
     edited = false
@@ -100,7 +115,7 @@ local function open(recipeID, crafts)
             reconcile()
         end
     end)
-    C_TradeSkillUI.OpenRecipe(recipeID)
+    if not selectInList(recipeID) then C_TradeSkillUI.OpenRecipe(recipeID) end
 end
 
 local function crumbClicked(self)

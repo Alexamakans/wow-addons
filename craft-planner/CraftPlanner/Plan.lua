@@ -95,7 +95,7 @@ end
 -- Bags are used first; a crafted remainder is made in whole crafts, which recurses into its
 -- reagents. `stock` is what's left in bags, shared by the whole walk, so an item used in one
 -- branch (or level) isn't counted again in another. visit(node, crafts), when given, sees
--- every crafted node reached with its crafts.
+-- every craftable node reached with its crafts.
 local function shortfall(ctx, stock, node, scale, visit)
     local need, short = node.amount * scale, 0
     if node.itemID then
@@ -108,10 +108,12 @@ local function shortfall(ctx, stock, node, scale, visit)
         short = need
     end
     if short <= EPS then return 0 end
+    local crafts = node.recipe and ceil(short / minYield(node.recipe.qmin))
     if node.mode == "buy" then
+        -- Priced as bought, but a craftable one still reports the crafts it would take.
+        if visit and crafts then visit(node, crafts) end
         return node.unit and short * node.unit
     end
-    local crafts = ceil(short / minYield(node.recipe.qmin))
     if visit then visit(node, crafts) end
     local avg = avgYield(node.recipe)
     local total = 0
@@ -136,8 +138,8 @@ function Plan.ToBuy(ctx, plan, crafts)
     return walk(ctx, plan, crafts)
 end
 
--- Whole crafts of the crafted `node` (a node of `plan`) that `crafts` crafts of the top
--- recipe need, by the same shortfall as ToBuy; 0 when bags cover it.
+-- Whole crafts of the craftable `node` (a node of `plan`, set to craft or buy) that `crafts`
+-- crafts of the top recipe need, by the same shortfall as ToBuy; 0 when bags cover it.
 function Plan.CraftsFor(ctx, plan, node, crafts)
     local found = 0
     walk(ctx, plan, crafts, function(n, c)
