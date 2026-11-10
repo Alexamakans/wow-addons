@@ -232,18 +232,6 @@ test("reagents: plan rows map to slot indexes, sub-rows flatten depth first", fu
     eq(R.Amount(3), "3"); eq(R.Amount(1.5), "1.5")
 end)
 
-test("reagents: overflow keeps slots, cuts later sub-rows into one row", function()
-    local R = load("Core", "Plan", "Reagents").Reagents
-    local entries = { { h = 50 }, { h = 20, sub = true }, { h = 20, sub = true }, { h = 55 }, { h = 20, sub = true } }
-    local shown, cut = R.Fit(entries, 165, 20)
-    eq(cut, nil); eq(shown[5], true)
-    shown, cut = R.Fit(entries, 150, 20)
-    eq(shown[1], true); eq(shown[2], true); eq(shown[3], false); eq(shown[4], true); eq(shown[5], false)
-    eq(cut, 3)
-    -- the slots alone (105 px) don't fit: nothing, so the caller keeps Blizzard's grid
-    eq(R.Fit(entries, 100, 20), nil)
-end)
-
 test("nav: trail push updates the same last recipe, truncate and index", function()
     local N = load("Nav").Nav
     local t = {}
