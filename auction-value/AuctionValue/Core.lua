@@ -3,13 +3,7 @@
 local _, ns = ...
 ns.COLOR = "ffd23f"
 
-ns.DEFAULTS = {
-    tooltips = true,
-    verdict = true,
-    autoScan = true,
-    craftPanel = true,
-    craftSource = "weekMed",
-}
+ns.DEFAULTS = { autoScan = true }
 
 ns.Now = time
 

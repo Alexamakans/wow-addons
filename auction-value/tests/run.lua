@@ -19,6 +19,7 @@ local function loadModules(...)
 end
 
 local DAY = 86400
+local NOW = 5 * DAY + 200
 
 test("key: link with and without suffix", function()
     local K = loadModules("Key").Key
@@ -72,37 +73,28 @@ test("db: week averages only present days", function()
     eq(db:Week("g", "missing", 8 * DAY), nil)
 end)
 
-local function priceDB(prices, vendor)
-    local ns = loadModules("DB", "Price")
-    local db = ns.DB.New({})
-    local byKey = {}
-    for key, med in pairs(prices) do byKey[key] = { l = med, m = med, h = med, q = 1 } end
-    db:RecordScan("g", byKey, 5 * DAY + 100)
-    for id, v in pairs(vendor or {}) do db:SetVendor(id, v) end
-    return db, ns.Price
-end
-local NOW = 5 * DAY + 200
-
-test("price: verdict ah vs vendor", function()
-    local db, P = priceDB({ a = 100, b = 40 })
-    local kind, diff = P.Verdict(db, "g", "a", 50, NOW)
-    eq(kind, "ah"); eq(diff, 45)
-    kind, diff = P.Verdict(db, "g", "b", 50, NOW)
-    eq(kind, "vendor"); eq(diff, 12)
-    eq((P.Verdict(db, "g", "a", 0, NOW)), "ahonly")
-    eq((P.Verdict(db, "g", "none", 50, NOW)), nil)
-end)
-
-test("price: recipe cost picks cheapest, flags unknown", function()
-    local db, P = priceDB({ ["1"] = 30, ["2"] = 20, ["9"] = 200 }, { [3] = 5 })
-    local slots = { { itemIDs = { 1, 2 }, qty = 2 }, { itemIDs = { 3 }, qty = 4 } }
-    local function have(id) return id == 1 and 1 or 0 end
-    local r = P.Recipe(db, "g", slots, { 9, 1, 1 }, have, "weekMed", NOW)
-    eq(r.total, 60); eq(r.toBuy, 40); eq(r.value, 190); eq(r.profit, 130); eq(r.complete, true)
-    eq(r.rows[1].unit, 20); eq(r.rows[1].have, 1)
-    db:SetVendor(3, nil)
-    r = P.Recipe(db, "g", slots, { 9, 1, 1 }, have, "weekMed", NOW)
-    eq(r.total, nil); eq(r.profit, nil); eq(r.complete, false); eq(r.rows[2].cost, nil)
+test("api: price by item id or key, unit cost prefers cheaper vendor", function()
+    CreateFrame = CreateFrame or function() return { RegisterEvent = function() end, SetScript = function() end } end
+    C_Timer = { After = function(_, f) f() end }
+    time = time or os.time
+    local ns = loadModules("Common", "Core", "Key", "Stats", "DB", "Price", "API")
+    ns.db = ns.DB.New({})
+    ns.Group = function() return "g" end
+    ns.Now = function() return NOW end
+    ns.API.Install()
+    ns.db:RecordScan("g", { ["7"] = { l = 10, m = 20, h = 30, q = 5 } }, NOW)
+    ns.db:SetVendor(7, 15)
+    local A = AuctionValueAPI
+    eq(A.Price(7, "curMed"), 20)
+    eq(A.Price("7", "curLow"), 10)
+    eq(A.UnitCost(7, "curMed"), 15)
+    eq(A.VendorBuy(7), 15)
+    eq(A.Price(8, "curMed"), nil)
+    eq(A.LastScan(), NOW)
+    local calls = 0
+    A.OnChange(function() calls = calls + 1 end)
+    ns.API.Changed()
+    eq(calls, 1)
 end)
 
 print(("%d passed, %d failures"):format(passed, failures))

@@ -1,6 +1,6 @@
 # AuctionValue
 
-A World of Warcraft: Forever addon (interface 16001) that records auction house prices from your own scans and shows them in item tooltips, with a keep-or-vendor verdict and a crafting cost panel.
+A World of Warcraft: Forever addon (interface 16001) that records auction house prices from your own scans and vendor buy prices. It has no tooltip or crafting window of its own: the tooltip lines live in the **AuctionTooltip** addon and the profession window costs in **CraftPlanner**. Both read the data through `AuctionValueAPI`.
 
 ## What it records
 
@@ -19,35 +19,21 @@ Prices are grouped by realm ID plus faction, so each realm and faction has its o
 - **none listed** means the latest full scan did not see the item.
 - A `?` means there is no value for that figure.
 
-## Tooltips
+## AuctionValueAPI
 
-Item tooltips get these lines:
+A global table for other addons. Everything answers for the current realm and faction, and returns nil when there is no data.
 
-- **AH now**: low / med / high from the latest scan, with its age and the quantity on sale. For an item only seen while browsing, only the low is known.
-- **AH 7d**: the 7-day low / med / high.
-- A verdict, using the 7-day median (or the current median if there is no history). The auction house takes a 5% cut, so the median is multiplied by 0.95 and compared with the item's vendor sell price. A short "Vendor it" line appears only when vendoring pays more; otherwise nothing is added.
-- **AH stack ×n**: the value of the stack, only for items in your bags and only if the stack holds more than one.
-
-Tooltips and the verdict can each be turned off.
-
-## Crafting panel
-
-A panel beside the profession window lists each reagent of the selected recipe with:
-
-- **have/need**. "Have" counts this character's bags and bank. It is red when you have too little.
-- The unit price. This is the lower of the vendor price and the auction price from the chosen source.
-- The cost for the needed quantity.
-
-Below the rows:
-
-- **Total**: the cost of all reagents.
-- **To buy**: the cost of only what you are missing.
-- **Value (after cut)**: the crafted item's price from the same source, times the average output quantity, times 0.95.
-- **Profit**: value minus total.
-
-A price that is unknown shows `?`, and the totals that depend on it are `?` too. A reagent slot that accepts several items uses the cheapest one that has a price.
-
-The price source is an option: current low, current median, 7-day low or 7-day median (the default).
+| Function | Returns |
+|---|---|
+| `Price(key, source)` | Unit price in copper. `key` is an item key string (`"15215:588"`) or an item ID. `source` is `curLow`, `curMed`, `weekLow` or `weekMed`. |
+| `Current(key)` | The latest scan's entry `{l, m, h, q, t}` (plus `seen`), `"none"` if the latest scan missed the item, or nil |
+| `Week(key)` | The 7-day averages `{l, m, h, n}`, or nil |
+| `LastScan()` | Time of the latest complete scan |
+| `VendorBuy(itemID)` | The recorded vendor buy price |
+| `UnitCost(itemID, source)` | The lower of the vendor price and the auction price from `source` |
+| `KeyFromLink(link)` | The item key of an item link |
+| `AH_CUT` | `0.95` |
+| `OnChange(fn)` | Calls `fn()` after new prices are recorded (a scan, browsing, a merchant), at most once per half second |
 
 ## Install
 
@@ -57,11 +43,7 @@ Link or copy the `AuctionValue` folder into `_forever_/Interface/AddOns/` and re
 
 Esc → Options → AddOns → **AuctionValue**.
 
-- Show auction values in item tooltips.
-- Show keep-or-vendor advice.
 - Scan automatically when the auction house opens.
-- Show reagent costs in the profession window.
-- Crafting price source.
 
 ## Commands
 

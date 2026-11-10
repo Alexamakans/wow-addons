@@ -1,5 +1,5 @@
 -- Vendor buy prices: while a merchant window is open, remember the gold price of
--- every unlimited-stock item, so the crafting-cost panel can use it. (The verdict uses the item's sell price, not these.)
+-- every unlimited-stock item, for AuctionValueAPI.VendorBuy and UnitCost.
 local _, ns = ...
 
 -- price, stackCount, numAvailable, hasExtendedCost for a merchant slot, from
@@ -16,13 +16,15 @@ end
 
 local function capture()
     if not ns.db then return end
+    local any = false
     for i = 1, GetMerchantNumItems() do
         local price, stackCount, numAvailable, extended = slotInfo(i)
         if price and price > 0 and numAvailable == -1 and not extended then
             local id = GetMerchantItemID(i)
-            if id then ns.db:SetVendor(id, math.floor(price / math.max(stackCount or 1, 1))) end
+            if id then ns.db:SetVendor(id, math.floor(price / math.max(stackCount or 1, 1))); any = true end
         end
     end
+    if any then ns.API.Changed() end
 end
 
 ns.On("MERCHANT_SHOW", capture)

@@ -90,7 +90,10 @@ local function summarize(s, cutShort)
         local stats = ns.Stats.Summarize(s.lists[key])
         if stats then byKey[key] = stats; any = true end
     end, function()
-        if any then ns.db:RecordScan(ns.Group(), byKey, ns.Now(), partial) end
+        if any then
+            ns.db:RecordScan(ns.Group(), byKey, ns.Now(), partial)
+            ns.API.Changed()
+        end
         finish()
     end, SAVE_CHUNK)
 end
@@ -231,12 +234,15 @@ local function seen(results)
     local group = ns.Group()
     if not group or not ns.db or type(results) ~= "table" then return end
     local now = ns.Now()
+    local any = false
     for _, r in ipairs(results) do
         if r.minPrice and r.minPrice > 0 and r.itemKey then
             ns.db:RecordSeen(group, ns.Key.Make(r.itemKey.itemID, r.itemKey.itemSuffix),
                 r.minPrice, r.totalQuantity, now)
+            any = true
         end
     end
+    if any then ns.API.Changed() end
 end
 
 ns.On("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function()
