@@ -129,5 +129,32 @@ test("extra: reagent and recipe extra, suffix after the count", function()
     eq(E.WithReagentSuffix("2/6 Linen Cloth", 0), "2/6 Linen Cloth")
 end)
 
+test("reagents: plan rows map to slot indexes, sub-rows flatten depth first", function()
+    local ns = load("Core", "Plan", "Reagents")
+    local R = ns.Reagents
+    local schematic = { reagentSlotSchematics = {
+        { slotIndex = 1, required = true, quantityRequired = 2, reagents = { { itemID = 1 } } },
+        { slotIndex = 2, required = false, quantityRequired = 1, reagents = { { itemID = 9 } } },
+        { slotIndex = 3, required = true, quantityRequired = 1, reagents = { { itemID = 2 } } },
+    } }
+    local plan = ns.Plan.Build(ctxOf(yield2, { [1] = true }, prices), ns.RecipeSlots(schematic))
+    local bySlot, rest = R.RowsBySlot(schematic, plan.rows)
+    eq(bySlot[1].itemID, 1); eq(bySlot[2], nil); eq(bySlot[3].itemID, 2); eq(#rest, 0)
+    local subs = R.Flatten(bySlot[1])
+    eq(#subs, 1); eq(subs[1].itemID, 3); eq(subs[1].depth, 2)
+    eq(#R.Flatten(bySlot[3]), 0)
+    eq(R.Amount(3), "3"); eq(R.Amount(1.5), "1.5")
+end)
+
+test("reagents: overflow keeps slots, cuts later sub-rows into one row", function()
+    local R = load("Core", "Plan", "Reagents").Reagents
+    local entries = { { h = 50 }, { h = 20, sub = true }, { h = 20, sub = true }, { h = 55 }, { h = 20, sub = true } }
+    local shown, cut = R.Fit(entries, 165, 20)
+    eq(cut, nil); eq(shown[5], true)
+    shown, cut = R.Fit(entries, 150, 20)
+    eq(shown[1], true); eq(shown[2], true); eq(shown[3], false); eq(shown[4], true); eq(shown[5], false)
+    eq(cut, 3)
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

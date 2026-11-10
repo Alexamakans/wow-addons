@@ -12,5 +12,6 @@ Recipes.lua
 Plan.lua
 Extra.lua
 Capture.lua
+Reagents.lua
 Options.lua
 Commands.lua
