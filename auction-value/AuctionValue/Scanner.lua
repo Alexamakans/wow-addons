@@ -69,12 +69,16 @@ local function chunked(s, from, to, fn, done, size)
     step()
 end
 
-local function summarize(s)
+-- cutShort: the scan was interrupted (closed or timed out), so the auctions still
+-- unlinked were never looked at and the save is partial. A scan that ran to the end
+-- is complete even if a few links never loaded.
+local function summarize(s, cutShort)
     if scan ~= s then return end
-    -- Auctions still unlinked here are dropped, so the save is partial.
     local partial = false
-    for _, p in ipairs(s.pending) do
-        if not p.done then partial = true; break end
+    if cutShort then
+        for _, p in ipairs(s.pending) do
+            if not p.done then partial = true; break end
+        end
     end
     s.phase = "save"
     updateButton()
@@ -133,7 +137,7 @@ local function resolve(s)
     end
     -- Resolve gets its own timeout.
     C_Timer.After(TIMEOUT, function()
-        if scan == s and s.phase == "resolve" then summarize(s) end
+        if scan == s and s.phase == "resolve" then summarize(s, true) end
     end)
     container:ContinueOnLoad(function()
         -- A close or the watchdog may already have moved on to saving.
@@ -211,7 +215,7 @@ ns.On("AUCTION_HOUSE_CLOSED", function()
     local s = scan
     if s then
         if s.phase == "resolve" or s.phase == "relink" then
-            summarize(s)
+            summarize(s, true)
         elseif s.phase ~= "save" then
             finish()
         end
