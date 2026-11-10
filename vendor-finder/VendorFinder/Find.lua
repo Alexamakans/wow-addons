@@ -28,17 +28,20 @@ local function byScoreThenName(a, b)
     return a.name:lower() < b.name:lower()
 end
 
+-- With an empty query every item is listed, by name.
 -- here = { continent, wx, wy } is the player's world position, or nil when unknown.
 -- Returns { { itemID, name, score, vendors = { { npcID, name, mapID, x, y, continent,
 -- wx, wy, distance, price }, ... } }, ... }, best match first.
 function Find.Items(store, faction, query, here)
+    query = query or ""
+    local all = not query:match("%S") and 0 -- nothing typed: every named item, by name
     local byItem, rows = {}, {}
     for npcID, v in store:Vendors(faction) do
         for itemID, price in pairs(v.items) do
             local row = byItem[itemID]
             if row == nil then
                 local name = store:ItemName(itemID)
-                local score = name and ns.FuzzyScore(query or "", name)
+                local score = name and (all or ns.FuzzyScore(query, name))
                 row = score and { itemID = itemID, name = name, score = score, vendors = {} } or false
                 byItem[itemID] = row
                 if row then rows[#rows + 1] = row end

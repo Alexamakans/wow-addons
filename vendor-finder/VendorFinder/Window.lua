@@ -1,4 +1,5 @@
--- The search window (/find): items your faction's vendors sell, best match first. Click
+-- The search window (/find): items your faction's vendors sell, best match first (all
+-- of them, by name, before anything is typed). Click
 -- an item to list its vendors, nearest first; click a vendor to put the map waypoint on
 -- it. Rows come from Find.Items; this file only draws them.
 local _, ns = ...
@@ -193,7 +194,7 @@ function Window:Refresh()
     if #rows == 0 then
         frame.Empty:SetText(searchBox:GetText():match("%S")
             and "No vendor you've visited sells that."
-            or "Type an item name. Vendors are remembered when you open their window.")
+            or "No vendors recorded yet. A vendor is remembered when you open its window.")
     end
     frame.Empty:SetShown(#rows == 0)
     frame.Footer:SetText(status)

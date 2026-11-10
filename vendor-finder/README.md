@@ -12,6 +12,7 @@ A World of Warcraft: Forever addon (interface 16001) that remembers what every v
 
 ## Window
 
+- Before you type anything it lists every item your faction's vendors sell, by name. Typing narrows it down.
 - Each item row shows how many vendors sell it, and the distance to the nearest one.
 - Click an item to list its vendors, nearest first. Each vendor row shows its zone, the price and the distance.
 - Click a vendor to put the waypoint on it. The vendor you are being sent to is highlighted, and the line at the bottom names it.

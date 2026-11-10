@@ -86,8 +86,11 @@ test("find: fuzzy item match, nearest vendor first, other continent and unknown 
     -- Without a position, vendors are ordered by name.
     rows = ns.Find.Items(store, "Alliance", "Refreshing Spring Water", nil)
     eq(rows[1].vendors[1].name, "Abroad"); eq(rows[1].vendors[1].distance, nil)
-    -- Nothing typed, nothing listed.
-    eq(#ns.Find.Items(store, "Alliance", "", here), 0)
+    -- Nothing typed: every item the faction's vendors sell, by name.
+    rows = ns.Find.Items(store, "Alliance", "  ", here)
+    eq(#rows, 3)
+    eq(rows[1].name, "Coarse Thread"); eq(rows[2].name, "Ice Cold Milk"); eq(rows[3].name, "Refreshing Spring Water")
+    eq(rows[3].vendors[1].name, "Near")
 end)
 
 test("find: nearest is the first vendor with a known position", function()
