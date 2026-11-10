@@ -62,12 +62,28 @@ local function ensureBar(form)
     buttons, seps = {}, {}
 end
 
+-- Makes the trail agree with the displayed recipe: cut to it if it is on the trail, else
+-- clear. Nothing displayed (window closed) clears it.
+local redrawBar -- defined below
+
+local function reconcile()
+    local p = page()
+    local form = p and p.SchematicForm
+    local info = form and form:IsVisible() and form.currentRecipeInfo
+    local i = info and Nav.IndexOf(trail, info.recipeID)
+    Nav.Truncate(trail, i or 0)
+    redrawBar()
+end
+
 local function open(recipeID, crafts)
     if not (C_TradeSkillUI and C_TradeSkillUI.OpenRecipe) then return end
     pending = { recipeID = recipeID, crafts = crafts }
     local mine = pending
     C_Timer.After(PENDING_TIMEOUT, function()
-        if pending == mine then pending = nil end
+        if pending == mine then
+            pending = nil
+            reconcile()
+        end
     end)
     C_TradeSkillUI.OpenRecipe(recipeID)
 end
@@ -104,7 +120,7 @@ local function getSep(i)
     return s
 end
 
-local function redrawBar()
+function redrawBar()
     local p = page()
     local form = p and p.SchematicForm
     if not form then return end
@@ -154,7 +170,8 @@ local function setAmount(p, form)
     local box = p.CreateMultipleInputBox
     local crafts = pending.crafts
     pending = nil
-    if box then box:SetValue(crafts) end
+    -- Blizzard disables the box when nothing is craftable; leave it alone then.
+    if box and not (box.IsEnabled and not box:IsEnabled()) then box:SetValue(crafts) end
 end
 
 local installed
@@ -169,8 +186,8 @@ local function install()
         local info = self.currentRecipeInfo
         if info and not pending then
             -- Picked from the list: a recipe on the trail cuts it there, any other ends it.
-            local i = Nav.IndexOf(trail, info.recipeID)
-            if i then Nav.Truncate(trail, i) else Nav.Truncate(trail, 0) end
+            reconcile()
+            return
         end
         redrawBar()
     end)
