@@ -248,6 +248,27 @@ local function setArrow(arrow, node, state)
     if state then setArrowTexture(arrow.icon, state) end
 end
 
+-- List mode: the overlay shows the node's whole subtree, one line per node, two spaces per depth.
+local function overlayOnEnter(self)
+    local node = self.node
+    if not (node and ns.settings.display == "list" and node.mode == "craft") then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(itemName(node.itemID))
+    local all = Reagents.Flatten(node)
+    local depth = { [node] = 0 }
+    local function mark(n)
+        if n.mode == "craft" then
+            for _, child in ipairs(n.children or {}) do depth[child] = depth[n] + 1 end
+        end
+    end
+    mark(node)
+    for _, n in ipairs(all) do
+        mark(n)
+        GameTooltip:AddLine(("  "):rep(depth[n]) .. itemName(n.itemID) .. "  " .. priceText(n), 1, 1, 1)
+    end
+    GameTooltip:Show()
+end
+
 -- Price overlay for a Blizzard slot: fold arrow, toggle, then "need × unit", "= cost" and the
 -- crafter, one line each.
 local function setupOverlay(f)
@@ -268,6 +289,8 @@ local function setupOverlay(f)
     f.crafter:SetJustifyH("LEFT")
     f.crafter:SetWordWrap(false)
     f:SetScript("OnMouseUp", function(self) rowClicked(self.node) end)
+    f:SetScript("OnEnter", overlayOnEnter)
+    f:SetScript("OnLeave", hideTooltip)
 end
 
 -- Compact sub-reagent row: indent, fold arrow, icon, name (+ crafter), toggle and price in the
@@ -329,7 +352,20 @@ local function setupSummary(f)
     end)
 end
 
-local pane, overlays, rows, summaries, totals, totalsAnchor, foldToggle
+-- "To buy" header and item rows of list mode: icon, "name ×amount" and cost, no clicks.
+local function setupBuy(f)
+    f.icon = f:CreateTexture(nil, "ARTWORK")
+    f.icon:SetSize(ICON, ICON)
+    f.icon:SetPoint("LEFT", 0, 0)
+    f.name = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.name:SetJustifyH("LEFT")
+    f.name:SetWordWrap(false)
+    f.price = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.price:SetJustifyH("LEFT")
+    f.price:SetWordWrap(false)
+end
+
+local pane, overlays, rows, summaries, buys, totals, totalsAnchor, foldToggle
 
 local function isOpen(itemID) return ns.recipes:IsOpen(itemID) end
 
@@ -347,6 +383,7 @@ local function ensureFrames(form)
     overlays = CreateFramePool("Button", pane.child, nil, nil, false, setupOverlay)
     rows = CreateFramePool("Button", pane.child, nil, nil, false, setupRow)
     summaries = CreateFramePool("Button", pane.child, nil, nil, false, setupSummary)
+    buys = CreateFramePool("Frame", pane.child, nil, nil, false, setupBuy)
 
     -- Its left edge 1 px inside form.Reagents' (in line with the slots), its bottom TOTALS_GAP
     -- above the Create button: the corner the totals line hangs from.
@@ -383,6 +420,7 @@ local function releaseFrames()
     overlays:ReleaseAll()
     rows:ReleaseAll()
     summaries:ReleaseAll()
+    buys:ReleaseAll()
     totals:Hide()
     totals:ClearAllPoints()
 end
@@ -404,7 +442,7 @@ local function drawOverlay(slot, node, priceW, arrow)
     f.node = node
     setArrow(f.arrow, node, arrow)
     setToggle(f.toggle, node)
-    f:EnableMouse(navigable(node))
+    f:EnableMouse(navigable(node) or (ns.settings.display == "list" and node.mode == "craft"))
     f:Show()
 end
 
@@ -456,6 +494,33 @@ local function drawSummary(e, prev, slotW, priceW)
     f.price:SetPoint("LEFT", slotW + 2 + TOGGLE + 2, 0)
     f.price:SetWidth(math.max(1, priceW - TOGGLE - 2))
     f.price:SetText(money(e.node.cost))
+    f:Show()
+    return f
+end
+
+-- One row of the to-buy list: an item (icon, "name ×amount", cost) or, with no item, a text line.
+local function drawBuy(prev, slotW, priceW, item, text)
+    local f = buys:Acquire()
+    f:SetSize(slotW + 2 + priceW, ROW_H)
+    placeBelow(f, prev, 0)
+    f.name:ClearAllPoints()
+    f.price:ClearAllPoints()
+    if item then
+        f.icon:SetTexture(C_Item.GetItemIconByID(item.itemID) or 134400)
+        f.icon:Show()
+        f.name:SetPoint("LEFT", f.icon, "RIGHT", 3, 0)
+        f.name:SetWidth(math.max(20, slotW - ICON - 3))
+        f.name:SetText(itemName(item.itemID) .. " ×" .. Reagents.Amount(item.amount))
+        f.price:SetPoint("LEFT", slotW + 2, 0)
+        f.price:SetWidth(math.max(1, priceW))
+        f.price:SetText(money(item.cost))
+    else
+        f.icon:Hide()
+        f.name:SetPoint("LEFT", 0, 0)
+        f.name:SetWidth(slotW + 2 + priceW)
+        f.name:SetText(text)
+        f.price:SetText("")
+    end
     f:Show()
     return f
 end
@@ -561,7 +626,7 @@ end
 
 -- The column in the pane, top to bottom: the tree's entries, then the optional and finishing
 -- containers. Returns the content's height.
-local function drawColumn(form, entries, slotW, priceW)
+local function drawColumn(form, entries, slotW, priceW, toBuy)
     local prev, height = nil, 0
     for _, e in ipairs(entries) do
         if e.kind == "slot" then
@@ -580,6 +645,18 @@ local function drawColumn(form, entries, slotW, priceW)
             height = height + ROW_H
         else
             prev = drawSummary(e, prev, slotW, priceW)
+            height = height + ROW_H
+        end
+    end
+    if toBuy then
+        prev = drawBuy(prev, slotW, priceW, nil, GOLD .. "To buy|r")
+        height = height + ROW_H
+        for _, item in ipairs(toBuy) do
+            prev = drawBuy(prev, slotW, priceW, item)
+            height = height + ROW_H
+        end
+        if #toBuy == 0 then
+            prev = drawBuy(prev, slotW, priceW, nil, GREY .. "Nothing to buy|r")
             height = height + ROW_H
         end
     end
@@ -625,15 +702,27 @@ local function draw(form, schematic)
         local rss = slot:GetReagentSlotSchematic()
         slots[#slots + 1] = { slot = slot, node = rss and bySlot[rss.slotIndex] }
     end
+    local list = ns.settings.display == "list"
     local entries = ns.Tree.Entries(slots, rest, isOpen)
+    if list then
+        local only = {}
+        for _, e in ipairs(entries) do
+            if e.kind == "slot" then
+                e.arrow = nil
+                only[#only + 1] = e
+            end
+        end
+        entries = only
+    end
 
     local slotW = slots[1].slot:GetWidth()
     local colW = columnWidth(form)
     local priceW = colW - slotW - 2
     drawTotals(form, colW, plan, c, schematic)
-    drawFoldToggle(form, plan)
+    if list then foldToggle:Hide() else drawFoldToggle(form, plan) end
     pane:Begin(currentRecipeID, colW, totals)
-    pane:Finish(drawColumn(form, entries, slotW, priceW))
+    local toBuy = list and ns.Plan.ToBuyList(c, plan, Reagents.Crafts()) or nil
+    pane:Finish(drawColumn(form, entries, slotW, priceW, toBuy))
 end
 
 local function redraw(form)

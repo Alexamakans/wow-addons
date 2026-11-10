@@ -56,6 +56,8 @@ ns.OnLoaded(function()
         { "weekMed", "7-day median" },
         { "weekHigh", "7-day high" },
     }, "Which auction price is used for reagents and the crafted item. High is the price three quarters of the listed quantity sells at or below.", ns.Refresh)
+    o:Dropdown("display", "Reagent display", { { "tree", "Tree" }, { "list", "Shopping list" } },
+        "Tree shows each crafted reagent's own reagents under it, folded until opened. Shopping list shows only what you still need to buy, merged across every level.", ns.Refresh)
     o:Button("Forget a character", "Forget...", pickCharacter,
         "Delete the recipes saved for one of your other characters, e.g. one you deleted.")
     o:End()

@@ -3,7 +3,7 @@
 local _, ns = ...
 ns.COLOR = "ffd23f"
 
-ns.DEFAULTS = { prices = true, reagentExtra = true, recipeExtra = true, source = "weekMed" }
+ns.DEFAULTS = { prices = true, reagentExtra = true, recipeExtra = true, source = "weekMed", display = "tree" }
 
 ns.Now = time
 
