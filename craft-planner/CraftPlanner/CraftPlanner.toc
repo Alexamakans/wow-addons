@@ -13,5 +13,6 @@ Plan.lua
 Extra.lua
 Capture.lua
 Reagents.lua
+Nav.lua
 Options.lua
 Commands.lua

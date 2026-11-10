@@ -156,5 +156,18 @@ test("reagents: overflow keeps slots, cuts later sub-rows into one row", functio
     eq(cut, 3)
 end)
 
+test("nav: trail push updates the same last recipe, truncate and index", function()
+    local N = load("Nav").Nav
+    local t = {}
+    N.Push(t, { recipeID = 1, crafts = 2, name = "A" })
+    N.Push(t, { recipeID = 1, crafts = 5 })
+    eq(#t, 1); eq(t[1].crafts, 5); eq(t[1].name, "A")
+    N.Push(t, { recipeID = 2, crafts = 3, name = "B" })
+    N.Push(t, { recipeID = 3, crafts = 1, name = "C" })
+    eq(N.IndexOf(t, 2), 2); eq(N.IndexOf(t, 9), nil)
+    N.Truncate(t, 2); eq(#t, 2); eq(t[2].recipeID, 2)
+    N.Truncate(t, 0); eq(#t, 0)
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)
