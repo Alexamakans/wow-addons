@@ -22,7 +22,7 @@ The client is WoW Forever, interface 16001, build 1.60.1. It runs the modern `Bl
 | Addon | Folder | Owns | SavedVariables |
 |---|---|---|---|
 | AuctionValue | `auction-value/AuctionValue` | scanning, browse and vendor capture, price store, Scan button, `/av` (options: auto-scan) | `AuctionValueSettings`, `AuctionValueData` (unchanged format) |
-| AuctionTooltip | `auction-tooltip/AuctionTooltip` | the "AH now", "AH 7d", "Vendor it" and "AH stack ×N" tooltip lines, moved as they are today | `AuctionTooltipSettings` (`tooltips`, `verdict`) |
+| AuctionTooltip | `auction-tooltip/AuctionTooltip` | the "AH now", "AH 7d" and "AH stack ×N" tooltip lines, moved as they are today. The "Vendor it" line is removed entirely (user's call) | `AuctionTooltipSettings` (`tooltips`) |
 | CraftPlanner | `craft-planner/CraftPlanner` | everything in the profession window | `CraftPlannerSettings`, `CraftPlannerData` |
 
 - **Load order:**
@@ -34,7 +34,7 @@ The client is WoW Forever, interface 16001, build 1.60.1. It runs the modern `Bl
   - AuctionValue's `CraftPanel.lua` and `Tooltip.lua`, and the `tooltips`, `verdict`, `craftPanel` and `craftSource` settings.
   - GlobalInventory's `Professions.lua` and `Craft.lua`, and its `reagentExtra` and `recipeExtra` settings.
   - The READMEs and option panels are updated to match.
-- **Price logic stays in AuctionValue**, so both front ends agree: `Price.Source`, `Unit`, `Verdict` and the 5% cut. `Price.Recipe` goes away, because CraftPlanner does its own recursive cost.
+- **Price logic stays in AuctionValue**, so both front ends agree: `Price.Source`, `Unit` and the 5% cut. `Price.Recipe` and `Price.Verdict` go away, because CraftPlanner does its own recursive cost.
 
 ### Public APIs (new)
 Both are global tables set once the addon has loaded its data. Everything is per the current character's realm+faction group, worked out internally. Callers must nil-check the global and treat missing data as unknown.
@@ -44,7 +44,6 @@ Both are global tables set once the addon has loaded its data. Everything is per
   - `Current(key) -> table|"none"|nil` and `Week(key) -> table|nil`, matching the existing `DB:Current` and `DB:Week` results.
   - `VendorBuy(itemID) -> copper|nil`.
   - `UnitCost(itemID, source) -> copper|nil`: the cheaper of the vendor buy price and the AH price, i.e. today's `Price.Unit`.
-  - `Verdict(key, sellPrice) -> kind, diff`: today's `Price.Verdict`.
   - `KeyFromLink(link)`.
   - `AH_CUT = 0.95`.
   - `OnChange(fn)`: fired, debounced, after a scan is saved, after browse results are recorded, and after vendor prices are recorded.
