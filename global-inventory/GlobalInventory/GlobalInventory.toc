@@ -13,6 +13,7 @@ Format.lua
 Search.lua
 Scanner.lua
 Mail.lua
+Purchases.lua
 Tooltip.lua
 Window.lua
 Minimap.lua

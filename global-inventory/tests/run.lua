@@ -280,5 +280,40 @@ test("mail: sending to strangers or other groups records nothing", function()
     eq(ns.store:Count(2589, G), 0)
 end)
 
+-- Purchases -------------------------------------------------------------------------
+test("purchases: buyouts and commodities count as mail at once; bids and failures don't", function()
+    local hooks, handlers = {}, {}
+    local results = { { auctionID = 7, itemKey = { itemID = 2589 }, quantity = 5, buyoutAmount = 100, itemLink = "|Hitem:2589|h[Linen Cloth]|h" } }
+    _G.C_AuctionHouse = {
+        GetNumItemSearchResults = function() return #results end,
+        GetItemSearchResultInfo = function(_, i) return results[i] end,
+    }
+    _G.hooksecurefunc = function(t, name, fn) hooks[name] = fn end
+    local ns = { Now = function() return 100 end, On = function(e, fn) handlers[e] = fn end }
+    for _, file in ipairs({ "Store", "Purchases" }) do
+        assert(loadfile("GlobalInventory/" .. file .. ".lua"))("GlobalInventory", ns)
+    end
+    ns.store = newStore({})
+    ns.store:UpdateCharacter(A, { name = "Alice", realmName = "Realm", faction = "Alliance" })
+    ns.guid, ns.group = A, G
+    handlers.ITEM_SEARCH_RESULTS_UPDATED({ itemID = 2589 })
+    hooks.PlaceBid(7, 50) -- a bid below buyout
+    handlers.AUCTION_HOUSE_PURCHASE_COMPLETED(7)
+    eq(ns.store:Count(2589, G), 0)
+    hooks.PlaceBid(7, 100)
+    handlers.AUCTION_HOUSE_PURCHASE_COMPLETED(7)
+    eq(ns.store:Count(2589, G), 5)
+    handlers.AUCTION_HOUSE_PURCHASE_COMPLETED(7) -- no second count
+    eq(ns.store:Count(2589, G), 5)
+    hooks.ConfirmCommoditiesPurchase(2592, 20)
+    handlers.COMMODITY_PURCHASE_FAILED()
+    handlers.COMMODITY_PURCHASE_SUCCEEDED()
+    eq(ns.store:Count(2592, G), 0)
+    hooks.ConfirmCommoditiesPurchase(2592, 20)
+    handlers.COMMODITY_PURCHASE_SUCCEEDED()
+    eq(ns.store:Count(2592, G), 20)
+    _G.C_AuctionHouse = nil
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

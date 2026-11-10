@@ -6,7 +6,7 @@ A World of Warcraft: Forever addon (interface 16001) that shows what all your ch
 
 - Bags 0–4, the reagent bag and the keyring. They are read whenever they change.
 - The bank (character bank tabs). It can only be read while the bank is open, so it is as old as your last visit.
-- Mail. It is read when the mailbox is open. Mail you send to your own characters is credited to them immediately. Returned mail is credited back to the sender. Only the mails the mailbox shows (about 50) are read. Attachments in mail beyond that are not counted until the inbox shrinks.
+- Mail. It is read when the mailbox is open. Mail you send to your own characters is credited to them immediately. Returned mail is credited back to the sender. Auction house purchases (buyouts and commodities) are credited to this character's mail as soon as the purchase succeeds; bids count only once won, when the mailbox is next opened. Only the mails the mailbox shows (about 50) are read. Attachments in mail beyond that are not counted until the inbox shrinks.
 - Equipped items and gold.
 
 Characters are grouped by realm ID (taken from the character GUID) plus faction. You only see characters in your own group. Nothing from another realm or faction is shown, and mail sent to those characters is ignored. Guild banks are not tracked.
