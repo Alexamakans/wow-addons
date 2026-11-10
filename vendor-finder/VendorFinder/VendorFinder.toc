@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: VendorFinder
+## Notes: Remembers what every vendor you visit sells. /find <item> points you to the nearest one.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: VendorFinderSettings, VendorFinderData
+
+Common.lua
+Core.lua
+Store.lua
+Find.lua
+Position.lua
+Scanner.lua
+Window.lua
+Options.lua
+Commands.lua
