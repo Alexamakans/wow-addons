@@ -22,11 +22,19 @@ local function recordPlayer()
     return guid
 end
 
--- Recipe IDs of the open profession. GetAllRecipeIDs is not in this client's API docs, so
--- fall back to GetFilteredRecipeIDs (what Blizzard's own list uses).
+-- Recipe IDs of the open profession, or nil when the list can't be trusted to be complete.
+-- GetAllRecipeIDs is not in this client's API docs, so the fallback is GetFilteredRecipeIDs
+-- (what Blizzard's own list uses), which only returns what the search text and filters
+-- show. Then a run is skipped while any are active. Record is additive, so the book fills
+-- in whenever the list is unfiltered.
 local function recipeIDs()
-    local get = C_TradeSkillUI.GetAllRecipeIDs or C_TradeSkillUI.GetFilteredRecipeIDs
-    return get and get() or {}
+    if C_TradeSkillUI.GetAllRecipeIDs then return C_TradeSkillUI.GetAllRecipeIDs() end
+    if not C_TradeSkillUI.GetFilteredRecipeIDs then return nil end
+    local text = C_TradeSkillUI.GetRecipeItemNameFilter and C_TradeSkillUI.GetRecipeItemNameFilter()
+    if text and text ~= "" then return nil end
+    local P = _G.Professions
+    if not (P and P.IsUsingDefaultFilters and P.IsUsingDefaultFilters(true)) then return nil end
+    return C_TradeSkillUI.GetFilteredRecipeIDs()
 end
 
 local function recordRecipe(guid, recipeID)
@@ -56,7 +64,9 @@ function Capture.Now()
     local guid = recordPlayer()
     if not guid then return end
     run = run + 1
-    local mine, ids, index = run, recipeIDs(), 1
+    local ids = recipeIDs()
+    if not ids then return end
+    local mine, index = run, 1
     local function step()
         if mine ~= run then return end
         local last = math.min(index + PER_FRAME - 1, #ids)
