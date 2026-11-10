@@ -23,18 +23,24 @@ local function byDistance(a, b)
     return (a.name or "") < (b.name or "")
 end
 
-local function byScoreThenName(a, b)
+-- Best match first; then the item whose nearest vendor is closest (same order as
+-- byDistance: known distance, then a position elsewhere, then none); then by name.
+local function byScoreThenNearest(a, b)
     if a.score ~= b.score then return a.score > b.score end
+    local va, vb = a.vendors[1], b.vendors[1]
+    if (va.distance ~= nil) ~= (vb.distance ~= nil) then return va.distance ~= nil end
+    if va.distance and va.distance ~= vb.distance then return va.distance < vb.distance end
+    if (va.mapID ~= nil) ~= (vb.mapID ~= nil) then return va.mapID ~= nil end
     return a.name:lower() < b.name:lower()
 end
 
--- With an empty query every item is listed, by name.
+-- With an empty query every item is listed, nearest first.
 -- here = { continent, wx, wy } is the player's world position, or nil when unknown.
 -- Returns { { itemID, name, score, vendors = { { npcID, name, mapID, x, y, continent,
 -- wx, wy, distance, price }, ... } }, ... }, best match first.
 function Find.Items(store, faction, query, here)
     query = query or ""
-    local all = not query:match("%S") and 0 -- nothing typed: every named item, by name
+    local all = not query:match("%S") and 0 -- nothing typed: every named item, nearest first
     local byItem, rows = {}, {}
     for npcID, v in store:Vendors(faction) do
         for itemID, price in pairs(v.items) do
@@ -56,7 +62,7 @@ function Find.Items(store, faction, query, here)
         end
     end
     for _, row in ipairs(rows) do table.sort(row.vendors, byDistance) end
-    table.sort(rows, byScoreThenName)
+    table.sort(rows, byScoreThenNearest)
     return rows
 end
 
