@@ -72,8 +72,9 @@ local function reconcile()
     local form = p and p.SchematicForm
     local info = form and form:IsVisible() and form.currentRecipeInfo
     local i = info and Nav.IndexOf(trail, info.recipeID)
+    -- A re-Init of the recipe already shown (e.g. after a craft) keeps the user's typed amount.
+    if i and i < #trail then edited = false end
     Nav.Truncate(trail, i or 0)
-    if i then edited = false end
     redrawBar()
 end
 
