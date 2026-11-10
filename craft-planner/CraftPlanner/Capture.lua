@@ -1,0 +1,72 @@
+-- Capture: records the recipes this character knows into the recipe store whenever a
+-- profession is opened locally. Linked, guild and NPC crafting lists are ignored.
+local _, ns = ...
+
+local Capture = {}
+ns.Capture = Capture
+
+local PER_FRAME = 50
+
+local function inLocalMode()
+    if _G.Professions and _G.Professions.InLocalCraftingMode then
+        return _G.Professions.InLocalCraftingMode()
+    end
+    return not (C_TradeSkillUI.IsTradeSkillLinked() or C_TradeSkillUI.IsTradeSkillGuild()
+        or C_TradeSkillUI.IsNPCCrafting())
+end
+
+local function recordPlayer()
+    local guid = UnitGUID("player")
+    if not (guid and ns.recipes) then return nil end
+    ns.recipes:SetChar(guid, { name = ns.PlayerFullName(), realm = GetRealmName(), group = ns.Group() })
+    return guid
+end
+
+-- Recipe IDs of the open profession. GetAllRecipeIDs is not in this client's API docs, so
+-- fall back to GetFilteredRecipeIDs (what Blizzard's own list uses).
+local function recipeIDs()
+    local get = C_TradeSkillUI.GetAllRecipeIDs or C_TradeSkillUI.GetFilteredRecipeIDs
+    return get and get() or {}
+end
+
+local function recordRecipe(guid, recipeID)
+    local info = C_TradeSkillUI.GetRecipeInfo(recipeID)
+    if not (info and info.learned) then return end
+    if _G.Professions and _G.Professions.GetHighestLearnedRecipe then
+        info = _G.Professions.GetHighestLearnedRecipe(info) or info
+    end
+    local schematic = C_TradeSkillUI.GetRecipeSchematic(info.recipeID, false)
+    if not (schematic and schematic.outputItemID) then return end
+    local profession = C_TradeSkillUI.GetProfessionInfoByRecipeID(info.recipeID)
+    ns.recipes:Record(guid, info.recipeID, {
+        output = schematic.outputItemID,
+        qmin = schematic.quantityMin,
+        qmax = schematic.quantityMax,
+        slots = ns.RecipeSlots(schematic),
+        skillLine = profession and (profession.parentProfessionID or profession.professionID),
+    })
+end
+
+local run = 0
+
+-- Records the open profession's learned recipes, PER_FRAME per frame. A newer call
+-- supersedes a run still in progress.
+function Capture.Now()
+    if not (ns.recipes and inLocalMode()) then return end
+    local guid = recordPlayer()
+    if not guid then return end
+    run = run + 1
+    local mine, ids, index = run, recipeIDs(), 1
+    local function step()
+        if mine ~= run then return end
+        local last = math.min(index + PER_FRAME - 1, #ids)
+        for i = index, last do recordRecipe(guid, ids[i]) end
+        index = last + 1
+        if index <= #ids then C_Timer.After(0, step) end
+    end
+    step()
+end
+
+ns.OnLoaded(recordPlayer)
+ns.On("TRADE_SKILL_LIST_UPDATE", Capture.Now)
+ns.On("TRADE_SKILL_SHOW", Capture.Now)

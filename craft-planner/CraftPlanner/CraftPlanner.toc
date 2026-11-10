@@ -11,4 +11,6 @@ Core.lua
 Recipes.lua
 Plan.lua
 Extra.lua
+Capture.lua
 Options.lua
+Commands.lua

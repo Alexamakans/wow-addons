@@ -113,7 +113,7 @@ test("plan: to-buy uses bags first and whole crafts", function()
 end)
 
 test("extra: reagent and recipe extra, suffix after the count", function()
-    local ns = load("Extra")
+    local ns = load("Core", "Extra")
     local E = ns.Extra
     local cloth, thread = 2589, 2592
     local stock = { [cloth] = 15, [thread] = 3 }

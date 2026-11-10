@@ -23,3 +23,20 @@ ns.OnLoaded(function()
     CraftPlannerData = CraftPlannerData or {}
     ns.recipes = ns.Recipes.New(CraftPlannerData)
 end)
+
+-- Redraws: every UI file registers its redraw with ns.OnRefresh; ns.Refresh runs them all,
+-- once, 0.2 s after the first call (calls within that time share the redraw).
+local refreshers, refreshPending = {}, false
+
+function ns.OnRefresh(fn)
+    refreshers[#refreshers + 1] = fn
+end
+
+function ns.Refresh()
+    if refreshPending then return end
+    refreshPending = true
+    C_Timer.After(0.2, function()
+        refreshPending = false
+        for _, fn in ipairs(refreshers) do fn() end
+    end)
+end
