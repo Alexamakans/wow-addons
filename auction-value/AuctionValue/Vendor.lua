@@ -1,5 +1,5 @@
 -- Vendor buy prices: while a merchant window is open, remember the gold price of
--- every unlimited-stock item, so the verdict and recipe costs can use it.
+-- every unlimited-stock item, so the crafting-cost panel can use it. (The verdict uses the item's sell price, not these.)
 local _, ns = ...
 
 -- price, stackCount, numAvailable, hasExtendedCost for a merchant slot, from

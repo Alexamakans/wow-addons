@@ -37,7 +37,9 @@ local function pruneDays(item, today)
     end
 end
 
-function DB:RecordScan(name, byKey, t)
+-- partial = true records the items but leaves lastScan alone (the scan was
+-- cut short, so items missing from it are not known to be gone).
+function DB:RecordScan(name, byKey, t, partial)
     local g = group(self, name)
     local today = dayOf(t)
     for key, s in pairs(byKey) do
@@ -51,7 +53,7 @@ function DB:RecordScan(name, byKey, t)
         item.days[today] = { l = s.l, m = s.m, h = s.h, q = s.q }
         pruneDays(item, today)
     end
-    g.lastScan = t
+    if not partial then g.lastScan = t end
 end
 
 function DB:RecordSeen(name, key, low, qty, t)
@@ -73,6 +75,9 @@ function DB:Current(name, key)
     local item = g and g.items[key]
     if not item then return nil end
     local cur, seen = item.cur, item.seen
+    -- A newer full scan than anything we know of this item means it was missed.
+    local newest = math.max(cur and cur.t or 0, seen and seen.t or 0)
+    if g.lastScan and g.lastScan > newest then return "none" end
     if not cur then
         if not seen then return nil end
         return { l = seen.l, q = seen.q, t = seen.t }
@@ -80,7 +85,6 @@ function DB:Current(name, key)
     if seen and seen.t > cur.t then
         return { l = seen.l, m = cur.m, h = cur.h, q = seen.q, t = seen.t }
     end
-    if g.lastScan and g.lastScan > cur.t then return "none" end
     return cur
 end
 

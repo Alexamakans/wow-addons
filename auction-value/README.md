@@ -8,7 +8,7 @@ A World of Warcraft: Forever addon (interface 16001) that records auction house 
 - Browse results. Prices you see while searching are recorded too, as the current low only.
 - Vendor buy prices. Opening a merchant records the gold price of items with unlimited stock. Items with limited stock or an extended cost (tokens, honor and so on) are skipped.
 
-Prices are grouped by realm ID plus faction, so each realm and faction has its own data. Data older than 7 days is removed.
+Prices are grouped by realm ID plus faction, so each realm and faction has its own data. Auction data older than 7 days is removed; vendor prices are kept indefinitely.
 
 ## Values
 

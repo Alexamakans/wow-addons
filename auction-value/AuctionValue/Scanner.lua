@@ -71,6 +71,11 @@ end
 
 local function summarize(s)
     if scan ~= s then return end
+    -- Auctions still unlinked here are dropped, so the save is partial.
+    local partial = false
+    for _, p in ipairs(s.pending) do
+        if not p.done then partial = true; break end
+    end
     s.phase = "save"
     updateButton()
     local keys = {}
@@ -81,7 +86,7 @@ local function summarize(s)
         local stats = ns.Stats.Summarize(s.lists[key])
         if stats then byKey[key] = stats; any = true end
     end, function()
-        if any then ns.db:RecordScan(ns.Group(), byKey, ns.Now()) end
+        if any then ns.db:RecordScan(ns.Group(), byKey, ns.Now(), partial) end
         finish()
     end, SAVE_CHUNK)
 end
@@ -101,10 +106,16 @@ local function relink(s)
     updateButton()
     local pending = s.pending
     chunked(s, 1, #pending, function(n)
+        if s.phase ~= "relink" then return end
         local p = pending[n]
         local key = ns.Key.FromLink(C_AuctionHouse.GetReplicateItemLink(p.index))
-        if key then addAuction(s, key, p.unit, p.qty) end
-    end, function() summarize(s) end)
+        if key then
+            addAuction(s, key, p.unit, p.qty)
+            p.done = true
+        end
+    end, function()
+        if s.phase == "relink" then summarize(s) end
+    end)
 end
 
 -- Second pass: wait for every item whose link was nil (one container).
@@ -120,6 +131,10 @@ local function resolve(s)
             container:AddContinuable(Item:CreateFromItemID(p.itemID))
         end
     end
+    -- Resolve gets its own timeout.
+    C_Timer.After(TIMEOUT, function()
+        if scan == s and s.phase == "resolve" then summarize(s) end
+    end)
     container:ContinueOnLoad(function()
         -- A close or the watchdog may already have moved on to saving.
         if scan ~= s or s.phase ~= "resolve" then return end
@@ -137,7 +152,7 @@ local function read(s)
             C_AuctionHouse.GetReplicateItemInfo(i)
         s.percent = math.floor((i + 1) / n * 100)
         if not buyout or buyout <= 0 or not count or count <= 0 or not itemID then return end
-        local unit = buyout / count
+        local unit = math.floor(buyout / count + 0.5)
         local key = ns.Key.FromLink(C_AuctionHouse.GetReplicateItemLink(i))
         if key then
             addAuction(s, key, unit, count)
@@ -161,14 +176,10 @@ function Scanner:Start()
     local s = scan
     C_AuctionHouse.ReplicateItems()
     updateButton()
-    -- Give up if the client never answers or an item never loads.
+    -- Give up if the client never answers (resolve has its own timeout).
     C_Timer.After(TIMEOUT, function()
         if scan ~= s then return end
-        if s.phase == "waiting" then
-            finish()
-        elseif s.phase == "resolve" then
-            summarize(s)
-        end
+        if s.phase == "waiting" then finish() end
     end)
 end
 

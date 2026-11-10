@@ -67,9 +67,12 @@ local function addLines(tooltip)
     end
 
     if ns.settings.verdict then
-        -- Nil before the item is cached, which gives "ahonly".
-        local sell = link and select(11, C_Item.GetItemInfo(link))
-        local verdict, diff = ns.Price.Verdict(ns.db, group, key, sell, now)
+        -- GetItemInfo returns nothing before the item is cached: no verdict then.
+        local verdict, diff
+        if C_Item.GetItemInfo(link) then
+            local sell = select(11, C_Item.GetItemInfo(link))
+            verdict, diff = ns.Price.Verdict(ns.db, group, key, sell, now)
+        end
         if verdict == "ah" then
             add(tooltip, "", diff > 0 and ("Sell on AH (+" .. money(diff) .. " each)") or "Sell on AH", GREEN)
         elseif verdict == "vendor" then

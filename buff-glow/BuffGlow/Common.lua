@@ -51,7 +51,7 @@ end
 -- Recipes ---------------------------------------------------------------------
 
 -- Required, non-zero reagent slots of a C_TradeSkillUI.GetRecipeSchematic result, as
--- { {itemIDs = {...}, qty = n}, ... }. Slots without any item ID are skipped.
+-- { {itemIDs = {...}, qty = n}, ... }. Slots without any item ID are kept (itemIDs = {}).
 function ns.RecipeSlots(schematic)
     local slots = {}
     for _, slot in ipairs(schematic and schematic.reagentSlotSchematics or {}) do

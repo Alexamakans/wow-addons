@@ -185,7 +185,7 @@ end
 
 -- For the options window: redraws at once with the current settings.
 function CraftPanel.Refresh()
-    if not panel then return end
+    if not panel or not ProfessionsFrame.CraftingPage.SchematicForm:IsVisible() then return end
     update()
 end
 
@@ -203,10 +203,10 @@ local function install()
     end)
     form:HookScript("OnHide", hide)
     ns.On("BAG_UPDATE_DELAYED", function()
-        if panel:IsShown() then schedule() end
+        if panel:IsVisible() then schedule() end
     end)
     ns.On("GET_ITEM_INFO_RECEIVED", function()
-        if panel:IsShown() then schedule() end
+        if panel:IsVisible() then schedule() end
     end)
     -- The form may already show a recipe when we load.
     local info = form.GetRecipeInfo and form:GetRecipeInfo()
