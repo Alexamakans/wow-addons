@@ -112,6 +112,47 @@ test("plan: to-buy uses bags first and whole crafts", function()
     eq(ns.Plan.Value(100, 1, 3), 190)
 end)
 
+test("plan: crafts along a sub-row use the to-buy shortfall", function()
+    local ns = load("Plan")
+    -- A needs 2 B; B is crafted from 3 C (C crafted from D); 2 B in bags: no C crafts needed.
+    local recipes = {
+        [2] = { qmin = 1, qmax = 1, slots = { { itemIDs = { 3 }, qty = 3 } } },
+        [3] = { qmin = 1, qmax = 1, slots = { { itemIDs = { 4 }, qty = 1 } } },
+    }
+    local ctx = ctxOf(recipes, { [2] = true, [3] = true }, { [4] = 1 }, { [2] = 2 })
+    local plan = ns.Plan.Build(ctx, { { itemIDs = { 2 }, qty = 2 } })
+    local c = plan.rows[1].children[1]
+    eq(c.itemID, 3)
+    eq(ns.Plan.CraftsFor(ctx, plan, c, 1), 0)
+    eq(ns.Plan.CraftsFor(ctx, plan, plan.rows[1], 1), 0)
+    -- A needs 3 B; B yields 1-3; C at 1 per B: 3 B crafts need 3 C.
+    recipes = {
+        [2] = { qmin = 1, qmax = 3, slots = { { itemIDs = { 3 }, qty = 1 } } },
+        [3] = { qmin = 1, qmax = 1, slots = { { itemIDs = { 4 }, qty = 1 } } },
+    }
+    ctx = ctxOf(recipes, { [2] = true, [3] = true }, { [4] = 1 })
+    plan = ns.Plan.Build(ctx, { { itemIDs = { 2 }, qty = 3 } })
+    eq(ns.Plan.CraftsFor(ctx, plan, plan.rows[1].children[1], 1), 3)
+    eq(ns.Plan.CraftsFor(ctx, plan, plan.rows[1], 1), 3)
+end)
+
+test("plan: qmin guard, ceil epsilon, top output seeds the cycle path", function()
+    local ns = load("Plan")
+    eq(ns.Plan.CraftsNeeded(3, 0, 0), 3)
+    eq(ns.Plan.CraftsNeeded(0.3 * 3 * 10, 0, 1), 9) -- 9.000000000000002 is 9 crafts
+    eq(ns.Plan.Value(100, nil, nil), 95)
+    local recipes = {
+        [1] = { qmin = 1, qmax = 1, slots = { { itemIDs = { 2 }, qty = 1 } } },
+        [2] = { qmin = 0, qmax = 0, slots = { { itemIDs = { 1 }, qty = 1 } } },
+    }
+    local ctx = ctxOf(recipes, { [1] = true, [2] = true }, { [1] = 7, [2] = 9 })
+    ctx.output = 1
+    local plan = ns.Plan.Build(ctx, { { itemIDs = { 2 }, qty = 1 } })
+    local inner = plan.rows[1].children[1]
+    eq(inner.itemID, 1); eq(inner.mode, "buy"); eq(inner.children, nil)
+    eq(ns.Plan.ToBuy(ctx, plan, 2), 14)
+end)
+
 test("extra: reagent and recipe extra, suffix after the count", function()
     local ns = load("Core", "Extra")
     local E = ns.Extra
@@ -154,6 +195,8 @@ test("reagents: overflow keeps slots, cuts later sub-rows into one row", functio
     shown, cut = R.Fit(entries, 150, 20)
     eq(shown[1], true); eq(shown[2], true); eq(shown[3], false); eq(shown[4], true); eq(shown[5], false)
     eq(cut, 3)
+    -- the slots alone (105 px) don't fit: nothing, so the caller keeps Blizzard's grid
+    eq(R.Fit(entries, 100, 20), nil)
 end)
 
 test("nav: trail push updates the same last recipe, truncate and index", function()

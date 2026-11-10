@@ -5,10 +5,21 @@ local Plan = {}
 ns.Plan = Plan
 
 local AH_CUT = 0.95
+local EPS = 1e-9 -- float noise allowed below a whole number before rounding up
 
 local function avgYield(recipe)
     local avg = ((recipe.qmin or 1) + (recipe.qmax or recipe.qmin or 1)) / 2
     return avg > 0 and avg or 1
+end
+
+-- The fewest items one craft makes; at least 1, so dividing by it is always safe.
+local function minYield(qmin)
+    return math.max(1, qmin or 1)
+end
+
+-- Whole number of `x`, rounding up but ignoring float noise (9.000000000000002 is 9).
+local function ceil(x)
+    return math.ceil(x - EPS)
 end
 
 -- The slot's item: the first accepted item some recipe makes, else the first item.
@@ -65,10 +76,13 @@ local function buildRows(ctx, slots, mult, depth, path)
 end
 
 -- ctx: recipeFor(itemID) -> recipe|nil, mine, crafterName; isCraft(itemID); buy(itemID) -> copper|nil;
--- have(itemID) -> count; maxDepth (default 4). Amounts are per one craft of the top recipe.
+-- have(itemID) -> count; maxDepth (default 4); output: the top recipe's item, if known, so a
+-- reagent made from it is priced as buy. Amounts are per one craft of the top recipe.
 function Plan.Build(ctx, slots)
     ctx.maxDepth = ctx.maxDepth or 4
-    local rows = buildRows(ctx, slots, 1, 1, {})
+    local path = {}
+    if ctx.output then path[ctx.output] = true end
+    local rows = buildRows(ctx, slots, 1, 1, path)
     local cost = 0
     for _, row in ipairs(rows) do
         if row.cost == nil then cost = nil; break end
@@ -77,39 +91,56 @@ function Plan.Build(ctx, slots)
     return { rows = rows, cost = cost, complete = cost ~= nil }
 end
 
-local function shortfall(ctx, node, scale)
+-- Copper to buy for `node` at `scale` times its per-craft amount, after bags; nil if unknown.
+-- Bags are used first; a crafted remainder is made in whole crafts, which recurses into its
+-- reagents. visit(node, crafts), when given, sees every crafted node reached with its crafts.
+local function shortfall(ctx, node, scale, visit)
     local short = math.max(0, node.amount * scale - (node.itemID and ctx.have(node.itemID) or 0))
     if short == 0 then return 0 end
     if node.mode == "buy" then
         return node.unit and short * node.unit
     end
+    local crafts = ceil(short / minYield(node.recipe.qmin))
+    if visit then visit(node, crafts) end
     local avg = avgYield(node.recipe)
-    local crafts = math.ceil(short / node.recipe.qmin)
     local total = 0
     for _, child in ipairs(node.children) do
-        local part = shortfall(ctx, child, crafts * avg / node.amount)
-        if part == nil then return nil end
-        total = total + part
+        local part = shortfall(ctx, child, crafts * avg / node.amount, visit)
+        total = (total and part) and total + part or nil
+    end
+    return total
+end
+
+local function walk(ctx, plan, crafts, visit)
+    local total = 0
+    for _, row in ipairs(plan.rows) do
+        local part = shortfall(ctx, row, crafts, visit)
+        total = (total and part) and total + part or nil
     end
     return total
 end
 
 -- Copper still to buy for `crafts` crafts of the top recipe after using bags; nil if unknown.
 function Plan.ToBuy(ctx, plan, crafts)
-    local total = 0
-    for _, row in ipairs(plan.rows) do
-        local part = shortfall(ctx, row, crafts)
-        if part == nil then return nil end
-        total = total + part
-    end
-    return total
+    return walk(ctx, plan, crafts)
+end
+
+-- Whole crafts of the crafted `node` (a node of `plan`) that `crafts` crafts of the top
+-- recipe need, by the same shortfall as ToBuy; 0 when bags cover it.
+function Plan.CraftsFor(ctx, plan, node, crafts)
+    local found = 0
+    walk(ctx, plan, crafts, function(n, c)
+        if n == node then found = c end
+    end)
+    return found
 end
 
 function Plan.CraftsNeeded(needed, have, qmin)
-    return math.ceil(math.max(1, needed - have) / qmin)
+    return ceil(math.max(1, needed - have) / minYield(qmin))
 end
 
 function Plan.Value(price, qmin, qmax)
     if not price then return nil end
-    return price * (qmin + qmax) / 2 * AH_CUT
+    qmin = minYield(qmin)
+    return price * (qmin + math.max(qmin, qmax or qmin)) / 2 * AH_CUT
 end

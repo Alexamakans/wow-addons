@@ -7,8 +7,17 @@ local Reagents = {}
 ns.Reagents = Reagents
 
 local INDENT, ICON, ROW_H, SLOT_GAP, TOGGLE = 14, 14, 22, 5, 16
-local PRICE_W = 160 -- the price column to the right of Blizzard's slots
 local TOTALS_H = 28
+-- Forever (Camelot) geometry, from Blizzard_ProfessionsCrafting.lua (GetSchematicWidth: 360)
+-- and Blizzard_ProfessionsRecipeSchematicFormOverride.lua (REAGENT_SLOT_WIDTH: 160). The
+-- slots start 28 px into the form: OutputIcon at x 28, Description 1 px left of it, the
+-- Reagents container on Description's left edge and the slots 1 px inside it.
+local FORM_W, SLOT_X = 360, 28
+local RIGHT_PAD = 8 -- kept clear at the form's right edge (its inset border)
+local COLUMN_W = FORM_W - RIGHT_PAD - SLOT_X -- 324: slot, gap and price column
+local MIN_PRICE_W = 100 -- narrower than this and the prices go inside Blizzard's grid
+local GRID_TEXT_X = 46 -- where Blizzard's slot Name starts (ProfessionsReagentSlotBaseTemplate)
+local OPTIONAL_GAP = 20 -- OptionalReagents sits 20 px under Reagents in Blizzard's XML
 local GREY, GOLD = "|cff808080", "|cffffd100"
 local BUY_ICON = "Interface\\Icons\\INV_Misc_Coin_01"
 local CRAFT_ICON = "Interface\\Icons\\Trade_BlackSmithing"
@@ -51,13 +60,14 @@ end
 -- Which entries fit in `avail` px. entries[i] = { h = px, sub = bool }; non-sub entries
 -- (Blizzard's slots) always show. When sub-rows don't all fit, the first ones that do are
 -- kept and the rest are hidden; `cut` is the index of the first hidden one, where a single
--- "+n more" row of height moreH goes.
+-- "+n more" row of height moreH goes. nil when the slots alone don't fit.
 function Reagents.Fit(entries, avail, moreH)
     local total, fixed = 0, 0
     for _, e in ipairs(entries) do
         total = total + e.h
         if not e.sub then fixed = fixed + e.h end
     end
+    if fixed > avail then return nil end
     local shown = {}
     if total <= avail then
         for i in ipairs(entries) do shown[i] = true end
@@ -114,7 +124,8 @@ end
 
 local listeners = {}
 
--- fn(node, topRecipeID, crafts) runs when a row or sub-row set to craft is clicked.
+-- fn(node, topRecipeID, crafts, plan, ctx) runs when a row or sub-row set to craft is
+-- clicked; plan and ctx are the open recipe's, for Plan.CraftsFor.
 function Reagents.OnRowClick(fn)
     listeners[#listeners + 1] = fn
 end
@@ -123,28 +134,39 @@ local function page()
     return ProfessionsFrame and ProfessionsFrame.CraftingPage
 end
 
--- The amount in Blizzard's craft-count box, at least 1.
+local craftsOverride
+
+-- fn() -> crafts|nil: an amount that wins over the box while it returns one (Nav's crumb
+-- amount, which Blizzard's box may have clamped or disabled).
+function Reagents.SetCraftsOverride(fn)
+    craftsOverride = fn
+end
+
+-- The crafts to plan for: the override if it has one, else Blizzard's craft-count box, at least 1.
 function Reagents.Crafts()
+    local n = craftsOverride and craftsOverride()
+    if n then return n end
     local p = page()
     local box = p and p.CreateMultipleInputBox
-    local n = box and box:GetValue()
+    n = box and box.GetValue and box:GetValue()
     return math.max(1, tonumber(n) or 1)
 end
 
-local currentRecipeID
+local currentRecipeID, currentPlan, currentCtx
 
 local function rowClicked(node)
     if not (node and node.mode == "craft") then return end
     local crafts = Reagents.Crafts()
-    for _, fn in ipairs(listeners) do fn(node, currentRecipeID, crafts) end
+    for _, fn in ipairs(listeners) do fn(node, currentRecipeID, crafts, currentPlan, currentCtx) end
 end
 
-local function ctx()
+local function ctx(output)
     return {
         buy = function(id) return AuctionValueAPI and AuctionValueAPI.UnitCost(id, ns.settings.source) end,
         have = function(id) return C_Item.GetItemCount(id) end,
         recipeFor = function(id) return ns.recipes:For(id, ns.Group(), UnitGUID("player")) end,
         isCraft = function(id) return ns.recipes:IsCraft(id) end,
+        output = output,
     }
 end
 
@@ -191,16 +213,22 @@ local function setToggle(toggle, node)
     toggle.icon:SetTexture(node.mode == "craft" and CRAFT_ICON or BUY_ICON)
 end
 
--- Price overlay to the right of a Blizzard slot: toggle, "need × unit = cost", crafter.
+-- Price overlay for a Blizzard slot: toggle, then "need × unit", "= cost" and the crafter,
+-- one line each (placed by drawOverlay).
 local function setupOverlay(f)
     f.toggle = createToggle(f)
     f.toggle:SetPoint("LEFT", 0, 0)
     f.price = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.price:SetPoint("LEFT", TOGGLE + 2, 0)
     f.price:SetJustifyH("LEFT")
+    f.price:SetWordWrap(false)
+    f.cost = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.cost:SetPoint("TOPLEFT", f.price, "BOTTOMLEFT", 0, -2)
+    f.cost:SetJustifyH("LEFT")
+    f.cost:SetWordWrap(false)
     f.crafter = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.crafter:SetPoint("TOPLEFT", f.price, "BOTTOMLEFT", 0, -2)
+    f.crafter:SetPoint("TOPLEFT", f.cost, "BOTTOMLEFT", 0, -2)
     f.crafter:SetJustifyH("LEFT")
+    f.crafter:SetWordWrap(false)
     f:SetScript("OnMouseUp", function(self) rowClicked(self.node) end)
 end
 
@@ -215,6 +243,7 @@ local function setupRow(f)
     f.toggle = createToggle(f)
     f.price = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.price:SetJustifyH("LEFT")
+    f.price:SetWordWrap(false)
     f:EnableMouse(true)
     f:SetScript("OnEnter", function(self)
         local node = self.node
@@ -255,10 +284,14 @@ local function ensureFrames(form)
     totals:SetHeight(TOTALS_H)
     totals.line1 = totals:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     totals.line1:SetPoint("TOPLEFT", 0, 0)
+    totals.line1:SetPoint("RIGHT")
     totals.line1:SetJustifyH("LEFT")
+    totals.line1:SetWordWrap(false)
     totals.line2 = totals:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     totals.line2:SetPoint("TOPLEFT", totals.line1, "BOTTOMLEFT", 0, -3)
+    totals.line2:SetPoint("RIGHT")
     totals.line2:SetJustifyH("LEFT")
+    totals.line2:SetWordWrap(false)
 end
 
 local function releaseFrames()
@@ -271,21 +304,45 @@ local function releaseFrames()
     totals:ClearAllPoints()
 end
 
-local function drawOverlay(slot, node)
+-- Price overlay for a Blizzard slot. In our column (priceW given) it sits to the right of
+-- the slot, priceW wide: "need × unit", "= cost" and the crafter on three lines. In
+-- Blizzard's grid (priceW nil) it is one line along the slot's bottom, under its name: the
+-- cost only. Every line is cut to the overlay's width, never wrapped.
+local function drawOverlay(slot, node, priceW)
     local f = overlays:Acquire()
-    f:SetSize(PRICE_W, slot:GetHeight())
-    f:SetPoint("LEFT", slot, "RIGHT", 2, 0)
+    local textW
+    f.price:ClearAllPoints()
+    if priceW then
+        f:SetSize(priceW, slot:GetHeight())
+        f:SetPoint("LEFT", slot, "RIGHT", 2, 0)
+        f.price:SetPoint("TOPLEFT", TOGGLE + 2, -8)
+        textW = priceW - TOGGLE - 2
+        f.price:SetText(Reagents.Amount(node.amount) .. " × " .. money(node.unit))
+        f.cost:SetText("= " .. money(node.cost))
+        f.crafter:SetText((node.crafter and not node.mine) and (GREY .. node.crafter .. " crafts|r") or "")
+    else
+        local w = math.max(TOGGLE + 2, slot:GetWidth() - GRID_TEXT_X - 2)
+        f:SetSize(w, TOGGLE)
+        f:SetPoint("BOTTOMLEFT", slot, "BOTTOMLEFT", GRID_TEXT_X, 1)
+        f.price:SetPoint("LEFT", TOGGLE + 2, 0)
+        textW = w - TOGGLE - 2
+        f.price:SetText(money(node.cost))
+        f.cost:SetText("")
+        f.crafter:SetText("")
+    end
+    f.price:SetWidth(textW)
+    f.cost:SetWidth(textW)
+    f.crafter:SetWidth(textW)
+    f:SetFrameLevel(slot:GetFrameLevel() + 2)
     f.node = node
     setToggle(f.toggle, node)
-    f.price:SetText(priceText(node))
-    f.crafter:SetText((node.crafter and not node.mine) and (GREY .. node.crafter .. " crafts|r") or "")
     f:EnableMouse(node.mode == "craft")
     f:Show()
 end
 
-local function drawRow(node, prev, slotW)
+local function drawRow(node, prev, slotW, priceW)
     local f = rows:Acquire()
-    f:SetSize(slotW + PRICE_W, ROW_H)
+    f:SetSize(slotW + 2 + priceW, ROW_H)
     f:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, 0)
     f.node = node
     local indent = INDENT * (node.depth - 1)
@@ -298,12 +355,14 @@ local function drawRow(node, prev, slotW)
     f.toggle:SetPoint("LEFT", slotW + 2, 0)
     setToggle(f.toggle, node)
     f.price:SetPoint("LEFT", slotW + 2 + TOGGLE + 2, 0)
+    f.price:SetWidth(priceW - TOGGLE - 2)
     f.price:SetText(priceText(node))
     f:Show()
     return f
 end
 
-local function drawTotals(prev, width, plan, c, schematic)
+-- Totals under `anchor`, x px right of its left edge (lined up with the slots).
+local function drawTotals(anchor, x, width, plan, c, schematic)
     local n = Reagents.Crafts()
     local cost = plan.cost and plan.cost * n
     local toBuy = ns.Plan.ToBuy(c, plan, n)
@@ -324,22 +383,22 @@ local function drawTotals(prev, width, plan, c, schematic)
     totals.line1:SetText(head .. label("Cost") .. money(cost) .. "    " .. label("To buy") .. money(toBuy))
     totals.line2:SetText(label("Value") .. money(value) .. "    " .. label("Profit") .. profit)
     totals:SetWidth(width)
-    totals:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -6)
+    totals:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", x, -6)
     totals:Show()
 end
 
 -- Layout --------------------------------------------------------------------------------
 
 local anchored = false -- true while Blizzard's basic slots are in our column
+local optionalMoved = false -- true while OptionalReagents hangs under our totals
 
 local function basicSlots(form)
     return form:GetSlotsByReagentType(Enum.CraftingReagentType.Basic) or {}
 end
 
--- Our frames hidden and, if we moved them, Blizzard's slots back in its own grid (the same
--- call Init makes).
-local function restore(form)
-    releaseFrames()
+-- Blizzard's slots back in its own grid: the same call Init makes, which also re-lays out
+-- form.Reagents.
+local function regrid(form)
     if not anchored then return end
     anchored = false
     local slots = form:GetSlotsByReagentType(Enum.CraftingReagentType.Basic)
@@ -347,6 +406,32 @@ local function restore(form)
         Professions.LayoutReagentSlots(slots, form.Reagents, 5, -5, form.isRecraft and 3 or 4,
             GridLayoutMixin.Direction.TopLeftToBottomRightVertical)
     end
+end
+
+-- OptionalReagents under our totals, so it clears the column and its sub-rows.
+local function moveOptional(form)
+    local opt = form.OptionalReagents
+    if not opt then return end
+    opt:ClearAllPoints()
+    opt:SetPoint("TOPLEFT", totals, "BOTTOMLEFT", -1, -OPTIONAL_GAP)
+    optionalMoved = true
+end
+
+-- OptionalReagents back on Blizzard's XML anchor.
+local function restoreOptional(form)
+    if not optionalMoved then return end
+    optionalMoved = false
+    local opt = form.OptionalReagents
+    if not opt then return end
+    opt:ClearAllPoints()
+    opt:SetPoint("TOPLEFT", form.Reagents, "BOTTOMLEFT", 0, -OPTIONAL_GAP)
+end
+
+-- Our frames hidden and Blizzard's layout back.
+local function restore(form)
+    restoreOptional(form)
+    releaseFrames()
+    regrid(form)
 end
 
 local function shouldDraw(form)
@@ -359,17 +444,59 @@ local function shouldDraw(form)
     if ProfessionsUtil and ProfessionsUtil.IsCraftingMinimized and ProfessionsUtil.IsCraftingMinimized() then
         return false
     end
-    return #basicSlots(form) > 0
+    return #basicSlots(form) > 0 and form.Reagents ~= nil
 end
 
 -- Vertical space for the column: from the first slot's top (20 px under form.Reagents' top)
--- down to the Create button, less the totals line.
+-- down to the Create button, less the totals line and the optional reagents under it.
 local function available(form)
     local p = page()
     local top = form.Reagents:GetTop()
     local bottom = p and p.CreateButton and p.CreateButton:GetTop()
     if not (top and bottom) then return math.huge end
-    return top - 20 - bottom - 6 - TOTALS_H - 4
+    local avail = top - 20 - bottom - 6 - TOTALS_H - 4
+    local opt = form.OptionalReagents
+    if opt and opt:IsShown() then avail = avail - (opt:GetHeight() or 0) - OPTIONAL_GAP end
+    return avail
+end
+
+-- Width from the slots' left edge to just inside the form's right edge.
+local function columnWidth(form)
+    local right, left = form:GetRight(), form.Reagents:GetLeft()
+    if not (right and left) then return COLUMN_W end
+    return math.floor(right - RIGHT_PAD - (left + 1))
+end
+
+-- The single column: each slot, its sub-rows, `+n more…` where they are cut. Returns the last frame.
+local function drawColumn(form, entries, shown, cut, slotW, priceW)
+    local hidden = {}
+    local prev
+    for i, e in ipairs(entries) do
+        if i == cut then
+            moreRow:SetWidth(slotW + 2 + priceW)
+            moreRow:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, 0)
+            moreRow:Show()
+            prev = moreRow
+        end
+        if e.slot then
+            e.slot:ClearAllPoints()
+            if prev then
+                e.slot:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -SLOT_GAP)
+            else
+                e.slot:SetPoint("TOPLEFT", form.Reagents, "TOPLEFT", 1, -20)
+            end
+            prev = e.slot
+            if e.node then drawOverlay(e.slot, e.node, priceW) end
+        elseif shown[i] then
+            prev = drawRow(e.node, prev, slotW, priceW)
+        else
+            hidden[#hidden + 1] = e.node
+        end
+    end
+    anchored = true
+    moreRow.hidden = hidden
+    moreRow.text:SetText(GREY .. "+" .. #hidden .. " more…|r")
+    return prev
 end
 
 -- schematic: the live GetRecipeSchematic of the open recipe (the store is only used deeper down).
@@ -377,8 +504,9 @@ local function draw(form, schematic)
     ensureFrames(form)
     releaseFrames()
     currentRecipeID = form.currentRecipeInfo.recipeID
-    local c = ctx()
+    local c = ctx(schematic.outputItemID)
     local plan = ns.Plan.Build(c, ns.RecipeSlots(schematic))
+    currentPlan, currentCtx = plan, c
     local bySlot, rest = Reagents.RowsBySlot(schematic, plan.rows)
 
     -- The column, top to bottom: each slot, then its sub-rows; then plan rows without a slot.
@@ -401,36 +529,27 @@ local function draw(form, schematic)
         end
     end
 
-    local shown, cut = Reagents.Fit(entries, available(form), ROW_H)
     local slotW = slots[1]:GetWidth()
-    local hidden = {}
-    local prev
-    for i, e in ipairs(entries) do
-        if i == cut then
-            moreRow:SetWidth(slotW + PRICE_W)
-            moreRow:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, 0)
-            moreRow:Show()
-            prev = moreRow
+    local colW = columnWidth(form)
+    local priceW = colW - slotW - 2
+    local shown, cut
+    if priceW >= MIN_PRICE_W then shown, cut = Reagents.Fit(entries, available(form), ROW_H) end
+    local last, x = nil, 0
+    if shown then
+        last = drawColumn(form, entries, shown, cut, slotW, priceW)
+        -- Blizzard sizes Reagents to its slots; after moving them it must measure again.
+        if form.Reagents.Layout then form.Reagents:Layout() end
+    else
+        -- Too tall or too narrow for the column: Blizzard's grid, prices inside the slots,
+        -- no sub-rows.
+        regrid(form)
+        for _, e in ipairs(entries) do
+            if e.slot and e.node then drawOverlay(e.slot, e.node, nil) end
         end
-        if e.slot then
-            e.slot:ClearAllPoints()
-            if prev then
-                e.slot:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -SLOT_GAP)
-            else
-                e.slot:SetPoint("TOPLEFT", form.Reagents, "TOPLEFT", 1, -20)
-            end
-            prev = e.slot
-            if e.node then drawOverlay(e.slot, e.node) end
-        elseif shown[i] then
-            prev = drawRow(e.node, prev, slotW)
-        else
-            hidden[#hidden + 1] = e.node
-        end
+        last, x = form.Reagents, 1
     end
-    anchored = true
-    moreRow.hidden = hidden
-    moreRow.text:SetText(GREY .. "+" .. #hidden .. " more…|r")
-    drawTotals(prev, slotW + PRICE_W, plan, c, schematic)
+    drawTotals(last, x, colW, plan, c, schematic)
+    moveOptional(form)
 end
 
 local function redraw(form)

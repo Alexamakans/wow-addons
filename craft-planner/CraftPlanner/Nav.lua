@@ -38,6 +38,7 @@ end
 
 local trail = {}
 local pending -- { recipeID, crafts }: set on a click, cleared once the box has been set
+local edited = false -- the user changed the amount box since the last navigation
 
 local function page()
     return ProfessionsFrame and ProfessionsFrame.CraftingPage
@@ -72,11 +73,24 @@ local function reconcile()
     local info = form and form:IsVisible() and form.currentRecipeInfo
     local i = info and Nav.IndexOf(trail, info.recipeID)
     Nav.Truncate(trail, i or 0)
+    if i then edited = false end
     redrawBar()
+end
+
+-- The crafts to plan for while the displayed recipe is the trail's last crumb and the user
+-- hasn't changed the box since: the crumb's amount. Blizzard disables the box at 0 or
+-- clamps it when you lack the reagents, and that is usually why you clicked through.
+function Nav.EffectiveCrafts()
+    local last = trail[#trail]
+    if edited or not last then return nil end
+    local p = page()
+    local info = p and p.SchematicForm and p.SchematicForm.currentRecipeInfo
+    if info and info.recipeID == last.recipeID then return last.crafts end
 end
 
 local function open(recipeID, crafts)
     if not (C_TradeSkillUI and C_TradeSkillUI.OpenRecipe) then return end
+    edited = false
     pending = { recipeID = recipeID, crafts = crafts }
     local mine = pending
     C_Timer.After(PENDING_TIMEOUT, function()
@@ -152,11 +166,19 @@ function redrawBar()
     bar:Show()
 end
 
--- Click-through: the clicked node is a crafted reagent of the open recipe.
-Nav.reagentClicked = function(node, topRecipeID, crafts)
+-- Click-through: the clicked node is a crafted reagent of the open recipe. `crafts` is
+-- Reagents.Crafts(), so it is the last crumb's own amount unless the user changed the box.
+-- The target's crafts are the to-buy shortfall along the tree (bags first at each level),
+-- at least 1.
+Nav.reagentClicked = function(node, topRecipeID, crafts, plan, ctx)
     if not (node and node.recipe and node.mine and topRecipeID) then return end
-    local needed = math.ceil(node.amount * crafts)
-    local target = ns.Plan.CraftsNeeded(needed, C_Item.GetItemCount(node.itemID), node.recipe.qmin or 1)
+    local target
+    if plan and ctx then
+        target = math.max(1, ns.Plan.CraftsFor(ctx, plan, node, crafts))
+    else
+        local needed = math.ceil(node.amount * crafts - 1e-9)
+        target = ns.Plan.CraftsNeeded(needed, C_Item.GetItemCount(node.itemID), node.recipe.qmin)
+    end
     local info = C_TradeSkillUI.GetRecipeInfo(topRecipeID)
     Nav.Push(trail, { recipeID = topRecipeID, crafts = crafts, name = nameOf(topRecipeID, info and info.outputItemID) })
     Nav.Push(trail, { recipeID = node.recipe.recipeID, crafts = target, name = nameOf(node.recipe.recipeID, node.recipe.output) })
@@ -174,6 +196,13 @@ local function setAmount(p, form)
     if box and not (box.IsEnabled and not box:IsEnabled()) then box:SetValue(crafts) end
 end
 
+local function markEdited()
+    if not edited then
+        edited = true
+        ns.Refresh()
+    end
+end
+
 local installed
 local function install()
     local p = page()
@@ -182,6 +211,16 @@ local function install()
     installed = true
     -- Blizzard sets the box in ValidateControls after SelectRecipe; ours runs after that.
     hooksecurefunc(p, "ValidateControls", function(self) setAmount(self, form) end)
+    -- The user's own changes to the box: typing (userInput), the arrows and the mouse wheel
+    -- (Increment/Decrement). Blizzard's and our SetValue calls are neither.
+    local box = p.CreateMultipleInputBox
+    if box then
+        box:HookScript("OnTextChanged", function(_, userInput)
+            if userInput then markEdited() end
+        end)
+        if box.Increment then hooksecurefunc(box, "Increment", markEdited) end
+        if box.Decrement then hooksecurefunc(box, "Decrement", markEdited) end
+    end
     hooksecurefunc(form, "Init", function(self)
         local info = self.currentRecipeInfo
         if info and not pending then
@@ -196,6 +235,7 @@ end
 
 ns.OnLoaded(function()
     ns.Reagents.OnRowClick(Nav.reagentClicked)
+    ns.Reagents.SetCraftsOverride(Nav.EffectiveCrafts)
     if C_AddOns.IsAddOnLoaded("Blizzard_Professions") then install() end
 end)
 
