@@ -20,6 +20,7 @@ function Recipes.New(data)
     data.chars = data.chars or {}
     data.recipes = data.recipes or {}
     data.known = data.known or {}
+    data.open = data.open or {}
     local self = setmetatable({ data = data, byOutput = {} }, Recipes)
     for recipeID, recipe in pairs(data.recipes) do
         recipe.recipeID = recipeID
@@ -137,4 +138,13 @@ end
 
 function Recipes:SetCraft(itemID, on)
     self.data.craft[itemID] = on and true or nil
+end
+
+-- Whether the crafted item's sub-tree is unfolded in the tree.
+function Recipes:IsOpen(itemID)
+    return self.data.open[itemID] == true
+end
+
+function Recipes:SetOpen(itemID, on)
+    self.data.open[itemID] = on and true or nil
 end

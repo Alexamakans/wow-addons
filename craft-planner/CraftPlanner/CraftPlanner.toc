@@ -10,6 +10,7 @@ Common.lua
 Core.lua
 Recipes.lua
 Plan.lua
+Tree.lua
 Extra.lua
 Capture.lua
 Reagents.lua

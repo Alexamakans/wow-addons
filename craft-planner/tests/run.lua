@@ -257,5 +257,80 @@ test("nav: trail push updates the same last recipe, truncate and index", functio
     N.Truncate(t, 0); eq(#t, 0)
 end)
 
+test("plan: to-buy list merges items across branches, bags once, sorted, sums to ToBuy", function()
+    local ns = load("Plan")
+    -- Top needs 2 C and 1 B; B is crafted from 2 C and 1 D; 1 C in bags; D has no price.
+    local recipes = { [2] = { qmin = 1, qmax = 1, slots = { { itemIDs = { 3 }, qty = 2 }, { itemIDs = { 4 }, qty = 1 } } } }
+    local ctx = ctxOf(recipes, { [2] = true }, { [3] = 10, [5] = 50 }, { [3] = 1 })
+    local plan = ns.Plan.Build(ctx, { { itemIDs = { 3 }, qty = 2 }, { itemIDs = { 2 }, qty = 1 }, { itemIDs = { 5 }, qty = 1 } })
+    local list = ns.Plan.ToBuyList(ctx, plan, 1)
+    eq(#list, 3)
+    eq(list[1].itemID, 5); eq(list[1].amount, 1); eq(list[1].cost, 50)
+    eq(list[2].itemID, 3); eq(list[2].amount, 3); eq(list[2].cost, 30)
+    eq(list[3].itemID, 4); eq(list[3].cost, nil)
+    -- With every price known the rows add up to ToBuy.
+    ctx = ctxOf(recipes, { [2] = true }, { [3] = 10, [4] = 1, [5] = 50 }, { [3] = 1 })
+    plan = ns.Plan.Build(ctx, { { itemIDs = { 3 }, qty = 2 }, { itemIDs = { 2 }, qty = 1 }, { itemIDs = { 5 }, qty = 1 } })
+    local sum = 0
+    for _, r in ipairs(ns.Plan.ToBuyList(ctx, plan, 2)) do sum = sum + r.cost end
+    eq(sum, ns.Plan.ToBuy(ctx, plan, 2))
+    -- Everything in bags: empty list.
+    ctx = ctxOf(recipes, {}, { [3] = 10, [2] = 5, [5] = 50 }, { [3] = 9, [2] = 9, [5] = 9 })
+    plan = ns.Plan.Build(ctx, { { itemIDs = { 3 }, qty = 2 }, { itemIDs = { 2 }, qty = 1 }, { itemIDs = { 5 }, qty = 1 } })
+    eq(#ns.Plan.ToBuyList(ctx, plan, 1), 0)
+end)
+
+test("recipes: fold state is per item and saved", function()
+    local ns = load("Recipes")
+    local data = {}
+    local store = ns.Recipes.New(data)
+    eq(store:IsOpen(5), false)
+    store:SetOpen(5, true); eq(store:IsOpen(5), true)
+    eq(ns.Recipes.New(data):IsOpen(5), true)
+    store:SetOpen(5, false); eq(data.open[5], nil)
+end)
+
+test("tree: folded summary, open children, indent cap, rest rows, fold state", function()
+    local ns = load("Plan", "Tree")
+    -- Top: slot 1 = A (craft) <- B (craft) <- C (craft) <- D (buy); slot 2 = E (buy).
+    local recipes = {
+        [1] = { qmin = 1, qmax = 1, slots = { { itemIDs = { 2 }, qty = 1 } } },
+        [2] = { qmin = 1, qmax = 1, slots = { { itemIDs = { 3 }, qty = 1 } } },
+        [3] = { qmin = 1, qmax = 1, slots = { { itemIDs = { 4 }, qty = 1 } } },
+    }
+    local ctx = ctxOf(recipes, { [1] = true, [2] = true, [3] = true }, { [4] = 7, [5] = 1 })
+    local plan = ns.Plan.Build(ctx, { { itemIDs = { 1 }, qty = 1 }, { itemIDs = { 5 }, qty = 1 } })
+    local slots = { { slot = "s1", node = plan.rows[1] }, { slot = "s2", node = plan.rows[2] } }
+    local open = {}
+    local isOpen = function(id) return open[id] == true end
+    -- All folded: slot, summary, slot.
+    local e = ns.Tree.Entries(slots, {}, isOpen)
+    eq(#e, 3)
+    eq(e[1].kind, "slot"); eq(e[1].arrow, "closed")
+    eq(e[2].kind, "summary"); eq(e[2].count, 1); eq(e[2].level, 1); eq(e[2].node, plan.rows[1])
+    eq(e[3].kind, "slot"); eq(e[3].arrow, nil)
+    eq(ns.Tree.FoldState(plan, isOpen), "unfold")
+    -- A open, B closed: B's row carries the arrow, no summary under it.
+    open[1] = true
+    e = ns.Tree.Entries(slots, {}, isOpen)
+    eq(#e, 3); eq(e[2].kind, "row"); eq(e[2].node.itemID, 2); eq(e[2].arrow, "closed"); eq(e[2].level, 1)
+    -- Everything open: D is depth 4 -> level 2, one extra marker.
+    open[2], open[3] = true, true
+    e = ns.Tree.Entries(slots, {}, isOpen)
+    eq(#e, 5)
+    eq(e[3].node.itemID, 3); eq(e[3].level, 2); eq(e[3].extra, 0)
+    eq(e[4].node.itemID, 4); eq(e[4].level, 2); eq(e[4].extra, 1); eq(e[4].arrow, nil)
+    eq(ns.Tree.FoldState(plan, isOpen), "fold")
+    local crafted = ns.Tree.Crafted(plan)
+    eq(#crafted, 3); eq(crafted[1], 1); eq(crafted[3], 3)
+    -- A node with no slot comes after the slots as a row.
+    e = ns.Tree.Entries({}, { plan.rows[2] }, isOpen)
+    eq(#e, 1); eq(e[1].kind, "row"); eq(e[1].level, 0)
+    -- Nothing crafted: no fold state.
+    plan = ns.Plan.Build(ctxOf({}, {}, { [5] = 1 }), { { itemIDs = { 5 }, qty = 1 } })
+    eq(ns.Tree.FoldState(plan, isOpen), nil)
+end)
+
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

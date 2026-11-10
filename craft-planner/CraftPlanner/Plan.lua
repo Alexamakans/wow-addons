@@ -95,8 +95,9 @@ end
 -- Bags are used first; a crafted remainder is made in whole crafts, which recurses into its
 -- reagents. `stock` is what's left in bags, shared by the whole walk, so an item used in one
 -- branch (or level) isn't counted again in another. visit(node, crafts), when given, sees
--- every craftable node reached with its crafts.
-local function shortfall(ctx, stock, node, scale, visit)
+-- every craftable node reached with its crafts; onBuy(node, short), when given, sees every node
+-- bought for the `short` items bags don't cover.
+local function shortfall(ctx, stock, node, scale, visit, onBuy)
     local need, short = node.amount * scale, 0
     if node.itemID then
         local left = stock[node.itemID]
@@ -112,22 +113,23 @@ local function shortfall(ctx, stock, node, scale, visit)
     if node.mode == "buy" then
         -- Priced as bought, but a craftable one still reports the crafts it would take.
         if visit and crafts then visit(node, crafts) end
+        if onBuy then onBuy(node, short) end
         return node.unit and short * node.unit
     end
     if visit then visit(node, crafts) end
     local avg = avgYield(node.recipe)
     local total = 0
     for _, child in ipairs(node.children) do
-        local part = shortfall(ctx, stock, child, crafts * avg / node.amount, visit)
+        local part = shortfall(ctx, stock, child, crafts * avg / node.amount, visit, onBuy)
         total = (total and part) and total + part or nil
     end
     return total
 end
 
-local function walk(ctx, plan, crafts, visit)
+local function walk(ctx, plan, crafts, visit, onBuy)
     local stock, total = {}, 0
     for _, row in ipairs(plan.rows) do
-        local part = shortfall(ctx, stock, row, crafts, visit)
+        local part = shortfall(ctx, stock, row, crafts, visit, onBuy)
         total = (total and part) and total + part or nil
     end
     return total
@@ -136,6 +138,30 @@ end
 -- Copper still to buy for `crafts` crafts of the top recipe after using bags; nil if unknown.
 function Plan.ToBuy(ctx, plan, crafts)
     return walk(ctx, plan, crafts)
+end
+
+-- What to buy for `crafts` crafts after bags, one row per item merged across the plan:
+-- { itemID, amount, cost|nil }, cost nil when any part has no price. Highest cost first,
+-- unknown cost last, ties by itemID.
+function Plan.ToBuyList(ctx, plan, crafts)
+    local byItem, list = {}, {}
+    walk(ctx, plan, crafts, nil, function(node, short)
+        if not node.itemID then return end
+        local row = byItem[node.itemID]
+        if not row then
+            row = { itemID = node.itemID, amount = 0, cost = 0 }
+            byItem[node.itemID] = row
+            list[#list + 1] = row
+        end
+        row.amount = row.amount + short
+        row.cost = (row.cost and node.unit) and row.cost + short * node.unit or nil
+    end)
+    table.sort(list, function(a, b)
+        if (a.cost == nil) ~= (b.cost == nil) then return a.cost ~= nil end
+        if a.cost ~= b.cost then return a.cost > b.cost end
+        return a.itemID < b.itemID
+    end)
+    return list
 end
 
 -- Whole crafts of the craftable `node` (a node of `plan`, set to craft or buy) that `crafts`
