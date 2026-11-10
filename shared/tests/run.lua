@@ -241,13 +241,10 @@ for _, a in ipairs(ADDONS) do
                 eq(s.varType, type(ns.DEFAULTS[key]), "option " .. key .. " type")
             end
         end
-        local commands = 0
         for _, fn in pairs(env.SlashCmdList) do
-            commands = commands + 1
             fn("")
             fn("no-such-command")
         end
-        eq(commands > 0, true, "has a slash command")
     end)
 end
 

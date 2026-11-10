@@ -1,0 +1,15 @@
+# AuctionTooltip
+
+A World of Warcraft: Forever addon (interface 16001) that adds auction house prices to item tooltips. It needs the **AuctionValue** addon, which records the prices and provides them through `AuctionValueAPI`; AuctionTooltip loads after it and has no data of its own.
+
+## What it shows
+
+- **AH now**: the latest scan's low / median / high unit price, with how old the scan is and the quantity seen. If the latest full scan did not see the item it says `none listed` and the scan's age.
+- **AH 7d**: the same three figures averaged over the days with data in the last seven, with the number of days.
+- **AH stack ×N**: for a stack of more than one in your bags, the stack's value at the 7-day median (the current median if there is no 7-day figure).
+
+A `?` means there is no value for that figure. Items with no auction data get no lines.
+
+## Options
+
+Esc > Options > AddOns > AuctionTooltip has one checkbox, **Show auction values in item tooltips** (on by default). There are no slash commands.

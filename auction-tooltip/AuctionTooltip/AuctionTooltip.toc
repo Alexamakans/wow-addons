@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: AuctionTooltip
+## Notes: Shows AuctionValue auction house prices in item tooltips.
+## Author: Alexamakans
+## Version: 0.1.0
+## Dependencies: AuctionValue
+## SavedVariables: AuctionTooltipSettings
+
+Common.lua
+Core.lua
+Tooltip.lua
+Options.lua

@@ -1,0 +1,71 @@
+-- Item tooltip price lines from AuctionValueAPI: the current AH low/median/high, the
+-- 7-day averages and, for stacks in bags, the stack's value.
+local _, ns = ...
+
+local LABEL = { 0.8, 0.8, 0.8 }
+local WHITE = { 1, 1, 1 }
+local GREY = "|cffaaaaaa"
+
+-- Only bag slots give a reliable count; other tooltips return nil.
+local function stackCount(info)
+    if not info or info.getterName ~= "GetBagItem" or not info.getterArgs then return nil end
+    local bag, slot = info.getterArgs[1], info.getterArgs[2]
+    local item = bag and slot and C_Container.GetContainerItemInfo(bag, slot)
+    return item and item.stackCount
+end
+
+local function money(copper)
+    return GetMoneyString(math.floor(copper + 0.5), true)
+end
+
+local function moneyOrUnknown(copper)
+    return copper and money(copper) or "?"
+end
+
+local function age(now, t)
+    local s = math.max(0, now - t)
+    if s < 3600 then return "<1h" end
+    if s < 86400 then return math.floor(s / 3600) .. "h" end
+    return math.floor(s / 86400) .. "d"
+end
+
+local function triple(l, m, h)
+    return moneyOrUnknown(l) .. " / " .. moneyOrUnknown(m) .. " / " .. moneyOrUnknown(h)
+end
+
+local function add(tooltip, left, right)
+    tooltip:AddDoubleLine(left, right, LABEL[1], LABEL[2], LABEL[3], WHITE[1], WHITE[2], WHITE[3])
+end
+
+local function addLines(tooltip)
+    local api = AuctionValueAPI
+    if not (api and ns.settings and ns.settings.tooltips) then return end
+    local link = ns.TooltipItemLink(tooltip)
+    if not link then return end
+    local key = api.KeyFromLink(link)
+    if not key then return end
+
+    local now = time()
+    local cur = api.Current(key)
+    local week = api.Week(key)
+    if not cur and not week then return end
+
+    if cur == "none" then
+        local scanned = api.LastScan()
+        add(tooltip, "AH now", "none listed" .. (scanned and (GREY .. "  (" .. age(now, scanned) .. ")|r") or ""))
+    elseif cur then
+        add(tooltip, "AH now", triple(cur.l, cur.m, cur.h)
+            .. GREY .. "  (" .. age(now, cur.t) .. ", " .. (cur.q or "?") .. ")|r")
+    end
+    if week then
+        add(tooltip, "AH 7d", triple(week.l, week.m, week.h) .. GREY .. "  (" .. week.n .. "d)|r")
+    end
+
+    local count = stackCount(tooltip.processingInfo)
+    if count and count > 1 then
+        local med = api.Price(key, "weekMed") or api.Price(key, "curMed")
+        if med then add(tooltip, "AH stack \195\151" .. count, money(med * count)) end
+    end
+end
+
+TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, addLines)

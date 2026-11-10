@@ -1,0 +1,202 @@
+-- Helpers shared by every addon in this repository. Each addon embeds its own
+-- copy as Common.lua, loaded first in its .toc. Edit shared/Common.lua and run
+-- scripts/sync-shared.sh; never edit the copies.
+--
+-- The addon's Core.lua sets:
+--   ns.DEFAULTS  every setting and its default, saved in <AddonName>Settings
+--   ns.COLOR     the chat prefix colour as "rrggbb" (optional)
+local ADDON, ns = ...
+ns.ADDON = ADDON
+
+function ns.IsSecret(v)
+    return issecretvalue ~= nil and issecretvalue(v)
+end
+
+-- The realm number from a "Player-<realm>-<hex>" GUID; nil for anything else.
+function ns.RealmID(guid)
+    local id = type(guid) == "string" and guid:match("^Player%-(%d+)%-")
+    return id and tonumber(id) or nil
+end
+
+-- Tooltips ---------------------------------------------------------------------
+
+local function validTooltip(tooltip)
+    return tooltip == GameTooltip or tooltip == ItemRefTooltip
+        or tooltip == ShoppingTooltip1 or tooltip == ShoppingTooltip2
+        or tooltip == ItemRefShoppingTooltip1 or tooltip == ItemRefShoppingTooltip2
+end
+
+-- The item link of an item tooltip being post-processed, or nil when the tooltip is
+-- not one to add lines to (forbidden, not a standard item tooltip, or without
+-- processing info). Some getters hand over a link without the real item (recipes
+-- shown via a hyperlink, merchant items), so the link is looked up again as
+-- Syndicator does. The second result is the displayed item's ID, a fallback when
+-- the link is missing. The data argument is unused; the tooltip's own info is read.
+function ns.TooltipItemLink(tooltip, data)
+    if tooltip:IsForbidden() or not validTooltip(tooltip) then return nil end
+    local info = tooltip.processingInfo
+    -- Some tooltips (old-style addon scans) have no processing info.
+    if not info or info.excludeLines then return nil end
+    local _, link, displayedID = TooltipUtil.GetDisplayedItem(tooltip)
+    local getter = info.getterName
+    if getter == "GetHyperlink" then
+        local _, newLink = C_Item.GetItemInfo(info.getterArgs[1])
+        link = newLink or link
+    elseif getter == "GetMerchantItem" then
+        link = GetMerchantItemLink(info.getterArgs[1]) or link
+    end
+    return link, displayedID
+end
+
+-- Recipes ---------------------------------------------------------------------
+
+-- Required, non-zero reagent slots of a C_TradeSkillUI.GetRecipeSchematic result, as
+-- { {itemIDs = {...}, qty = n}, ... }. Slots without any item ID are kept (itemIDs = {}).
+function ns.RecipeSlots(schematic)
+    local slots = {}
+    for _, slot in ipairs(schematic and schematic.reagentSlotSchematics or {}) do
+        if slot.required and slot.quantityRequired > 0 then
+            local itemIDs = {}
+            for _, reagent in ipairs(slot.reagents) do
+                if reagent.itemID then itemIDs[#itemIDs + 1] = reagent.itemID end
+            end
+            -- Kept even with no item IDs (e.g. a currency reagent), so callers treat it as
+            -- unowned and unpriced rather than silently dropping a requirement.
+            slots[#slots + 1] = { itemIDs = itemIDs, qty = slot.quantityRequired }
+        end
+    end
+    return slots
+end
+
+-- Chat ------------------------------------------------------------------------
+
+function ns.Print(msg)
+    print(("|cff%s%s:|r %s"):format(ns.COLOR or "7fbfff", ADDON, msg))
+end
+
+-- Printed only while the addon's `debug` setting is on.
+function ns.Debug(msg)
+    if ns.settings and ns.settings.debug then ns.Print("|cff999999" .. msg .. "|r") end
+end
+
+function ns.OnOff(v)
+    return v and "|cff7fd47fon|r" or "|cffff5050off|r"
+end
+
+-- The slash command help: a heading, then one indented line per command.
+function ns.PrintHelp(lines)
+    ns.Print("commands:")
+    for _, line in ipairs(lines) do print("  " .. line) end
+end
+
+-- Events ----------------------------------------------------------------------
+
+-- Tiny event bus: modules call ns.On(event, fn); fn gets the event's arguments.
+local handlers = {}
+local frame = CreateFrame("Frame")
+
+function ns.On(event, fn)
+    if not handlers[event] then
+        handlers[event] = {}
+        frame:RegisterEvent(event)
+    end
+    table.insert(handlers[event], fn)
+end
+
+frame:SetScript("OnEvent", function(_, event, ...)
+    for _, fn in ipairs(handlers[event]) do fn(...) end
+end)
+
+-- Settings --------------------------------------------------------------------
+
+local onLoaded = {}
+
+-- fn runs once the addon's saved variables are loaded and ns.settings is
+-- ready, in the order registered (Core.lua's first).
+function ns.OnLoaded(fn)
+    table.insert(onLoaded, fn)
+end
+
+-- Settings from older versions are dropped; missing ones get their default.
+function ns.MergeSettings(saved, defaults)
+    for k in pairs(saved) do
+        if defaults[k] == nil then saved[k] = nil end
+    end
+    for k, v in pairs(defaults) do
+        if saved[k] == nil then saved[k] = v end
+    end
+    return saved
+end
+
+ns.On("ADDON_LOADED", function(name)
+    if name ~= ADDON then return end
+    local global = ADDON .. "Settings"
+    _G[global] = ns.MergeSettings(_G[global] or {}, ns.DEFAULTS or {})
+    ns.settings = _G[global]
+    for _, fn in ipairs(onLoaded) do fn() end
+end)
+
+-- Options window --------------------------------------------------------------
+
+-- Builds Esc > Options > AddOns > <AddonName>. Controls read and write
+-- ns.settings directly, so slash commands and the window always agree. Call
+-- Begin, add controls, then End, from an ns.OnLoaded callback. Button is a row
+-- with no setting: onClick runs when its button is pressed.
+local Options = {}
+ns.Options = Options
+
+local VAR_TYPES = { boolean = "Boolean", number = "Number", string = "String" }
+
+-- The registered setting for a key in ns.DEFAULTS; its type follows the default.
+local function register(key, label, onChange)
+    local default = ns.DEFAULTS[key]
+    local setting = Settings.RegisterAddOnSetting(Options.category, (ADDON .. "_" .. key):upper(), key,
+        ns.settings, Settings.VarType[VAR_TYPES[type(default)]], label, default)
+    if onChange then setting:SetValueChangedCallback(function() onChange() end) end
+    return setting
+end
+
+function Options:Begin()
+    self.category, self.layout = Settings.RegisterVerticalLayoutCategory(ADDON)
+end
+
+function Options:End()
+    Settings.RegisterAddOnCategory(self.category)
+end
+
+function Options:Header(text)
+    self.layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(text))
+end
+
+function Options:Checkbox(key, label, tooltip, onChange)
+    Settings.CreateCheckbox(self.category, register(key, label, onChange), tooltip)
+end
+
+-- format(value) -> the label shown right of the slider.
+function Options:Slider(key, label, tooltip, min, max, step, format, onChange)
+    local options = Settings.CreateSliderOptions(min, max, step)
+    options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, format)
+    Settings.CreateSlider(self.category, register(key, label, onChange), options, tooltip)
+end
+
+-- choices: list of { value, label }.
+function Options:Dropdown(key, label, choices, tooltip, onChange)
+    Settings.CreateDropdown(self.category, register(key, label, onChange), function()
+        local container = Settings.CreateControlTextContainer()
+        for _, c in ipairs(choices) do container:Add(c[1], c[2]) end
+        return container:GetData()
+    end, tooltip)
+end
+
+-- The colour is stored as an "AARRGGBB" hex string.
+function Options:ColorSwatch(key, label, tooltip, onChange)
+    Settings.CreateColorSwatch(self.category, register(key, label, onChange), tooltip)
+end
+
+function Options:Button(label, buttonText, onClick, tooltip)
+    self.layout:AddInitializer(CreateSettingsButtonInitializer(label, buttonText, onClick, tooltip, true))
+end
+
+function Options:Open()
+    if self.category then Settings.OpenToCategory(self.category:GetID()) end
+end
