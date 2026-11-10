@@ -13,7 +13,7 @@ local function pickCharacter()
         for _, guid in ipairs(ns.store:AllCharacters()) do
             local rec = ns.store:Char(guid)
             if guid ~= ns.guid and rec then
-                local label = (rec.name or "?") .. " — " .. (rec.realmName or "?") .. " (" .. (rec.faction or "?") .. ")"
+                local label = (ns.FullName(rec.name, rec.surname) or "?") .. " — " .. (rec.realmName or "?") .. " (" .. (rec.faction or "?") .. ")"
                 any = true
                 root:CreateButton(label, function()
                     StaticPopup_Show("GLOBALINVENTORY_FORGET", label, nil, guid)

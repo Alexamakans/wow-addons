@@ -68,7 +68,7 @@ function Store:UpdateCharacter(guid, info)
         self.data.chars[guid] = rec
     end
     rec.realmID = Store.RealmID(guid)
-    for _, key in ipairs({ "name", "realmName", "faction", "class" }) do
+    for _, key in ipairs({ "name", "surname", "realmName", "faction", "class" }) do
         if info and info[key] ~= nil then rec[key] = info[key] end
     end
     self:_changed()
@@ -139,10 +139,15 @@ function Store:Forget(guid)
     self:_changed()
 end
 
+-- First name plus surname, as shown everywhere.
+local function fullName(rec)
+    return rec and ns.FullName(rec.name, rec.surname)
+end
+
 local function sortedByName(self, guids)
     local chars = self.data.chars
     table.sort(guids, function(a, b)
-        local na, nb = (chars[a].name or ""):lower(), (chars[b].name or ""):lower()
+        local na, nb = (fullName(chars[a]) or ""):lower(), (fullName(chars[b]) or ""):lower()
         if na ~= nb then return na < nb end
         return a < b
     end)
@@ -166,9 +171,18 @@ end
 function Store:FindByName(name, group)
     if type(name) ~= "string" then return nil end
     local want = (name:match("^([^-]*)") or name):lower()
+    local firstMatch, firstCount
     for guid, rec in pairs(self.data.chars) do
-        if groupKey(rec) == group and rec.name and rec.name:lower() == want then return guid end
+        if groupKey(rec) == group and rec.name then
+            local full = fullName(rec):lower()
+            if full == want then return guid end
+            if rec.name:lower() == want then
+                firstMatch, firstCount = guid, (firstCount or 0) + 1
+            end
+        end
     end
+    -- A first name alone only counts when it is unambiguous.
+    if firstCount == 1 then return firstMatch end
 end
 
 function Store:Count(itemID, group)
@@ -176,7 +190,7 @@ function Store:Count(itemID, group)
     for guid, byLoc in pairs(self.index[itemID] or {}) do
         local rec = self.data.chars[guid]
         if groupKey(rec) == group then
-            local entry = { guid = guid, name = rec.name, total = 0 }
+            local entry = { guid = guid, name = fullName(rec), total = 0 }
             for loc, count in pairs(byLoc) do
                 entry[loc] = count
                 entry.total = entry.total + count
@@ -240,7 +254,7 @@ function Store:Gold(group)
         local rec = self.data.chars[guid]
         local gold = rec.gold or 0
         total = total + gold
-        list[#list + 1] = { guid = guid, name = rec.name, gold = gold }
+        list[#list + 1] = { guid = guid, name = fullName(rec), gold = gold }
     end
     return total, list
 end

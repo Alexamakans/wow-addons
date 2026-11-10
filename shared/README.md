@@ -5,6 +5,7 @@
 - `ns.Print`, `ns.Debug` (only while the `debug` setting is on), `ns.OnOff`, `ns.PrintHelp`: chat output, prefixed with the addon's name in `ns.COLOR` (light blue by default).
 - `ns.IsSecret(v)`: whether the game is hiding a value from addons.
 - `ns.RealmID(guid)`: the realm number from a `Player-<realm>-<hex>` GUID, or nil for anything else.
+- `ns.FullName(first, surname)`: the display name, `first` + the game's surname separator (a space if unknown) + `surname`, or just `first` when the surname is nil or empty. `ns.PlayerFullName()` is the logged-in character's.
 - `ns.TooltipItemLink(tooltip, data)`: for an item tooltip post-call, the displayed item link, and the displayed item ID as a second result, or nil when the tooltip should be left alone (forbidden, not one of the standard game or item-ref tooltips, or without processing info). Handles the hyperlink and merchant re-lookup.
 - `ns.RecipeSlots(schematic)`: the required, non-zero reagent slots of a `C_TradeSkillUI.GetRecipeSchematic` result as `{ {itemIDs = {...}, qty = n}, ... }`. A required slot with no item IDs (a currency reagent, say) is kept with an empty `itemIDs`, so it counts as unowned and unpriced. A nil schematic gives an empty list.
 - `ns.On(event, fn)`: the event bus.

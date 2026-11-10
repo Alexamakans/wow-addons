@@ -89,7 +89,27 @@ test("store: FindByName ignores case and realm suffix, stays in the group", func
     eq(store:FindByName("Xan", G), nil)
 end)
 
+test("store: FindByName matches full name, and first name only when unique", function()
+    local store = newStore()
+    store:UpdateCharacter(B, { surname = "Smith" })
+    store:UpdateCharacter("Player-6951-0000000E", { name = "Bob", surname = "Jones", realmName = "Realm", faction = "Alliance", class = "ROGUE" })
+    eq(store:FindByName("bob smith-SomeRealm", G), B)
+    eq(store:FindByName("Bob Jones", G), "Player-6951-0000000E")
+    eq(store:FindByName("Bob", G), nil)
+    eq(store:FindByName("alice", G), A)
+end)
+
 -- Format ----------------------------------------------------------------------------
+test("format: breakdown shows first and last name", function()
+    local store, ns = newStore()
+    store:UpdateCharacter(A, { surname = "Smith" })
+    store:SetLocation(A, "bags", { [2589] = 4 }, 100)
+    local total, entries = store:Count(2589, G)
+    ns = load("Store", "Format")
+    local out = ns.Format.TooltipLines(total, entries, store, A, 100)
+    eq(out[2][1], "  Alice Smith")
+end)
+
 test("format: breakdown", function()
     local Format = load("Format").Format
     local now, SEP = 1000000, " · "
@@ -172,7 +192,10 @@ end
 local function newScanner()
     local game = newGame()
     local handlers = {}
-    local ns = { On = function(event, fn) handlers[event] = fn end, Now = function() return 100 end }
+    local ns = {}
+    assert(loadfile("GlobalInventory/Common.lua"))("GlobalInventory", ns)
+    ns.On = function(event, fn) handlers[event] = fn end
+    ns.Now = function() return 100 end
     for _, file in ipairs({ "Store", "Scanner" }) do
         assert(loadfile("GlobalInventory/" .. file .. ".lua"))("GlobalInventory", ns)
     end

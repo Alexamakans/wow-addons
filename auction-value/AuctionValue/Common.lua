@@ -18,6 +18,24 @@ function ns.RealmID(guid)
     return id and tonumber(id) or nil
 end
 
+-- Names -------------------------------------------------------------------------
+
+-- A character's display name: "first<sep>surname", or just the first name when the
+-- surname is missing or empty.
+function ns.FullName(first, surname)
+    if first and first ~= "" and surname and surname ~= "" then
+        local sep = Constants and Constants.CharacterNameSeparatorConsts
+            and Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR or " "
+        return first .. sep .. surname
+    end
+    return first
+end
+
+-- The logged-in character's full name.
+function ns.PlayerFullName()
+    return ns.FullName((UnitNameUnmodified or UnitName)("player"))
+end
+
 -- Tooltips ---------------------------------------------------------------------
 
 local function validTooltip(tooltip)

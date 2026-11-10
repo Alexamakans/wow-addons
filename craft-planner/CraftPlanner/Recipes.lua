@@ -28,6 +28,7 @@ function Recipes.New(data)
     return self
 end
 
+-- info.name is the full name (first + surname), shown as the crafter and used for sorting.
 function Recipes:SetChar(guid, info)
     self.data.chars[guid] = { name = info.name, realm = info.realm, group = info.group }
 end

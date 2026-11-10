@@ -141,6 +141,15 @@ test("common: RealmID parses player GUIDs", function()
     eq(ns.RealmID(nil), nil)
 end)
 
+test("common: FullName joins with the separator, drops empty surname", function()
+    Constants = { CharacterNameSeparatorConsts = { CHARACTERNAME_SURNAME_SEPARATOR = " " } }
+    local ns = common("Demo", {})
+    eq(ns.FullName("Ana", "Smith"), "Ana Smith")
+    eq(ns.FullName("Ana", nil), "Ana")
+    eq(ns.FullName("Ana", ""), "Ana")
+    Constants = nil
+end)
+
 test("common: TooltipItemLink ignores tooltips that are not whitelisted", function()
     local ns = common("Demo", {})
     eq(ns.TooltipItemLink({ IsForbidden = function() return false end }), nil)

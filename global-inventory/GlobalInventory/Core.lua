@@ -23,6 +23,7 @@ ns.OnLoaded(function()
     local _, class = UnitClass("player")
     ns.store:UpdateCharacter(ns.guid, {
         name = UnitName("player"),
+        surname = select(2, UnitName("player")),
         realmName = GetRealmName(),
         faction = UnitFactionGroup("player"),
         class = class,
