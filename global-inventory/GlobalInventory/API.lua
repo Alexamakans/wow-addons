@@ -4,6 +4,13 @@ local _, ns = ...
 local API = {}
 ns.API = API
 
+local forgetListeners = {}
+
+-- Tells OnForget listeners that guid's data was deleted.
+function API.Forgot(guid)
+    for _, fn in ipairs(forgetListeners) do fn(guid) end
+end
+
 -- Assigns the global. Run from OnLoaded, once ns.store exists.
 function API.Install()
     GlobalInventoryAPI = {
@@ -15,6 +22,9 @@ function API.Install()
         end,
 
         OnChange = function(fn) ns.store:OnChange(fn) end,
+
+        -- fn(guid) after the user forgets a character, so other addons can forget it too.
+        OnForget = function(fn) forgetListeners[#forgetListeners + 1] = fn end,
     }
 end
 

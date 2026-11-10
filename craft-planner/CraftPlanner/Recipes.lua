@@ -30,7 +30,9 @@ end
 
 -- info.name is the full name (first + surname), shown as the crafter and used for sorting.
 function Recipes:SetChar(guid, info)
-    self.data.chars[guid] = { name = info.name, realm = info.realm, group = info.group }
+    local old = self.data.chars[guid]
+    self.data.chars[guid] = { name = info.name, realm = info.realm, group = info.group,
+        skillLines = old and old.skillLines }
 end
 
 -- info = { output, qmin, qmax, slots, skillLine }. Overwrites the recipe and marks guid as knowing it.
@@ -49,6 +51,58 @@ function Recipes:Record(guid, recipeID, info)
     self.data.known[recipeID] = self.data.known[recipeID] or {}
     self.data.known[recipeID][guid] = true
     if info.output then addOutput(self.byOutput, info.output, recipeID) end
+end
+
+-- Removes guid from every recipe for which keep(recipe) is false; a recipe nobody knows any
+-- more is dropped with its byOutput entry.
+local function unlearn(self, guid, keep)
+    for recipeID, who in pairs(self.data.known) do
+        local recipe = self.data.recipes[recipeID]
+        if who[guid] and not (recipe and keep(recipe)) then
+            who[guid] = nil
+            if next(who) == nil then
+                self.data.known[recipeID] = nil
+                self.data.recipes[recipeID] = nil
+                local list = recipe and recipe.output and self.byOutput[recipe.output] or {}
+                for i = #list, 1, -1 do
+                    if list[i] == recipeID then table.remove(list, i) end
+                end
+            end
+        end
+    end
+end
+
+-- After a complete capture of one profession: guid no longer knows that profession's
+-- recipes missing from `seen` (a set of recipeIDs).
+function Recipes:Prune(guid, skillLine, seen)
+    unlearn(self, guid, function(r) return r.skillLine ~= skillLine or seen[r.recipeID] end)
+end
+
+-- guid's professions are now `lines` (a set of skillLines). Knowledge of a profession that
+-- was in guid's previous set and is gone now is dropped; the first call only remembers the set.
+function Recipes:SetSkillLines(guid, lines)
+    local char = self.data.chars[guid]
+    if not char then return end
+    local before = char.skillLines
+    char.skillLines = lines
+    if not before then return end
+    local gone = {}
+    for skillLine in pairs(before) do
+        if not lines[skillLine] then gone[skillLine] = true end
+    end
+    if next(gone) == nil then return end
+    unlearn(self, guid, function(r) return not gone[r.skillLine] end)
+end
+
+-- Forgets a character and everything it knows.
+function Recipes:ForgetChar(guid)
+    unlearn(self, guid, function() return false end)
+    self.data.chars[guid] = nil
+end
+
+-- guid -> { name, realm, group } of every recorded character.
+function Recipes:Chars()
+    return self.data.chars
 end
 
 -- Names (sorted) of characters in `group` who know the recipe, and whether myGuid is one.

@@ -35,8 +35,8 @@ A breadcrumb bar (`Name ×N › Name ×N`) appears at the top of the recipe pane
 
 - Recipes are learned by opening each profession once. A recipe only an alt knows (or one never opened) cannot be opened from here.
 - Recipe capture is skipped while the recipe list has a search or a filter on; clear them and it records on the next update.
+- Forgetting recipes: an unfiltered capture forgets that profession's recipes the character no longer knows, and a profession the character drops is forgotten when it is dropped (CraftPlanner must be enabled on that character at the time). A deleted character is removed with "Forget a character" in the options (forgetting it in GlobalInventory does the same).
 - Blizzard clamps the craft amount box to what the reagents you hold allow (or disables it at 0). CraftPlanner keeps planning with the navigated amount, but Create crafts what the box says.
-- Bags are counted once per node: the same item in two branches of the tree can be counted as in your bags twice, so `To buy` can come out low.
 - When the tree does not fit above the Create button, later sub-rows collapse into one `+n more…` row; hover it for the list.
 - When the reagent slots alone do not fit in one column (usually 6 or more basic reagents), Blizzard's own grid stays: each slot shows its cost along its bottom edge, with no sub-rows and no `+n more…`. The totals are still shown.
 - Recrafting, salvaging, guild, linked and NPC crafting, and the minimized window keep Blizzard's layout.
@@ -63,3 +63,4 @@ This has only been checked offline. Things to check in game:
 15. A recipe with optional reagents: the "Optional Reagents" box sits under our totals line (not over our rows) and comes back under the reagents when prices are turned off.
 16. A reagent costing hundreds or thousands of gold: its price lines and the totals are cut with "…" at the form's edge, never wrapped onto the next row.
 17. Click through to a reagent you lack the materials for: the crumb shows ×N, the box is greyed out at 0 (or lower than N), and the totals still show ×N. Click a deeper reagent from there: the crumb keeps ×N. Type an amount into the box: the totals follow the box.
+18. On an alt, drop a profession (with CraftPlanner enabled), then log in on another character: the alt no longer shows as a crafter. Forget a character in CraftPlanner's options, and in GlobalInventory's: either one removes its recipes.

@@ -46,6 +46,34 @@ test("recipes: For prefers my recipe, else lowest id in group, else nil", functi
     eq(ns.Recipes.New(data):For(5, G, A).recipeID, 30)
 end)
 
+test("recipes: prune a profession, dropped professions, forget a character", function()
+    local ns = load("Recipes")
+    local data = {}
+    local store = ns.Recipes.New(data)
+    store:SetChar(A, { name = "Alice", realm = "Realm", group = G })
+    store:SetChar(B, { name = "Bob", realm = "Realm", group = G })
+    store:Record(A, 10, { output = 5, qmin = 1, qmax = 1, slots = {}, skillLine = 1 })
+    store:Record(A, 11, { output = 6, qmin = 1, qmax = 1, slots = {}, skillLine = 1 })
+    store:Record(A, 20, { output = 7, qmin = 1, qmax = 1, slots = {}, skillLine = 2 })
+    store:Record(B, 11, { output = 6, qmin = 1, qmax = 1, slots = {}, skillLine = 1 })
+    -- A full capture of profession 1 that saw only 10: A forgets 11, B still knows it.
+    store:Prune(A, 1, { [10] = true })
+    eq(store:For(6, G, A).recipeID, 11); eq(select(2, store:For(6, G, A)), false)
+    eq(store:For(5, G, A).recipeID, 10); eq(store:For(7, G, A).recipeID, 20)
+    -- A dropped profession 2: the first check only remembers, the next drops; recipe 20 is
+    -- known by nobody and goes.
+    store:SetSkillLines(A, { [1] = true })
+    eq(store:For(7, G, A).recipeID, 20)
+    store:SetSkillLines(A, { [1] = true, [2] = true })
+    store:SetChar(A, { name = "Alice", realm = "Realm", group = G })
+    store:SetSkillLines(A, { [1] = true })
+    eq(store:For(7, G, A), nil); eq(data.recipes[20], nil)
+    -- Forgetting B removes B and recipe 11.
+    store:ForgetChar(B)
+    eq(store:For(6, G, A), nil); eq(data.chars[B], nil)
+    eq(ns.Recipes.New(data):For(5, G, A).recipeID, 10)
+end)
+
 -- ctx from plain tables. recipes[item] = { qmin, qmax, slots }; crafting = set of itemIDs.
 local function ctxOf(recipes, crafting, prices, bags)
     return {
@@ -110,6 +138,17 @@ test("plan: to-buy uses bags first and whole crafts", function()
     eq(ns.Plan.CraftsNeeded(6, 3, 2), 2)
     eq(ns.Plan.CraftsNeeded(4, 9, 1), 1)
     eq(ns.Plan.Value(100, 1, 3), 190)
+end)
+
+test("plan: bags are shared across branches and levels", function()
+    local ns = load("Plan")
+    -- A needs 2 C and 1 B; B is crafted from 2 C; 3 C in bags cover A's 2, leaving 1 for B.
+    local recipes = { [2] = { qmin = 1, qmax = 1, slots = { { itemIDs = { 3 }, qty = 2 } } } }
+    local ctx = ctxOf(recipes, { [2] = true }, { [3] = 10 }, { [3] = 3 })
+    local plan = ns.Plan.Build(ctx, { { itemIDs = { 3 }, qty = 2 }, { itemIDs = { 2 }, qty = 1 } })
+    eq(ns.Plan.ToBuy(ctx, plan, 1), 10)
+    -- The pool resets per call: the same answer twice.
+    eq(ns.Plan.ToBuy(ctx, plan, 1), 10)
 end)
 
 test("plan: crafts along a sub-row use the to-buy shortfall", function()

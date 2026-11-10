@@ -1,7 +1,45 @@
--- Options window: Esc > Options > AddOns > CraftPlanner.
+-- Options window: Esc > Options > AddOns > CraftPlanner. Also the "Forget a character"
+-- button, which asks for confirmation before deleting what a character knows.
 local _, ns = ...
 
+local function forget(guid)
+    ns.recipes:ForgetChar(guid)
+    ns.Refresh()
+end
+
+local function pickCharacter()
+    local me = UnitGUID("player")
+    local list = {}
+    for guid, char in pairs(ns.recipes:Chars()) do
+        if guid ~= me then
+            list[#list + 1] = { guid = guid, label = (char.name or "?") .. " — " .. (char.realm or "?") }
+        end
+    end
+    table.sort(list, function(a, b) return a.label:lower() < b.label:lower() end)
+    MenuUtil.CreateContextMenu(nil, function(_, root)
+        root:CreateTitle("Forget a character")
+        for _, c in ipairs(list) do
+            root:CreateButton(c.label, function()
+                StaticPopup_Show("CRAFTPLANNER_FORGET", c.label, nil, c.guid)
+            end)
+        end
+        if #list == 0 then root:CreateTitle("No other characters") end
+    end)
+end
+
 ns.OnLoaded(function()
+    StaticPopupDialogs["CRAFTPLANNER_FORGET"] = {
+        text = "Forget the recipes CraftPlanner knows for %s?",
+        button1 = YES,
+        button2 = NO,
+        OnAccept = function(_, guid) forget(guid) end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+    }
+    -- Forgetting a character in GlobalInventory forgets it here too.
+    if GlobalInventoryAPI and GlobalInventoryAPI.OnForget then GlobalInventoryAPI.OnForget(forget) end
+
     local o = ns.Options
     o:Begin()
     o:Checkbox("prices", "Show reagent prices and the craft tree",
@@ -16,5 +54,7 @@ ns.OnLoaded(function()
         { "weekLow", "7-day low" },
         { "weekMed", "7-day median" },
     }, "Which auction price is used for reagents and the crafted item.", ns.Refresh)
+    o:Button("Forget a character", "Forget...", pickCharacter,
+        "Delete the recipes saved for one of your other characters, e.g. one you deleted.")
     o:End()
 end)

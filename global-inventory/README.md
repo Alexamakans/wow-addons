@@ -25,6 +25,7 @@ A global table for other addons.
 
 - `Owned(itemID, opts)` returns how many copies the current group owns, in bags, bank and mail across your characters. Equipped items are never counted. With `opts.excludeOwnBags = true` this character's bags are left out.
 - `OnChange(fn)` calls `fn()` whenever the stored inventory changes.
+- `OnForget(fn)` calls `fn(guid)` after a character is forgotten in the options.
 
 ## Search window
 

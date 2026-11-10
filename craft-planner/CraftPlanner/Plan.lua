@@ -93,10 +93,21 @@ end
 
 -- Copper to buy for `node` at `scale` times its per-craft amount, after bags; nil if unknown.
 -- Bags are used first; a crafted remainder is made in whole crafts, which recurses into its
--- reagents. visit(node, crafts), when given, sees every crafted node reached with its crafts.
-local function shortfall(ctx, node, scale, visit)
-    local short = math.max(0, node.amount * scale - (node.itemID and ctx.have(node.itemID) or 0))
-    if short == 0 then return 0 end
+-- reagents. `stock` is what's left in bags, shared by the whole walk, so an item used in one
+-- branch (or level) isn't counted again in another. visit(node, crafts), when given, sees
+-- every crafted node reached with its crafts.
+local function shortfall(ctx, stock, node, scale, visit)
+    local need, short = node.amount * scale, 0
+    if node.itemID then
+        local left = stock[node.itemID]
+        if left == nil then left = ctx.have(node.itemID) or 0 end
+        local used = math.min(left, need)
+        stock[node.itemID] = left - used
+        short = need - used
+    else
+        short = need
+    end
+    if short <= EPS then return 0 end
     if node.mode == "buy" then
         return node.unit and short * node.unit
     end
@@ -105,16 +116,16 @@ local function shortfall(ctx, node, scale, visit)
     local avg = avgYield(node.recipe)
     local total = 0
     for _, child in ipairs(node.children) do
-        local part = shortfall(ctx, child, crafts * avg / node.amount, visit)
+        local part = shortfall(ctx, stock, child, crafts * avg / node.amount, visit)
         total = (total and part) and total + part or nil
     end
     return total
 end
 
 local function walk(ctx, plan, crafts, visit)
-    local total = 0
+    local stock, total = {}, 0
     for _, row in ipairs(plan.rows) do
-        local part = shortfall(ctx, row, crafts, visit)
+        local part = shortfall(ctx, stock, row, crafts, visit)
         total = (total and part) and total + part or nil
     end
     return total

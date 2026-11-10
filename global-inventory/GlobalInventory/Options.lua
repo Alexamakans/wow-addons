@@ -4,6 +4,7 @@ local _, ns = ...
 
 local function forget(guid)
     ns.store:Forget(guid)
+    ns.API.Forgot(guid)
 end
 
 local function pickCharacter()
