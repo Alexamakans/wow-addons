@@ -86,6 +86,44 @@ function ns.RecipeSlots(schematic)
     return slots
 end
 
+-- Search ----------------------------------------------------------------------
+
+-- Tiers, best first. Within-tier refinement stays below 1 so it never crosses a tier.
+local EXACT, PREFIX, WORD_START, SUBSTRING, SUBSEQUENCE = 5, 4, 3, 2, 1
+
+local function trim(s)
+    return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+-- Position of the first match of q at the start of a word after the first, or nil.
+local function wordStart(name, q)
+    local from = 2
+    while true do
+        local i = name:find(q, from, true)
+        if not i then return nil end
+        if i > 1 and not name:sub(i - 1, i - 1):match("%w") then return i end
+        from = i + 1
+    end
+end
+
+-- How well query matches name: higher is better, nil means no match. Case-insensitive.
+-- Tiers: exact > prefix > word start > substring > subsequence (tighter span first).
+function ns.FuzzyScore(query, name)
+    local q, n = trim(query):lower(), name:lower()
+    if q == "" then return nil end
+    if n == q then return EXACT end
+    if n:sub(1, #q) == q then return PREFIX end
+    if wordStart(n, q) then return WORD_START end
+    if n:find(q, 1, true) then return SUBSTRING end
+    local pos, first = 0, nil
+    for i = 1, #q do
+        pos = n:find(q:sub(i, i), pos + 1, true)
+        if not pos then return nil end
+        first = first or pos
+    end
+    return SUBSEQUENCE + 0.5 / (pos - first + 1)
+end
+
 -- Chat ------------------------------------------------------------------------
 
 function ns.Print(msg)

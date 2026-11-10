@@ -7,6 +7,7 @@
 - `ns.RealmID(guid)`: the realm number from a `Player-<realm>-<hex>` GUID, or nil for anything else.
 - `ns.FullName(first, surname)`: the display name, `first` + the game's surname separator (a space if unknown) + `surname`, or just `first` when the surname is nil or empty. `ns.PlayerFullName()` is the logged-in character's.
 - `ns.TooltipItemLink(tooltip, data)`: for an item tooltip post-call, the displayed item link, and the displayed item ID as a second result, or nil when the tooltip should be left alone (forbidden, not one of the standard game or item-ref tooltips, or without processing info). Handles the hyperlink and merchant re-lookup.
+- `ns.FuzzyScore(query, name)`: how well `query` matches `name`, case-insensitive. Higher is better, nil is no match. Exact > prefix > word start > substring > subsequence (a tighter span scores higher). GlobalInventory's and VendorFinder's searches rank with it.
 - `ns.RecipeSlots(schematic)`: the required, non-zero reagent slots of a `C_TradeSkillUI.GetRecipeSchematic` result as `{ {itemIDs = {...}, qty = n}, ... }`. A required slot with no item IDs (a currency reagent, say) is kept with an empty `itemIDs`, so it counts as unowned and unpriced. A nil schematic gives an empty list.
 - `ns.On(event, fn)`: the event bus.
 - `ns.OnLoaded(fn)`: runs once `<Addon>Settings` is loaded into `ns.settings`. Settings from older versions are dropped and missing ones get their default from `ns.DEFAULTS`. Callbacks run in the order registered.

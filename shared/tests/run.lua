@@ -141,6 +141,17 @@ test("common: RealmID parses player GUIDs", function()
     eq(ns.RealmID(nil), nil)
 end)
 
+test("common: FuzzyScore tiers rank exact > prefix > word-start > substring > subsequence", function()
+    local Score = common("Demo", {}).FuzzyScore
+    local a, b = Score("linen cloth", "Linen Cloth"), Score("linen", "Linen Cloth")
+    local c, d = Score("cloth", "Bolt of Cloth"), Score("olt", "Bolt of Cloth")
+    local e = Score("lncl", "Linen Cloth")
+    assert(a and b and c and d and e, "all match")
+    assert(a > b and b > c and c > d and d > e, "tier order")
+    eq(Score("htolc", "Linen Cloth"), nil)
+    eq(Score("  ", "Linen Cloth"), nil)
+end)
+
 test("common: FullName joins with the separator, drops empty surname", function()
     Constants = { CharacterNameSeparatorConsts = { CHARACTERNAME_SURNAME_SEPARATOR = " " } }
     local ns = common("Demo", {})

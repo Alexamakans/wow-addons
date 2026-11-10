@@ -1,44 +1,12 @@
--- Search: pure-Lua fuzzy matching with tiered scoring, and the row list for the search
--- window. Touches no WoW globals.
+-- Search: the row list for the search window, ranked by ns.FuzzyScore (Common.lua).
+-- Touches no WoW globals.
 local _, ns = ...
 
 local Search = {}
 ns.Search = Search
 
--- Tiers, best first. Within-tier refinement stays below 1 so it never crosses a tier.
-local EXACT, PREFIX, WORD_START, SUBSTRING, SUBSEQUENCE = 5, 4, 3, 2, 1
-
 local function trim(s)
     return (s:gsub("^%s+", ""):gsub("%s+$", ""))
-end
-
--- Position of the first match of q at the start of a word after the first, or nil.
-local function wordStart(name, q)
-    local from = 2
-    while true do
-        local i = name:find(q, from, true)
-        if not i then return nil end
-        if i > 1 and not name:sub(i - 1, i - 1):match("%w") then return i end
-        from = i + 1
-    end
-end
-
--- Higher is better, nil means no match. Case-insensitive.
-function Search.Score(query, name)
-    local q, n = trim(query):lower(), name:lower()
-    if q == "" then return nil end
-    if n == q then return EXACT end
-    if n:sub(1, #q) == q then return PREFIX end
-    if wordStart(n, q) then return WORD_START end
-    if n:find(q, 1, true) then return SUBSTRING end
-    -- Subsequence: tighter span scores higher.
-    local pos, first = 0, nil
-    for i = 1, #q do
-        pos = n:find(q:sub(i, i), pos + 1, true)
-        if not pos then return nil end
-        first = first or pos
-    end
-    return SUBSEQUENCE + 0.5 / (pos - first + 1)
 end
 
 local function byScoreThenName(a, b)
@@ -54,7 +22,7 @@ function Search.Rows(store, group, query, expanded, now)
         local info = store:ItemInfo(id) or {}
         local name = info.name or ("item:" .. id)
         local score = 0
-        if q ~= "" then score = Search.Score(q, name) end
+        if q ~= "" then score = ns.FuzzyScore(q, name) end
         if score then
             found[#found + 1] = { score = score, lower = name:lower(), id = id, name = name, info = info }
         end

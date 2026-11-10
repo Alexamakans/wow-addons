@@ -124,16 +124,6 @@ test("format: breakdown", function()
 end)
 
 -- Search ----------------------------------------------------------------------------
-test("search: tiers rank exact > prefix > word-start > substring > subsequence", function()
-    local Score = load("Store", "Format", "Search").Search.Score
-    local a, b = Score("linen cloth", "Linen Cloth"), Score("linen", "Linen Cloth")
-    local c, d = Score("cloth", "Bolt of Cloth"), Score("olt", "Bolt of Cloth")
-    local e = Score("lncl", "Linen Cloth")
-    assert(a and b and c and d and e, "all match")
-    assert(a > b and b > c and c > d and d > e, "tier order")
-    eq(Score("htolc", "Linen Cloth"), nil)
-end)
-
 test("search: rows sorted by score then name", function()
     local store, ns = newStore()
     ns = load("Store", "Format", "Search")
