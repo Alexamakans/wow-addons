@@ -298,3 +298,33 @@ The spec's sections "What it shows" items 1–4, 6 and the Definitions are the r
 - [ ] **Step 3: README.** Cover what it shows, the buy/craft toggle, click-through and breadcrumbs, "(+x)", the options and `/cp`, the optional dependencies, and the known limits from the spec (alts' recipes, the amount clamp, `+n more…`).
 - [ ] **Step 4:** Run `luac -p`, all suites and sync check.
 - [ ] **Step 5:** Commit `CraftPlanner: click-through and breadcrumbs`.
+
+### Task 8: Show first name + surname wherever a character name appears
+
+User request (mid-plan): WoW Forever characters now have a first name and a surname; every entry that shows a character name must show both.
+
+Forever facts (from the forever UI source, `Blizzard_FrameXMLUtil/Camelot/NameUtil.lua`):
+- `UnitName(unit)` returns `name, surname`; `UnitNameUnmodified` likewise. `surname` is nil/"" for characters without one.
+- Blizzard joins them with `Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR` via `NameUtil.GetFullNameWithoutRealm(first, surname)` (returns `first` alone when either part is empty).
+
+**Files:**
+- Modify: `shared/Common.lua` (+ `shared/README.md`, then `scripts/sync-shared.sh`)
+- Modify: `global-inventory/GlobalInventory/Core.lua`, `Store.lua`, and every display site (`Format.lua`, `Window.lua`, `Options.lua`, `Search.lua`), `Mail.lua` only if needed
+- Modify: `craft-planner/CraftPlanner/` wherever a character name is recorded or shown (the "‹Alt› crafts" crafter name, `Recipes:For`'s crafterName)
+- Test: `shared/tests/run.lua`, `global-inventory/tests/run.lua`
+
+**Interfaces:**
+- `ns.FullName(first, surname) -> string`: `first .. SEP .. surname` when both are non-empty, else `first`. SEP is `Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR` when that global exists, else `" "`. Pure; tests stub `Constants`.
+- `ns.PlayerFullName() -> string`: `ns.FullName(UnitNameUnmodified("player"))` (fall back to `UnitName` if `UnitNameUnmodified` is nil).
+- GlobalInventory character records gain `surname`. `UpdateCharacter` stores it on every login, so existing records fill in on the next login of each character. Every display site shows `ns.FullName(rec.name, rec.surname)`. Sorting uses the full name.
+- `Store:FindByName(name, group)` (mail matching) matches, case-insensitively and after stripping any realm suffix the current code already strips, either the full name or the first name. A first-name-only match counts only when exactly one character in the group has that first name.
+- CraftPlanner's recorded chars store `name` as `ns.PlayerFullName()`.
+
+- [ ] **Step 1: Write failing tests.**
+  - shared `common: FullName joins with the separator, drops empty surname`: with `Constants` stubbed to separator `" "`, `FullName("Ana","Smith") == "Ana Smith"`, `FullName("Ana",nil) == "Ana"` and `FullName("Ana","") == "Ana"`.
+  - GI `store: FindByName matches full name, and first name only when unique`.
+  - GI `format: breakdown shows first and last name`.
+- [ ] **Step 2:** Run the tests and expect FAIL.
+- [ ] **Step 3:** Implement. `grep -rn "\.name" global-inventory/GlobalInventory` must show no character-name display that bypasses `ns.FullName`.
+- [ ] **Step 4:** Run all suites and the sync check.
+- [ ] **Step 5:** Commit `Show first and last names for characters`.
