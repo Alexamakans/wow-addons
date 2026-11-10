@@ -57,15 +57,16 @@ end
 
 local run = 0
 
--- Records the open profession's learned recipes, PER_FRAME per frame. A newer call
--- supersedes a run still in progress.
+-- Records the open profession's learned recipes, PER_FRAME per frame. A newer call with
+-- a trusted list supersedes a run still in progress.
 function Capture.Now()
     if not (ns.recipes and inLocalMode()) then return end
     local guid = recordPlayer()
     if not guid then return end
-    run = run + 1
+    -- A filtered list is skipped without cancelling a full run still in progress.
     local ids = recipeIDs()
     if not ids then return end
+    run = run + 1
     local mine, index = run, 1
     local function step()
         if mine ~= run then return end
