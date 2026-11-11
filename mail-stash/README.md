@@ -49,6 +49,8 @@ Esc → Options → AddOns → MailStash:
 7. The panel docks cleanly next to the mailbox, and the Stash button above Send/Cancel doesn't cover the attachment slots.
 8. The To: box is filled with the default destination when the Send Mail tab opens.
 9. The keep categories and tool item IDs catch what they should (class reagents are Miscellaneous → Reagent on Forever).
+10. All 12 attachments land when attached in one go. Items still locked in the bag are waited for, up to about 3 seconds, before the addon gives up on that mail. A refused item shows a red error and ends up under Kept as "can't be mailed".
+11. Whether the game fires `MAIL_FAILED` for a refused attachment. Either way the run should carry on, because only a failure while sending ends it.
 
 ## Install
 

@@ -163,7 +163,7 @@ local function fakeRun(bagStacks, refuse)
     local ns = load("Core", "Rules", "Plan", "Run")
     ns.settings = settings()
     ns.data = { keep = {}, send = {}, routes = {}, chars = {} }
-    local g = { bags = bagStacks, attached = {}, attachCalls = {}, name = "", subject = "", timers = {}, refuse = refuse or {} }
+    local g = { bags = bagStacks, attached = {}, pending = {}, attachCalls = {}, name = "", subject = "", timers = {}, refuse = refuse or {} }
     ns.Run.api = {
         ReadBags = function()
             local out = {}
@@ -174,13 +174,28 @@ local function fakeRun(bagStacks, refuse)
             for _, s in ipairs(g.bags) do
                 if s.bag == bag and s.slot == slot then
                     g.attachCalls[#g.attachCalls + 1] = s.id
-                    if not g.refuse[s.id] then g.attached[#g.attached + 1] = s end
+                    if g.slow then
+                        g.pending[#g.pending + 1] = s
+                    elseif not g.refuse[s.id] then
+                        g.attached[#g.attached + 1] = s
+                    end
                 end
             end
             ns.Run:OnAttachClick() -- the game's attach path runs the same hook a user click does
         end,
         ClearAttachments = function() g.attached = {}; ns.Run:OnAttachClick() end,
         AttachedCount = function() return #g.attached end,
+        -- A planned stack that isn't attached: still in its slot and unlocked (refused),
+        -- locked (on its way in), or gone.
+        SlotState = function(bag, slot, id)
+            for _, s in ipairs(g.pending) do
+                if s.bag == bag and s.slot == slot then return "pending" end
+            end
+            for _, s in ipairs(g.bags) do
+                if s.bag == bag and s.slot == slot and s.id == id then return "refused" end
+            end
+            return "gone"
+        end,
         AttachedIDs = function()
             local ids = {}
             for _, s in ipairs(g.attached) do ids[s.id] = true end
@@ -355,6 +370,36 @@ test("run: stash in combat waits for combat to end", function()
     g.combat = false
     ns.Run.events.PLAYER_REGEN_ENABLED()
     eq(#g.attachCalls, 3); eq(ns.Run.state, "loaded")
+end)
+
+test("run: slow attachments are waited for, not banned", function()
+    local ns, g = fakeRun(herbs(14))
+    g.slow = true
+    ns.Run:Start()
+    g.flush() -- first check: everything still on its way in
+    eq(next(ns.Run.unmailable), nil); eq(ns.Run.state, "loaded"); eq(#g.attachCalls, 12)
+    for _, st in ipairs(g.pending) do g.attached[#g.attached + 1] = st end
+    g.pending = {}
+    g.flush() -- the re-check
+    eq(next(ns.Run.unmailable), nil); eq(#g.attachCalls, 12, "nothing re-attached")
+end)
+
+test("run: an attachment that never arrives is given up on after a few checks", function()
+    local ns, g = fakeRun(herbs(2))
+    g.slow = true
+    ns.Run:Start()
+    for _ = 1, 20 do g.flush() end
+    eq(#g.timers, 0, "no endless re-checks")
+end)
+
+test("run: MAIL_FAILED only fails a mail that is being sent", function()
+    local ns, g = fakeRun(herbs(3))
+    ns.Run:Start()
+    ns.Run.events.MAIL_FAILED() -- e.g. a refused attachment, before any Send
+    eq(ns.Run.state, "loaded"); eq(ns.Run.active, true)
+    ns.Run:OnSendMail()
+    ns.Run.events.MAIL_FAILED()
+    eq(ns.Run.state, "failed"); eq(ns.Run.active, false)
 end)
 
 print(("%d passed, %d failed"):format(passed, failures))

@@ -16,7 +16,8 @@ local Run = {
 ns.Run = Run
 
 local OURS = "^Stash %d+/%d+$"
-local CHECK_DELAY = 0.5   -- seconds before checking what really got attached
+local CHECK_DELAY = 0.5   -- seconds between checks of what really got attached
+local MAX_CHECKS = 6      -- give up waiting on in-flight attachments after this many
 local SETTLE_FALLBACK = 1 -- seconds to wait for a bag update after a send
 
 Run.api = {
@@ -33,6 +34,13 @@ Run.api = {
             if HasSendMailItem(i) then n = n + 1 end
         end
         return n
+    end,
+    -- A planned stack that isn't attached: "refused" (still in its slot, unlocked),
+    -- "pending" (locked: on its way in) or "gone".
+    SlotState = function(bag, slot, id)
+        local info = C_Container.GetContainerItemInfo(bag, slot)
+        if not info or info.itemID ~= id then return "gone" end
+        return info.isLocked and "pending" or "refused"
     end,
     AttachedIDs = function()
         local ids = {}
@@ -136,20 +144,44 @@ function Run:LoadNext(fromWaiting)
     self.batch = batch
     self.sentBefore = self.sentBefore or fromWaiting
     setState("loaded")
+    self:ScheduleCheck(fromWaiting, 1)
+end
+
+function Run:ScheduleCheck(fromWaiting, attempt)
     local token = {}
     self.checkToken = token
     self.api.After(CHECK_DELAY, function()
         if self.checkToken ~= token then return end
-        self:CheckAttached(fromWaiting)
+        self:CheckAttached(fromWaiting, attempt)
     end)
 end
 
--- Items of the loaded batch that didn't attach are never planned again this session.
-function Run:CheckAttached(fromWaiting)
+-- Items of the loaded batch that the game refused are never planned again this
+-- session. Ones still on their way in (locked in the bag) are waited for.
+function Run:CheckAttached(fromWaiting, attempt)
     if not self.active or self.state ~= "loaded" or not self.batch then return end
+    attempt = attempt or 1
     local attached = self.api.AttachedIDs()
+    local refused, pending = {}, false
     for _, s in ipairs(self.batch.stacks) do
-        if not attached[s.id] then self.unmailable[s.id] = true end
+        if not attached[s.id] then
+            local state = self.api.SlotState(s.bag, s.slot, s.id)
+            if state == "refused" then
+                refused[s.id] = true
+            elseif state == "pending" then
+                pending = true
+            end
+        end
+    end
+    if pending and attempt < MAX_CHECKS then
+        self:ScheduleCheck(fromWaiting, attempt + 1)
+        return
+    end
+    for id in pairs(refused) do self.unmailable[id] = true end
+    if pending then
+        -- Still not in after every check: leave this mail to the player, no reload
+        -- and no auto-send.
+        return
     end
     if next(attached) == nil then
         -- Nothing attached at all: move on to whatever is left.
@@ -230,8 +262,10 @@ end
 
 function Run.events.BAG_UPDATE_DELAYED() settle() end
 
+-- Only a mail being sent can fail; anything else (a refused attachment, say) is
+-- left to the attach check, so Stash never re-attaches the same refusal forever.
 function Run.events.MAIL_FAILED()
-    if Run.active then setState("failed") end
+    if Run.active and Run.state == "sending" then setState("failed") end
 end
 
 function Run.events.MAIL_CLOSED()
