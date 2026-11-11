@@ -22,7 +22,7 @@ end
 
 local function settings(over)
     local s = { destination = "Bank Alt", keepPotions = true, keepElixirs = true, keepFlasks = true, keepFood = true,
-        keepBandages = true, keepReagents = true, keepAmmo = true, keepTools = true, keepCamping = true }
+        keepBandages = true, keepReagents = true, keepAmmo = true, keepTools = true, keepCamping = true, keepGear = true }
     for k, v in pairs(over or {}) do s[k] = v end
     return s
 end
@@ -558,6 +558,20 @@ test("rules: camping gear is kept, unless turned off", function()
     end
     local a = R.Decide({ id = 4471, classID = 7, subClassID = 11 }, lists(), settings({ keepCamping = false }), isSelf)
     eq(a, "send")
+end)
+
+test("rules: weapons and armor are kept, unless turned off", function()
+    local R = load("Rules").Rules
+    for _, item in ipairs({ { id = 25, classID = 2, subClassID = 7 },     -- Worn Shortsword
+        { id = 2370, classID = 4, subClassID = 2 } }) do                    -- Battered Leather Harness
+        local a, d = R.Decide(item, lists(), settings(), isSelf)
+        eq(a, "keep", tostring(item.id)); eq(d, "gear")
+    end
+    local a = R.Decide({ id = 25, classID = 2, subClassID = 7 }, lists(), settings({ keepGear = false }), isSelf)
+    eq(a, "send")
+    -- A fishing pole is still a tool.
+    local _, d = R.Decide({ id = 6256, classID = 2, subClassID = 20 }, lists(), settings(), isSelf)
+    eq(d, "tool")
 end)
 
 test("plan: refundable stacks are kept, with the reason", function()

@@ -44,6 +44,8 @@ Rules.CATEGORY = {
     { 5, nil, "keepReagents", "reagent" },
     { 6, nil, "keepAmmo", "ammo" },
     { 2, 20, "keepTools", "tool" },      -- fishing poles
+    { 2, nil, "keepGear", "gear" },      -- weapons (after fishing poles, so those stay tools)
+    { 4, nil, "keepGear", "gear" },      -- armor
 }
 
 -- The routing rule for an item: an item-ID rule, else the first matching category rule.
