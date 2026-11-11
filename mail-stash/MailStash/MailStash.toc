@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: MailStash
+## Notes: Stash button in the Send Mail tab: mails everything this character isn't using to your bank alt.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: MailStashSettings, MailStashData
+
+Common.lua
+Core.lua
+Rules.lua
+Options.lua
