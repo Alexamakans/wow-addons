@@ -105,12 +105,15 @@ test("find: nearest is the first vendor with a known position", function()
     eq(ns.Find.Nearest(rows[1]).name, "Far")
 end)
 
-test("find: /find @Name item", function()
+test("find: /find @First Last item", function()
     local Find = load("Store", "Find").Find
-    local name, rest = Find.ParseFor("@Bob refreshing water ")
-    eq(name, "Bob"); eq(rest, "refreshing water")
-    name, rest = Find.ParseFor("@Bob-Realm")
-    eq(name, "Bob-Realm"); eq(rest, "")
+    local name, rest = Find.ParseFor("@Bob Smith refreshing water ")
+    eq(name, "Bob Smith"); eq(rest, "refreshing water")
+    name, rest = Find.ParseFor("@Bob Smith")
+    eq(name, "Bob Smith"); eq(rest, "")
+    -- A first name alone isn't a character on Forever.
+    eq(Find.ParseFor("@Bob water"), "Bob water") -- the second word is always the surname
+    eq(Find.ParseFor("@Bob"), nil)
     eq(Find.ParseFor("water"), nil)
 end)
 

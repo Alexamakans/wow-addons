@@ -164,6 +164,55 @@ test("common: FullName joins with the separator, drops empty surname", function(
     Constants = nil
 end)
 
+-- On Forever every character has a first name and a surname, and the game wants both
+-- wherever a character is named (whispers, mail, /invite).
+local function names()
+    local ns, env = common("Demo", {})
+    env.Constants = { CharacterNameSeparatorConsts = { CHARACTERNAME_SURNAME_SEPARATOR = " " } }
+    local units = { player = { "Me", "Myself" }, party1 = { "Ana", "Smith" } }
+    env.UnitNameUnmodified = function(unit)
+        local n = units[unit]
+        if n then return n[1], n[2] end
+    end
+    return ns, env
+end
+
+test("common: UnitFullName is first + surname", function()
+    local ns, env = names()
+    eq(ns.UnitFullName("party1"), "Ana Smith")
+    eq(ns.PlayerFullName(), "Me Myself")
+    eq(ns.UnitFullName("party2"), nil)
+    env.issecretvalue = function(v) return v == "Ana" end
+    eq(ns.UnitFullName("party1"), nil)
+end)
+
+test("common: MenuFullName reads a unit menu's name and surname", function()
+    local ns, env = names()
+    eq(ns.MenuFullName({ unit = "party1", name = "Ana" }), "Ana Smith")
+    eq(ns.MenuFullName({ name = "Ana", surname = "Smith" }), "Ana Smith")
+    eq(ns.MenuFullName({ name = "Ana Smith" }), "Ana Smith") -- a chat name, not split
+    eq(ns.MenuFullName({ name = "" }), nil)
+    eq(ns.MenuFullName(nil), nil)
+    env.issecretvalue = function(v) return v == "Smith" end
+    eq(ns.MenuFullName({ name = "Ana", surname = "Smith" }), nil)
+end)
+
+test("common: SameName compares full names, ignoring case", function()
+    local ns = names()
+    eq(ns.SameName("ana smith", "Ana Smith"), true)
+    eq(ns.SameName("Ana", "Ana Smith"), false)
+    eq(ns.SameName(nil, "Ana Smith"), false)
+end)
+
+test("common: SplitLeadingName takes the first two words as the name", function()
+    local ns = names()
+    local name, rest = ns.SplitLeadingName("Ana Smith  refreshing water ")
+    eq(name, "Ana Smith"); eq(rest, "refreshing water")
+    name, rest = ns.SplitLeadingName("Ana Smith")
+    eq(name, "Ana Smith"); eq(rest, "")
+    eq(ns.SplitLeadingName("Ana"), nil)
+end)
+
 test("common: TooltipItemLink ignores tooltips that are not whitelisted", function()
     local ns = common("Demo", {})
     eq(ns.TooltipItemLink({ IsForbidden = function() return false end }), nil)

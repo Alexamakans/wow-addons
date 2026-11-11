@@ -31,9 +31,47 @@ function ns.FullName(first, surname)
     return first
 end
 
+-- On Forever every character has a first name and a surname, and the game only finds a
+-- character by both (whispers, mail, /invite). Never name a character by UnitName alone.
+
+-- A unit's full name ("First Last"), or nil when there is none or it is secret.
+function ns.UnitFullName(unit)
+    local first, surname = (UnitNameUnmodified or UnitName)(unit)
+    if type(first) ~= "string" or ns.IsSecret(first) or first == "" then return nil end
+    if ns.IsSecret(surname) then return nil end
+    return ns.FullName(first, type(surname) == "string" and surname or nil)
+end
+
 -- The logged-in character's full name.
 function ns.PlayerFullName()
-    return ns.FullName((UnitNameUnmodified or UnitName)("player"))
+    return ns.UnitFullName("player")
+end
+
+-- The full name of the player a unit menu (Menu.ModifyMenu "MENU_UNIT_*") was opened
+-- on: from its unit, else its name and surname (a chat name may hold both in name).
+function ns.MenuFullName(context)
+    if type(context) ~= "table" then return nil end
+    local unit = context.unit
+    if type(unit) == "string" and not ns.IsSecret(unit) then
+        local name = ns.UnitFullName(unit)
+        if name then return name end
+    end
+    local first, surname = context.name, context.surname
+    if type(first) ~= "string" or ns.IsSecret(first) or first == "" or ns.IsSecret(surname) then return nil end
+    return ns.FullName(first, type(surname) == "string" and surname or nil)
+end
+
+-- Whether two full names are the same character (case-insensitive).
+function ns.SameName(a, b)
+    return type(a) == "string" and type(b) == "string" and a:lower() == b:lower()
+end
+
+-- Splits typed text that starts with a full name ("Ana Smith rest of it") into the name
+-- and the rest; nil when it doesn't start with two words.
+function ns.SplitLeadingName(text)
+    local first, surname, rest = (text or ""):match("^%s*(%S+)%s+(%S+)%s*(.-)%s*$")
+    if not first then return nil end
+    return ns.FullName(first, surname), rest
 end
 
 -- Tooltips ---------------------------------------------------------------------

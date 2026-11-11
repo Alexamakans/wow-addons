@@ -23,9 +23,7 @@ end
 
 -- Whether a recipient name is the logged-in character ("<first> <last>").
 function ns.IsSelf(name)
-    if type(name) ~= "string" or name == "" then return false end
-    local me = ns.PlayerFullName()
-    return type(me) == "string" and me:lower() == name:lower()
+    return ns.SameName(name, ns.PlayerFullName())
 end
 
 -- Characters of this group that have logged in with MailStash, sorted, without self.

@@ -2,7 +2,7 @@
 -- of them, by name, before anything is typed). Click
 -- an item to list its vendors, nearest first; click a vendor to put the map waypoint on
 -- it. Rows come from Find.Items; this file only draws them.
--- Finding for another player (/find @Name, or their right-click menu) measures from
+-- Finding for another player (/find @First Last, or their right-click menu) measures from
 -- where they stand when they are in your group, and each waypoint you set is offered to
 -- them in a whisper with the map pin; you press Enter to send it.
 local _, ns = ...
@@ -236,6 +236,15 @@ end
 local function setFor(name, unit)
     forPlayer = name and { name = name, unit = unit or ns.Position.GroupUnit(name) } or nil
     frame:SetTitle(forPlayer and ("VendorFinder — for " .. name) or "VendorFinder")
+end
+
+-- Opens the window with a note in its footer.
+function Window:Hint(text)
+    if not frame then create() end
+    setFor(nil)
+    frame:Show()
+    status = text
+    self:Refresh()
 end
 
 function Window:Toggle()

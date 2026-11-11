@@ -5,12 +5,8 @@ local _, ns = ...
 local MENUS = { "PARTY", "RAID_PLAYER", "RAID", "PLAYER", "FRIEND" }
 
 local function addEntry(_, root, context)
-    local name = context and context.name
-    if type(name) ~= "string" or ns.IsSecret(name) or name == "" then return end
-    local server = context.server
-    if type(server) == "string" and not ns.IsSecret(server) and server ~= "" then
-        name = name .. "-" .. server
-    end
+    local name = ns.MenuFullName(context)
+    if not name then return end
     local unit = context.unit
     if unit and (ns.IsSecret(unit) or UnitIsUnit(unit, "player")) then return end
     root:CreateDivider()

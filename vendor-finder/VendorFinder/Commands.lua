@@ -1,5 +1,5 @@
 -- /find <item> (also /vf, /vendorfinder): search and point to the nearest vendor.
--- /find @Name <item> does it on behalf of another player. Without text it opens or
+-- /find @First Last <item> does it on behalf of another player. Without text it opens or
 -- closes the window.
 local _, ns = ...
 
@@ -11,6 +11,8 @@ SlashCmdList.VENDORFINDER = function(msg)
     local name, rest = ns.Find.ParseFor(msg)
     if name then
         ns.Window:Find(rest, name)
+    elseif msg:match("^@") then
+        ns.Window:Hint("Use the full name: /find @First Last <item>")
     elseif msg == "" then
         ns.Window:Toggle()
     else

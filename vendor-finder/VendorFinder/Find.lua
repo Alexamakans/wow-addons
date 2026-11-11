@@ -68,9 +68,11 @@ end
 
 -- "/find @Name item": the player's name and the item text, or nil when the text doesn't
 -- start with @Name.
+-- The name is the character's full name ("First Last"), the first two words after @.
 function Find.ParseFor(text)
-    local name, rest = (text or ""):match("^@([^%s@]+)%s*(.-)%s*$")
-    return name, rest
+    local after = (text or ""):match("^@(.*)$")
+    if not after then return nil end
+    return ns.SplitLeadingName(after)
 end
 
 -- The vendor of an item row to send the player to: the nearest one with a known

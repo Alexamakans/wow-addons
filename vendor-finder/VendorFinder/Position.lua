@@ -21,16 +21,14 @@ function Position.Player()
     return Position.Unit("player")
 end
 
--- The party or raid unit token of the group member called name ("Name" or
--- "Name-Realm"), or nil if nobody in the group has that name.
+-- The party or raid unit token of the group member with this full name ("First Last"),
+-- or nil if nobody in the group has it.
 function Position.GroupUnit(name)
     if not name then return nil end
-    local short = name:match("^[^-]+"):lower()
     local raid = IsInRaid()
     for i = 1, GetNumGroupMembers() do
         local unit = raid and ("raid" .. i) or ("party" .. i)
-        local n = UnitName(unit)
-        if type(n) == "string" and not ns.IsSecret(n) and n:lower() == short then return unit end
+        if ns.SameName(ns.UnitFullName(unit), name) then return unit end
     end
 end
 
