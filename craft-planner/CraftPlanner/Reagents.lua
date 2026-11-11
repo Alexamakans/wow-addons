@@ -531,7 +531,7 @@ local function drawTotals(form, width, plan, c, schematic)
     local cost = plan.cost and plan.cost * n
     local toBuy = ns.Plan.ToBuy(c, plan, n)
     local price = AuctionValueAPI and schematic.outputItemID
-        and AuctionValueAPI.Price(schematic.outputItemID, ns.settings.source)
+        and AuctionValueAPI.Price(schematic.outputItemID, ns.settings.outputSource)
     local unitValue = ns.Plan.Value(price, schematic.quantityMin or 1, schematic.quantityMax or schematic.quantityMin or 1)
     local value = unitValue and unitValue * n
     local profit

@@ -27,7 +27,7 @@ A breadcrumb bar (`Name ×N › Name ×N`) appears at the top of the recipe pane
 - Show (+x) on profession reagents
 - Show (+x) in the recipe list
 - Reagent display: Tree (default) or Shopping list
-- Price source: current low, median or high, or 7-day low, median (default) or high. High is the quantity-weighted 75th percentile.
+- Reagent price source and crafted item price source, set separately (say, reagents at the current low and the crafted item at the 7-day median): current low, median or high, or 7-day low, median (default) or high. High is the quantity-weighted 75th percentile.
 
 ## Optional dependencies
 
