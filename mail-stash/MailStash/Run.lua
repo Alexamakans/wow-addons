@@ -4,7 +4,7 @@
 local _, ns = ...
 
 local Run = {
-    state = "idle",   -- idle | loaded | sending | waiting | failed | done
+    state = "idle",   -- idle | loaded | sending | waiting | failed | stuck | done
     active = false,
     loading = false,  -- true while we change the mail ourselves
     skipped = {},     -- itemID → true: unticked for this mailbox visit
@@ -18,6 +18,7 @@ ns.Run = Run
 local OURS = "^Stash %d+/%d+$"
 local CHECK_DELAY = 0.5   -- seconds between checks of what really got attached
 local MAX_CHECKS = 6      -- give up waiting on in-flight attachments after this many
+local SEND_TIMEOUT = 15   -- seconds without MAIL_SEND_SUCCESS/MAIL_FAILED before a send counts as failed
 local SETTLE_FALLBACK = 1 -- seconds to wait for a bag update after a send
 
 Run.api = {
@@ -42,11 +43,12 @@ Run.api = {
         if not info or info.itemID ~= id then return "gone" end
         return info.isLocked and "pending" or "refused"
     end,
-    AttachedIDs = function()
+    -- itemID → number of attachment slots holding it.
+    AttachedCounts = function()
         local ids = {}
         for i = 1, ATTACHMENTS_MAX_SEND or 12 do
             local _, id = GetSendMailItem(i)
-            if id then ids[id] = true end
+            if id then ids[id] = (ids[id] or 0) + 1 end
         end
         return ids
     end,
@@ -68,7 +70,7 @@ end
 
 local function setState(state)
     Run.state = state
-    if state == "failed" or state == "done" or state == "idle" then Run.active = false end
+    if state == "failed" or state == "stuck" or state == "done" or state == "idle" then Run.active = false end
     notify()
 end
 
@@ -156,35 +158,51 @@ function Run:ScheduleCheck(fromWaiting, attempt)
     end)
 end
 
--- Items of the loaded batch that the game refused are never planned again this
--- session. Ones still on their way in (locked in the bag) are waited for.
+-- Checks the loaded batch, stack by stack. Items the game refused (still in their
+-- slot, unlocked) are never planned again this session; ones on their way in
+-- (locked) are waited for. A stack that neither attached nor stayed put means the
+-- game did something else with it, so the run stops rather than try again.
 function Run:CheckAttached(fromWaiting, attempt)
     if not self.active or self.state ~= "loaded" or not self.batch then return end
     attempt = attempt or 1
-    local attached = self.api.AttachedIDs()
-    local refused, pending = {}, false
+    local attached = self.api.AttachedCounts()
+    local planned, stacksOf = {}, {}
     for _, s in ipairs(self.batch.stacks) do
-        if not attached[s.id] then
-            local state = self.api.SlotState(s.bag, s.slot, s.id)
-            if state == "refused" then
-                refused[s.id] = true
-            elseif state == "pending" then
+        planned[s.id] = (planned[s.id] or 0) + 1
+        stacksOf[s.id] = stacksOf[s.id] or {}
+        table.insert(stacksOf[s.id], s)
+    end
+    local refused, pending, unexplained, anyAttached = {}, false, false, false
+    for id, n in pairs(planned) do
+        local got = attached[id] or 0
+        if got > 0 then anyAttached = true end
+        if got < n then
+            local isRefused, isPending = false, false
+            for _, s in ipairs(stacksOf[id]) do
+                local state = self.api.SlotState(s.bag, s.slot, s.id)
+                if state == "refused" then isRefused = true elseif state == "pending" then isPending = true end
+            end
+            if isRefused then
+                refused[id] = true
+            elseif isPending then
                 pending = true
+            else
+                unexplained = true
             end
         end
     end
-    if pending and attempt < MAX_CHECKS then
+    if pending and not unexplained and attempt < MAX_CHECKS then
         self:ScheduleCheck(fromWaiting, attempt + 1)
         return
     end
     for id in pairs(refused) do self.unmailable[id] = true end
-    if pending then
-        -- Still not in after every check: leave this mail to the player, no reload
-        -- and no auto-send.
+    if pending or unexplained then
+        -- Not everything is accounted for: leave this mail as it is for the player.
+        setState("stuck")
         return
     end
-    if next(attached) == nil then
-        -- Nothing attached at all: move on to whatever is left.
+    if not anyAttached then
+        -- Everything was refused: those are now skipped, so the next plan is smaller.
         self:LoadNext(fromWaiting)
         return
     end
@@ -195,6 +213,8 @@ end
 -- What the Stash button does.
 function Run:Start()
     self.active = true
+    self.timedOut = false
+    self.sendToken, self.waitToken = nil, nil
     self.state = "idle"
     self.sentBefore = false
     self.sentTo = {}
@@ -229,6 +249,7 @@ end
 
 function Run:Cancel()
     self.checkToken = nil
+    self.timedOut = false
     self.pendingLoad = nil
     self.paused = false
     self.active = false
@@ -246,25 +267,45 @@ function Run:OnAttachClick()
 end
 
 function Run:OnSendMail()
-    if self.active and self.state == "loaded" then setState("sending") end
+    if not (self.active and self.state == "loaded") then return end
+    self.checkToken = nil
+    self.timedOut = false
+    local token = {}
+    self.sendToken = token
+    setState("sending")
+    -- A send the game never answers would otherwise sit at "Sending…" forever.
+    self.api.After(SEND_TIMEOUT, function()
+        if self.sendToken ~= token or self.state ~= "sending" then return end
+        self.timedOut = true
+        setState("failed")
+    end)
 end
 
-local function settle()
-    if Run.state == "waiting" then Run:LoadNext(true) end
+-- The wait after one particular send; timers from earlier sends do nothing.
+local function settle(token)
+    if Run.state == "waiting" and Run.waitToken == token then Run:LoadNext(true) end
 end
 
 function Run.events.MAIL_SEND_SUCCESS()
-    if not (Run.active and Run.state == "sending") then return end
+    local late = Run.state == "failed" and Run.timedOut
+    if not ((Run.active and Run.state == "sending") or late) then return end
+    -- A success after the timeout: the mail did go, so the run carries on.
+    Run.active = true
+    Run.timedOut = false
+    Run.sendToken = nil
     if Run.batch then Run.sentTo[Run.batch.dest] = (Run.sentTo[Run.batch.dest] or 0) + 1 end
+    local token = {}
+    Run.waitToken = token
     setState("waiting")
-    Run.api.After(SETTLE_FALLBACK, settle)
+    Run.api.After(SETTLE_FALLBACK, function() settle(token) end)
 end
 
-function Run.events.BAG_UPDATE_DELAYED() settle() end
+function Run.events.BAG_UPDATE_DELAYED() settle(Run.waitToken) end
 
 -- Only a mail being sent can fail; anything else (a refused attachment, say) is
 -- left to the attach check, so Stash never re-attaches the same refusal forever.
 function Run.events.MAIL_FAILED()
+    Run.timedOut = false
     if Run.active and Run.state == "sending" then setState("failed") end
 end
 

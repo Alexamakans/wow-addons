@@ -206,6 +206,9 @@ local STATUS = {
     sending = function() return "Sending…" end,
     waiting = function() return "Sent. Loading the next mail…" end,
     failed = function() return "|cffff5555Sending failed: press Stash to try again|r" end,
+    stuck = function()
+        return "|cffff5555Stopped: some items didn't attach. Check the mail before you send it.|r"
+    end,
     done = function() return "All sent" end,
 }
 

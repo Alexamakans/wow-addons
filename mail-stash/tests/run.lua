@@ -174,7 +174,15 @@ local function fakeRun(bagStacks, refuse)
             for _, s in ipairs(g.bags) do
                 if s.bag == bag and s.slot == slot then
                     g.attachCalls[#g.attachCalls + 1] = s.id
-                    if g.slow then
+                    if g.swap then
+                        -- The item was used (say, equipped): the old piece takes its slot.
+                        for i, b in ipairs(g.bags) do
+                            if b == s then
+                                g.bags[i] = { bag = s.bag, slot = s.slot, id = s.id + 1000, count = 1,
+                                    classID = 4, subClassID = 1, name = "Old piece" }
+                            end
+                        end
+                    elseif g.slow or (g.slowSlots and g.slowSlots[s.slot]) then
                         g.pending[#g.pending + 1] = s
                     elseif not g.refuse[s.id] then
                         g.attached[#g.attached + 1] = s
@@ -191,14 +199,18 @@ local function fakeRun(bagStacks, refuse)
             for _, s in ipairs(g.pending) do
                 if s.bag == bag and s.slot == slot then return "pending" end
             end
+            -- Attached stacks that stay in the bag are locked there.
+            for _, s in ipairs(g.attached) do
+                if s.bag == bag and s.slot == slot then return "pending" end
+            end
             for _, s in ipairs(g.bags) do
                 if s.bag == bag and s.slot == slot and s.id == id then return "refused" end
             end
             return "gone"
         end,
-        AttachedIDs = function()
+        AttachedCounts = function()
             local ids = {}
-            for _, s in ipairs(g.attached) do ids[s.id] = true end
+            for _, s in ipairs(g.attached) do ids[s.id] = (ids[s.id] or 0) + 1 end
             return ids
         end,
         SetName = function(t) g.name = t; ns.Run:OnNameChanged(false) end,
@@ -218,6 +230,10 @@ local function fakeRun(bagStacks, refuse)
         for _, s in ipairs(g.bags) do if not gone[s] then left[#left + 1] = s end end
         g.bags, g.attached = left, {}
         ns.Run.events.MAIL_SEND_SUCCESS()
+    end
+    function g.deliver()
+        for _, st in ipairs(g.pending) do g.attached[#g.attached + 1] = st end
+        g.pending = {}
     end
     function g.flush()
         local t = g.timers
@@ -400,6 +416,58 @@ test("run: MAIL_FAILED only fails a mail that is being sent", function()
     ns.Run:OnSendMail()
     ns.Run.events.MAIL_FAILED()
     eq(ns.Run.state, "failed"); eq(ns.Run.active, false)
+end)
+
+test("run: items that vanish instead of attaching stop the run, never reload", function()
+    local ns, g = fakeRun(herbs(3))
+    g.swap = true
+    ns.Run:Start()
+    for _ = 1, 10 do g.flush() end
+    eq(#g.attachCalls, 3, "the swapped-in pieces are never touched")
+    eq(ns.Run.state, "stuck"); eq(ns.Run.active, false)
+end)
+
+test("run: a send with no answer fails after a timeout; a late success still carries on", function()
+    local ns, g = fakeRun(herbs(14))
+    ns.Run:Start()
+    g.flush()
+    ns.Run:OnSendMail()
+    g.flush() -- the send timeout
+    eq(ns.Run.state, "failed")
+    -- The answer arrives after all: the mail went, so the run goes on.
+    g.bags, g.attached = herbs(2), {}
+    ns.Run.events.MAIL_SEND_SUCCESS()
+    eq(ns.Run.state, "waiting")
+    ns.Run.events.BAG_UPDATE_DELAYED()
+    eq(ns.Run.state, "loaded"); eq(g.subject, "Stash 2/2")
+end)
+
+test("run: an older send's fallback timer doesn't load early", function()
+    local ns, g = fakeRun(herbs(30))
+    ns.Run:Start()
+    g.send()
+    local old = g.timers
+    g.timers = {}
+    ns.Run.events.BAG_UPDATE_DELAYED() -- mail 2 loads
+    g.send()                          -- mail 2 sent: waiting for its bags
+    local calls = #g.attachCalls
+    for _, fn in ipairs(old) do fn() end -- mail 1's timers fire late
+    eq(ns.Run.state, "waiting"); eq(#g.attachCalls, calls)
+end)
+
+test("run: auto-send waits for every stack, not just one per item", function()
+    local ns, g = fakeRun(herbs(14))
+    ns.settings.autoSend = true
+    ns.Run:Start()
+    g.flush()
+    g.send()
+    g.slowSlots = { [14] = true } -- the second mail's last stack is slow
+    ns.Run.events.BAG_UPDATE_DELAYED()
+    g.flush()
+    eq(g.autoSent, nil, "slot 14 is still on its way")
+    g.deliver()
+    g.flush()
+    eq(g.autoSent, true)
 end)
 
 print(("%d passed, %d failed"):format(passed, failures))

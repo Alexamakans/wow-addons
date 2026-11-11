@@ -10,6 +10,7 @@ A World of Warcraft: Forever addon (interface 16001) that adds a **Stash** butto
   - Untick an item to skip it for this mailbox visit.
   - Right-click an item to **Always keep** it, **Send to…** another character, or **Send all <subcategory> to…** another character (Herb, say).
   - Open **Kept** to see what stays and why. Right-click there to **Always send**.
+- A send the game doesn't answer within 15 seconds counts as failed. If the success arrives later, the run carries on.
 - Editing the recipient or the attachments yourself stops the run. Press Stash again to start over from your current bags.
 - When the default destination is empty or this character, Stash is disabled.
 
@@ -49,7 +50,7 @@ Esc → Options → AddOns → MailStash:
 7. The panel docks cleanly next to the mailbox, and the Stash button above Send/Cancel doesn't cover the attachment slots.
 8. The To: box is filled with the default destination when the Send Mail tab opens.
 9. The keep categories and tool item IDs catch what they should (class reagents are Miscellaneous → Reagent on Forever).
-10. All 12 attachments land when attached in one go. Items still locked in the bag are waited for, up to about 3 seconds, before the addon gives up on that mail. A refused item shows a red error and ends up under Kept as "can't be mailed".
+10. All 12 attachments land when attached in one go. Items still locked in the bag are waited for, up to about 3 seconds. A refused item shows a red error and ends up under Kept as "can't be mailed". If a stack neither attaches nor stays in its slot, or never arrives, the run stops ("Stopped: some items didn't attach") and never retries.
 11. Whether the game fires `MAIL_FAILED` for a refused attachment. Either way the run should carry on, because only a failure while sending ends it.
 
 ## Install
