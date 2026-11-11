@@ -113,7 +113,11 @@ local function create()
         self:StopMovingOrSizing()
         savePosition()
     end)
-    frame:SetScript("OnShow", function() Window:Refresh() end)
+    -- Typing goes straight into the search box.
+    frame:SetScript("OnShow", function()
+        searchBox:SetFocus()
+        Window:Refresh()
+    end)
     frame:Hide()
     table.insert(UISpecialFrames, "GlobalInventoryFrame") -- Esc closes it
 

@@ -29,6 +29,7 @@ A global table for other addons.
 
 ## Search window
 
+- The search box has focus when the window opens.
 - Fuzzy search. Exact matches rank highest, then prefix, word-start, substring and subsequence matches.
 - Click an item to expand per-character rows.
 - A footer shows the group's total gold. Hover it to see each character's gold.
