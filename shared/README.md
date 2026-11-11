@@ -11,7 +11,7 @@
 - `ns.RecipeSlots(schematic)`: the required, non-zero reagent slots of a `C_TradeSkillUI.GetRecipeSchematic` result as `{ {itemIDs = {...}, qty = n}, ... }`. A required slot with no item IDs (a currency reagent, say) is kept with an empty `itemIDs`, so it counts as unowned and unpriced. A nil schematic gives an empty list.
 - `ns.On(event, fn)`: the event bus.
 - `ns.OnLoaded(fn)`: runs once `<Addon>Settings` is loaded into `ns.settings`. Settings from older versions are dropped and missing ones get their default from `ns.DEFAULTS`. Callbacks run in the order registered.
-- `ns.Options`: the options window (Esc → Options → AddOns). Call `Begin`, then add `Checkbox`, `Slider`, `Dropdown`, `ColorSwatch`, `Button` or `Header`, then `End`. `Button(label, buttonText, onClick, tooltip)` is a button row with no setting. Each control is bound to a key in `ns.DEFAULTS`, and the default's type picks the setting type. `ns.Options:Open()` opens the window.
+- `ns.Options`: the options window (Esc → Options → AddOns). Call `Begin`, then add `Checkbox`, `Slider`, `Dropdown` (choices as a list of `{ value, label }`, or a function returning one, read each time the list opens), `ColorSwatch`, `Button` or `Header`, then `End`. `Button(label, buttonText, onClick, tooltip)` is a button row with no setting. Each control is bound to a key in `ns.DEFAULTS`, and the default's type picks the setting type. `ns.Options:Open()` opens the window.
 
 An addon's `Core.lua` sets `ns.DEFAULTS` (and `ns.COLOR` if wanted) and registers anything else it saves with `ns.OnLoaded`.
 

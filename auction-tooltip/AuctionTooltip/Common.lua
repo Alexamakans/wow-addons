@@ -235,11 +235,13 @@ function Options:Slider(key, label, tooltip, min, max, step, format, onChange)
     Settings.CreateSlider(self.category, register(key, label, onChange), options, tooltip)
 end
 
--- choices: list of { value, label }.
+-- choices: list of { value, label }, or a function returning one (read each time
+-- the list opens).
 function Options:Dropdown(key, label, choices, tooltip, onChange)
     Settings.CreateDropdown(self.category, register(key, label, onChange), function()
         local container = Settings.CreateControlTextContainer()
-        for _, c in ipairs(choices) do container:Add(c[1], c[2]) end
+        local list = type(choices) == "function" and choices() or choices
+        for _, c in ipairs(list) do container:Add(c[1], c[2]) end
         return container:GetData()
     end, tooltip)
 end

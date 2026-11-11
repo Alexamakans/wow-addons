@@ -77,7 +77,7 @@ local function client(saved)
                 return { SetValueChangedCallback = function(_, fn) settings[key].onChange = fn end }
             end,
             CreateCheckbox = function() end, CreateSlider = function() end,
-            CreateDropdown = function(_, _, options) options() end, CreateColorSwatch = function() end,
+            CreateDropdown = function(_, _, options) settings.dropdownOptions = options; options() end, CreateColorSwatch = function() end,
             CreateSliderOptions = function() return { SetLabelFormatter = function() end } end,
             CreateControlTextContainer = function()
                 local data = {}
@@ -216,6 +216,20 @@ test("options: setting types follow the defaults, callbacks fire", function()
     eq(changed, 1)
     ns.Options:Open()
     eq(settings.opened, "Demo")
+end)
+
+test("options: dropdown choices can be a function, read each time the list opens", function()
+    local ns, _, fire, _, settings = common("Demo", { who = "" })
+    local names = { { "", "(none)" } }
+    ns.OnLoaded(function()
+        ns.Options:Begin()
+        ns.Options:Dropdown("who", "Who", function() return names end, "tip")
+        ns.Options:End()
+    end)
+    fire("ADDON_LOADED", "Demo")
+    eq(#settings.dropdownOptions(), 1)
+    names[2] = { "Bob", "Bob" }
+    eq(#settings.dropdownOptions(), 2)
 end)
 
 test("options: buttons are added to the layout and call back", function()
