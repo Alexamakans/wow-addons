@@ -8,4 +8,5 @@
 Common.lua
 Core.lua
 Rules.lua
+Plan.lua
 Options.lua
