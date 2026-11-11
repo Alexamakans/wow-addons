@@ -9,4 +9,5 @@ Common.lua
 Core.lua
 Rules.lua
 Plan.lua
+Bags.lua
 Options.lua
