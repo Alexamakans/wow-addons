@@ -1,8 +1,8 @@
--- The Send Mail tab: a ▾ destination picker next to "To:", the Stash button, and the
--- default destination filled in when the tab opens.
+-- The Send Mail tab: a destination picker (the arrow next to "To:") and the default
+-- destination filled in when the tab opens. The Mail items button is in the panel.
 local _, ns = ...
 
-local picker, stash
+local picker
 
 local function setDefault(name)
     ns.settings.destination = name
@@ -16,7 +16,7 @@ local function openPicker()
             if not name or name == "" or listed[name:lower()] or ns.IsSelf(name) then return end
             listed[name:lower()] = true
             root:CreateButton(name .. (suffix or ""), function()
-                -- Picking a recipient by hand ends a stash run, like typing one does.
+                -- Picking a recipient by hand ends a run, like typing one does.
                 if ns.Run.active then ns.Run:Cancel() end
                 SendMailNameEditBox:SetText(name)
                 SendMailNameEditBox:SetCursorPosition(0)
@@ -29,23 +29,19 @@ local function openPicker()
         if #others > 0 then root:CreateDivider() end
         for _, name in ipairs(others) do entry(name) end
         root:CreateDivider()
+        -- Only a full name ("First Last") is a character; a first name alone is completed
+        -- from the characters seen with MailStash when exactly one has it.
         local text = strtrim(SendMailNameEditBox:GetText() or "")
-        local set = root:CreateButton(text ~= "" and ("Make \"" .. text .. "\" the default") or "Type a name to make it the default",
-            function() setDefault(text) end)
-        if text == "" or ns.IsSelf(text) or text == ns.settings.destination then set:SetEnabled(false) end
+        local full = ns.ResolveName(text)
+        local label = (text == "" and "Type a name to make it the default")
+            or (not full and ("Type the full name to make it the default"))
+            or ("Make \"" .. full .. "\" the default")
+        local set = root:CreateButton(label, function() setDefault(full) end)
+        if not full or ns.IsSelf(full) or ns.SameName(full, ns.settings.destination) then set:SetEnabled(false) end
+        if not ns.Panel:IsShown() then
+            root:CreateButton("Show the MailStash panel", function() ns.Panel:Show() end)
+        end
     end)
-end
-
-local function refreshStash()
-    if not stash or not SendMailFrame:IsShown() then return end
-    local plan = ns.Run:CurrentPlan()
-    local blocked = ns.Plan.Blocked(ns.settings, ns.IsSelf)
-    stash:SetText(("Mail items (%d)"):format(plan.stackCount))
-    stash.reason = (blocked == "no destination" and "Set a default destination with the ▾ next to To:")
-        or (blocked == "self" and "This character is the default destination")
-        or (plan.stackCount == 0 and "Nothing to send")
-        or nil
-    stash:SetEnabled(stash.reason == nil)
 end
 
 local function build()
@@ -62,25 +58,6 @@ local function build()
         GameTooltip:Show()
     end)
     picker:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
-    stash = CreateFrame("Button", "MailStashButton", SendMailFrame, "UIPanelButtonTemplate")
-    -- At the end of the Subject row: the bottom of the tab is full (money, C.O.D., Send).
-    -- The Subject box is 220 wide; it gives up the button's width plus a gap.
-    stash:SetSize(108, 22)
-    SendMailSubjectEditBox:SetWidth(220 - 108 - 6)
-    stash:SetPoint("LEFT", SendMailSubjectEditBox, "RIGHT", 6, 0)
-    stash:SetMotionScriptsWhileDisabled(true)
-    stash:SetScript("OnClick", function()
-        ns.Run:Start()
-        ns.Panel:Show()
-    end)
-    stash:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Mail items")
-        GameTooltip:AddLine(self.reason or "Load everything this character isn't using into mails to your bank alt, 12 stacks per mail. You press Send for each.", 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    stash:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
 local function autofill()
@@ -94,12 +71,5 @@ end
 ns.OnLoaded(function()
     if not SendMailFrame then return end
     build()
-    SendMailFrame:HookScript("OnShow", function()
-        autofill()
-        refreshStash()
-    end)
+    SendMailFrame:HookScript("OnShow", autofill)
 end)
-
-ns.On("MAIL_SHOW", refreshStash)
-ns.On("BAG_UPDATE_DELAYED", refreshStash)
-ns.Run.OnChange(refreshStash)

@@ -4,7 +4,7 @@
 local _, ns = ...
 
 local Run = {
-    state = "idle",   -- idle | loaded | sending | waiting | failed | stuck | done
+    state = "idle",   -- idle | loading | loaded | sending | waiting | failed | stuck | done
     active = false,
     loading = false,  -- true while we change the mail ourselves
     skipped = {},     -- itemID → true: unticked for this mailbox visit
@@ -21,6 +21,8 @@ local MAX_CHECKS = 6      -- give up waiting on in-flight attachments after this
 local SEND_TIMEOUT = 15   -- seconds without MAIL_SEND_SUCCESS/MAIL_FAILED before a send counts as failed
 local EXTRA_WAIT = 30     -- Stash after a timeout waits this much longer for that send's answer
 local SETTLE_FALLBACK = 1 -- seconds to wait for a bag update after a send
+local RELOAD_DELAY = 0.3  -- seconds between clearing the attachments and loading again
+local MAX_RELOADS = 10    -- attachments that won't clear (or bags that stay locked) stop the run
 
 Run.api = {
     ReadBags = function() return ns.Bags.Read() end,
@@ -28,6 +30,8 @@ Run.api = {
     -- a pickup can never use or equip the item; a refused drop leaves it on the cursor,
     -- and ClearCursor puts it back in its bag slot.
     Attach = function(bag, slot, index)
+        -- A pickup while a spell waits for an item target could cast it on the item.
+        if SpellIsTargeting and SpellIsTargeting() then return end
         ClearCursor()
         C_Container.PickupContainerItem(bag, slot)
         if not CursorHasItem() then return end
@@ -62,14 +66,40 @@ Run.api = {
         end
         return ids
     end,
-    SetName = function(text) SendMailNameEditBox:SetText(text) end,
+    -- The game puts the cursor in To: after every send; a stray key would then type there.
+    SetName = function(text)
+        SendMailNameEditBox:SetText(text)
+        SendMailNameEditBox:ClearFocus()
+    end,
     SetSubject = function(text) SendMailSubjectEditBox:SetText(text) end,
     GetSubject = function() return SendMailSubjectEditBox:GetText() end,
     After = function(seconds, fn) C_Timer.After(seconds, fn) end,
     InCombat = function() return InCombatLockdown() end,
     -- Attachments only make sense with the Send Mail tab up.
     CanAttach = function() return SendMailFrame and SendMailFrame:IsVisible() and true or false end,
-    Send = function() SendMailFrame_SendMail() end,
+    -- As the Send button does: it is disabled until the game answers.
+    Send = function()
+        SendMailMailButton:Disable()
+        SendMailFrame_SendMail()
+    end,
+    Targeting = function() return SpellIsTargeting and SpellIsTargeting() or false end,
+    IsReply = function() return SendMailFrame and SendMailFrame.sendMode == "reply" or false end,
+    -- Typed gold (or a C.O.D. amount, which turns into gold once the attachments are
+    -- cleared) must never ride along: empty the box and pick Send Money.
+    ResetMoney = function()
+        if MoneyInputFrame_ResetMoney and SendMailMoney then MoneyInputFrame_ResetMoney(SendMailMoney) end
+        if SendMailRadioButton_OnClick then SendMailRadioButton_OnClick(1) end
+    end,
+    -- Whether any bag slot is still locked (an attachment on its way back, say).
+    AnyLocked = function()
+        for _, bag in ipairs(ns.Bags.IDs()) do
+            for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+                local info = C_Container.GetContainerItemInfo(bag, slot)
+                if info and info.isLocked then return true end
+            end
+        end
+        return false
+    end,
 }
 
 function Run.OnChange(fn) Run.listeners[#Run.listeners + 1] = fn end
@@ -105,42 +135,64 @@ function Run:CurrentPlan()
 end
 
 -- Clears the attachments, then loads once they have unlocked. A newer call replaces
--- an older pending one, so quick clicks load only once.
-function Run:ClearAndLoad()
+-- an older pending one, so quick clicks load only once. After MAX_RELOADS in a row
+-- without a load (attachments that won't clear, bags that stay locked) the run stops.
+-- fromWaiting: a mail of this run has been sent.
+function Run:ClearAndLoad(fromWaiting)
     self.checkToken = nil
+    self.reloads = (self.reloads or 0) + 1
+    if self.reloads > MAX_RELOADS then
+        self.pendingLoad = nil
+        self.stuckReason = "locked"
+        setState("stuck")
+        return
+    end
     local token = {}
     self.pendingLoad = token
     quietly(function() self.api.ClearAttachments() end)
-    self.api.After(0.3, function()
+    setState("loading")
+    self.api.After(RELOAD_DELAY, function()
         if self.pendingLoad ~= token then return end
         self.pendingLoad = nil
-        self:LoadNext(false)
+        self:LoadNext(fromWaiting)
     end)
+end
+
+-- Why nothing may be attached right now: "combat", "targeting" or nil.
+function Run:PauseReason()
+    if self.api.InCombat() then return "combat" end
+    if self.api.Targeting() then return "targeting" end
 end
 
 -- Loads the first batch of a fresh plan. fromWaiting: this follows a sent mail.
 function Run:LoadNext(fromWaiting)
-    if not self.active then return end
+    -- Never while a mail is on its way: its answer decides what comes next.
+    if not self.active or self.state == "sending" then return end
     self.pendingLoad = nil
     if not self.api.CanAttach() then
         self:Cancel()
         return
     end
-    if self.api.InCombat() then
-        self.paused = true
+    local why = self:PauseReason()
+    if why then
+        -- Picked up again when combat or the targeting cursor ends.
+        self.paused, self.pausedFromWaiting = why, fromWaiting
+        if self.state ~= "waiting" then self.state = "idle" end
+        self.batch = nil
         notify()
         return
     end
     self.paused = false
+    if self.api.AttachedCount() > 0 or self.api.AnyLocked() then
+        -- Something is still attached (a stray click or a late clear), or on its way
+        -- back to the bags: start this one over once it has settled.
+        self:ClearAndLoad(fromWaiting)
+        return
+    end
     local plan = self:Plan()
     local batch = plan.batches[1]
     if not batch then
         setState(fromWaiting and "done" or "idle")
-        return
-    end
-    if self.api.AttachedCount() > 0 then
-        -- Something is still attached (a stray click or a late clear): start this one over.
-        self:ClearAndLoad()
         return
     end
     local sent = self.sentTo[batch.dest] or 0
@@ -154,6 +206,7 @@ function Run:LoadNext(fromWaiting)
         for i, s in ipairs(batch.stacks) do self.api.Attach(s.bag, s.slot, i) end
     end)
     self.batch = batch
+    self.reloads = 0
     self.sentBefore = self.sentBefore or fromWaiting
     setState("loaded")
     self:ScheduleCheck(fromWaiting, 1)
@@ -234,8 +287,11 @@ function Run:AwaitAnswer(seconds, final)
     end)
 end
 
--- What the Stash button does.
+-- What the Mail items button does.
 function Run:Start()
+    if self.api.IsReply() then return end
+    -- A mail on its way (or just sent): its answer decides what comes next.
+    if self.active and (self.state == "sending" or self.state == "waiting" or self.state == "loading") then return end
     if self.timedOut and self.state == "failed" then
         -- The last send may still be on its way: wait for its answer rather than
         -- clear a mail that is being sent.
@@ -251,24 +307,18 @@ function Run:Start()
     self.state = "idle"
     self.sentBefore = false
     self.sentTo = {}
-    if self.api.InCombat() then
-        -- Nothing is attached in combat; the run starts when combat ends.
-        self.paused = true
-        self:Plan()
-        notify()
-        return
-    end
-    if self.api.AttachedCount() > 0 then
-        self:ClearAndLoad()
-    else
-        self:LoadNext(false)
-    end
+    self.reloads = 0
+    self.stuckReason = nil
+    self.api.ResetMoney()
+    self:Plan()
+    self:LoadNext(false)
 end
 
 -- Re-plans after a list edit or an untick; a loaded batch is reloaded.
 function Run:Refresh()
-    if self.active and self.state == "loaded" and not self.loading then
-        self:ClearAndLoad()
+    if self.active and (self.state == "loaded" or self.state == "loading") and not self.loading then
+        self.reloads = 0
+        self:ClearAndLoad(next(self.sentTo) ~= nil)
     else
         self:Plan()
         notify()
@@ -290,7 +340,6 @@ function Run:Cancel()
     setState("idle")
 end
 
--- Hooks: the player's own edits end the run.
 -- Hooks: the player's own edits end the run, and also end any wait for a
 -- timed-out send's answer (a later success is then not the run's).
 function Run:OnNameChanged(userInput)
@@ -306,12 +355,13 @@ function Run:OnAttachClick()
 end
 
 function Run:OnSendMail()
-    if not (self.active and self.state == "loaded") then
+    if not (self.active and (self.state == "loaded" or self.state == "loading")) then
         -- Someone else's mail: a success that follows is not the run's.
         self.timedOut = false
         return
     end
-    self.checkToken = nil
+    -- Sent in the middle of a reload: this mail is the run's now, and the reload is off.
+    self.checkToken, self.pendingLoad = nil, nil
     self.timedOut = false
     self:AwaitAnswer(SEND_TIMEOUT, false)
 end
@@ -344,29 +394,25 @@ function Run.events.MAIL_FAILED()
     if Run.active and Run.state == "sending" then setState("failed") end
 end
 
+-- The game's "send to a stranger?" confirmation was declined: no MAIL_FAILED follows.
+function Run.events.SECURE_TRANSFER_CANCEL()
+    if Run.active and Run.state == "sending" then
+        Run.timedOut = false
+        setState("failed")
+    end
+end
+
 function Run.events.MAIL_CLOSED()
     Run:Cancel()
     Run.skipped = {}
 end
 
-function Run.events.PLAYER_REGEN_ENABLED()
-    if Run.active and Run.paused then Run:LoadNext(Run.state == "waiting" or Run.sentBefore) end
+-- A paused run carries on once combat or the targeting cursor is over.
+local function resume()
+    if Run.active and Run.paused then Run:LoadNext(Run.pausedFromWaiting or Run.state == "waiting" or Run.sentBefore) end
 end
-
-for event, fn in pairs(Run.events) do
-    ns.On(event, function(...) fn(...) end)
-end
-
-if hooksecurefunc then
-    hooksecurefunc("SendMail", function() Run:OnSendMail() end)
-    hooksecurefunc("ClickSendMailItemButton", function() Run:OnAttachClick() end)
-    -- Right-clicking a bag item attaches it while the Send Mail tab is up.
-    if C_Container then
-        hooksecurefunc(C_Container, "UseContainerItem", function()
-            if SendMailFrame and SendMailFrame:IsVisible() then Run:OnAttachClick() end
-        end)
-    end
-end
+Run.events.PLAYER_REGEN_ENABLED = resume
+Run.events.CURRENT_SPELL_CAST_CHANGED = resume
 
 ns.OnLoaded(function()
     if SendMailFrame and SendMailFrame.HookScript then
@@ -376,3 +422,18 @@ ns.OnLoaded(function()
         SendMailNameEditBox:HookScript("OnTextChanged", function(_, userInput) Run:OnNameChanged(userInput) end)
     end
 end)
+
+for event, fn in pairs(Run.events) do
+    ns.On(event, function(...) fn(...) end)
+end
+
+if hooksecurefunc then
+    hooksecurefunc("SendMail", function() Run:OnSendMail() end)
+    hooksecurefunc("ClickSendMailItemButton", function() Run:OnAttachClick() end)
+    -- Right-clicking a bag item attaches it while the Send Mail tab is up.
+    if C_Container and C_Container.UseContainerItem then
+        pcall(hooksecurefunc, C_Container, "UseContainerItem", function()
+            if SendMailFrame and SendMailFrame:IsVisible() then Run:OnAttachClick() end
+        end)
+    end
+end

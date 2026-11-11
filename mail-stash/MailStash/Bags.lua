@@ -1,5 +1,6 @@
 -- The bag stacks that could be mailed: bags 0–4 and the reagent bag (not the keyring).
--- Bound, locked (being moved or attached) and quest items are left out.
+-- Bound, locked (being moved or attached), quest and conjured items are left out;
+-- refundable ones are marked.
 local _, ns = ...
 
 local Bags = {}
@@ -14,17 +15,25 @@ local function isConjured(bag, slot, id)
     if conjured[id] == nil then
         local found = false
         local data = C_TooltipInfo and C_TooltipInfo.GetBagItem and C_TooltipInfo.GetBagItem(bag, slot)
-        for _, line in ipairs(data and data.lines or {}) do
+        local lines = data and data.lines or {}
+        for _, line in ipairs(lines) do
             local text = line.leftText
             if text and not ns.IsSecret(text) and text == (ITEM_CONJURED or "Conjured Item") then
                 found = true
                 break
             end
         end
-        if not data then return false end -- not loaded yet: ask again next time
+        -- A tooltip with only its name line hasn't loaded yet: ask again next time.
+        if #lines < 2 then return found end
         conjured[id] = found
     end
     return conjured[id]
+end
+
+-- Bought from a vendor and still refundable: mailing it asks to give up the refund.
+local function isRefundable(bag, slot)
+    local info = C_Container.GetContainerItemPurchaseInfo and C_Container.GetContainerItemPurchaseInfo(bag, slot, false)
+    return info ~= nil and (info.refundSeconds or 0) > 0
 end
 
 function Bags.IDs()
@@ -50,6 +59,7 @@ function Bags.Read()
                             or (info.hyperlink and info.hyperlink:match("%[(.-)%]")) or ("item " .. info.itemID),
                         icon = info.iconFileID or icon,
                         quality = info.quality,
+                        refundable = isRefundable(bag, slot),
                     }
                 end
             end

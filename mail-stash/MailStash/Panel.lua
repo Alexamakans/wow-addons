@@ -6,27 +6,16 @@ local Panel = {}
 ns.Panel = Panel
 
 local ROW_HEIGHT = 20
-local frame, scrollBox, status
+local frame, scrollBox, status, button
+local hiddenThisVisit = false -- closed with its X: stays closed until the mailbox closes
 local keptOpen = false
 
 local REASONS = {
     ["keep list"] = "keep list", ["route to self"] = "routed here", ["no destination"] = "no destination",
-    ["can't be mailed"] = "can't be mailed",
+    ["can't be mailed"] = "can't be mailed", ["refundable"] = "refundable",
 }
 
 -- List edits ------------------------------------------------------------------
-
-local function setRoute(rule)
-    local routes = ns.data.routes
-    for i = #routes, 1, -1 do
-        local r = routes[i]
-        if (rule.item and r.item == rule.item)
-            or (not rule.item and not r.item and r.class == rule.class and r.subclass == rule.subclass) then
-            table.remove(routes, i)
-        end
-    end
-    table.insert(routes, rule)
-end
 
 local function edited() ns.Run:Refresh() end
 
@@ -44,55 +33,69 @@ local function destinations()
     return out
 end
 
-local function sendLineMenu(line)
-    local first = line.stacks and line.stacks[1]
-    MenuUtil.CreateContextMenu(frame, function(_, root)
-        root:CreateTitle(line.name or ("item " .. line.id))
-        root:CreateButton("Always keep", function()
-            ns.data.keep[line.id] = true
-            ns.data.send[line.id] = nil
-            edited()
-        end)
-        local to = root:CreateButton("Send to…")
-        for _, name in ipairs(destinations()) do
-            to:CreateButton(name, function() setRoute({ item = line.id, to = name }); edited() end)
-        end
-        if first and first.classID and first.subClassID then
-            local sub = C_Item.GetItemSubClassInfo(first.classID, first.subClassID)
-            if sub and sub ~= "" then
-                local all = root:CreateButton("Send all " .. sub .. " to…")
-                for _, name in ipairs(destinations()) do
-                    all:CreateButton(name, function()
-                        setRoute({ class = first.classID, subclass = first.subClassID, to = name })
-                        edited()
-                    end)
-                end
-            end
-        end
-    end)
+-- "Herb (Trade Goods)": a subclass name alone is ambiguous (Cloth armor, Cloth goods).
+local function categoryLabel(classID, subClassID)
+    local sub = C_Item.GetItemSubClassInfo(classID, subClassID)
+    if not sub or sub == "" then return nil end
+    local class = C_Item.GetItemClassInfo(classID)
+    return class and class ~= "" and (sub .. " (" .. class .. ")") or sub
 end
 
--- Removes the rule that routes this item to the current character.
-local function unrouteSelf(line)
-    local rule = ns.Rules.Route(line.stacks[1], ns.data.routes)
-    for i, r in ipairs(ns.data.routes) do
-        if r == rule then table.remove(ns.data.routes, i) return end
+-- "Send to…" for this item, and "Send all <category> to…".
+local function routeEntries(root, line, withCategory)
+    local to = root:CreateButton("Send to…")
+    for _, name in ipairs(destinations()) do
+        to:CreateButton(name, function() ns.Lists.SetRoute({ item = line.id, to = name }); edited() end)
     end
+    local first = line.stacks and line.stacks[1]
+    local label = withCategory and first and first.classID and first.subClassID
+        and categoryLabel(first.classID, first.subClassID)
+    if label then
+        local all = root:CreateButton("Send all " .. label .. " to…")
+        for _, name in ipairs(destinations()) do
+            all:CreateButton(name, function()
+                ns.Lists.SetRoute({ class = first.classID, subclass = first.subClassID, to = name })
+                edited()
+            end)
+        end
+    end
+end
+
+local function sendLineMenu(line)
+    MenuUtil.CreateContextMenu(frame, function(_, root)
+        root:CreateTitle(line.name or ("item " .. line.id))
+        root:CreateButton("Always keep", function() ns.Lists.AlwaysKeep(line.id); edited() end)
+        routeEntries(root, line, true)
+    end)
 end
 
 local function keptLineMenu(line)
     MenuUtil.CreateContextMenu(frame, function(_, root)
         root:CreateTitle(line.name or ("item " .. line.id))
         if line.reason == "keep list" then
-            root:CreateButton("Always send", function() ns.data.keep[line.id] = nil; edited() end)
+            root:CreateButton("Always send", function() ns.Lists.AlwaysSend(line.id); edited() end)
         elseif line.reason == "route to self" then
-            root:CreateButton("Stop routing it to this character", function() unrouteSelf(line); edited() end)
+            local rule = line.stacks and ns.Rules.Route(line.stacks[1], ns.data.routes)
+            if rule and rule.item then
+                root:CreateButton("Stop routing it to this character", function() ns.Lists.RemoveRoute(rule); edited() end)
+            elseif rule then
+                -- A category rule is shared by every character: say so, and offer this
+                -- item on its own (an item rule beats a category rule).
+                local label = categoryLabel(rule.class, rule.subclass) or "of this category"
+                root:CreateButton("Stop routing all " .. label .. " here (all characters)",
+                    function() ns.Lists.RemoveRoute(rule); edited() end)
+                routeEntries(root, line, false)
+            end
         elseif line.reason == "no destination" then
-            root:CreateTitle("Set a default destination with the ▾ next to To: first")
+            root:CreateTitle("Set a default destination with the arrow next to To: first")
         elseif line.reason == "can't be mailed" then
             root:CreateTitle("The game won't attach this item")
+        elseif line.reason == "refundable" then
+            root:CreateTitle("Still refundable from the vendor: it can be mailed once that runs out")
         else
-            root:CreateButton("Always send", function() ns.data.send[line.id] = true; edited() end)
+            -- Kept by a default category.
+            root:CreateButton("Always send", function() ns.Lists.AlwaysSend(line.id); edited() end)
+            routeEntries(root, line, true)
         end
     end)
 end
@@ -180,7 +183,7 @@ local function rows(plan)
         list[#list + 1] = { line = line, checked = false }
     end
     for _, name in ipairs(order) do
-        out[#out + 1] = { kind = "header", text = "→ " .. name }
+        out[#out + 1] = { kind = "header", text = "To " .. name }
         local list = byDest[name]
         table.sort(list, function(a, b) return (a.line.name or "") < (b.line.name or "") end)
         for _, e in ipairs(list) do
@@ -188,7 +191,7 @@ local function rows(plan)
         end
     end
     if #plan.kept > 0 then
-        out[#out + 1] = { kind = "keptHeader", text = (keptOpen and "▾ " or "▸ ") .. "Kept (" .. #plan.kept .. ")" }
+        out[#out + 1] = { kind = "keptHeader", text = (keptOpen and "[-] " or "[+] ") .. "Kept (" .. #plan.kept .. ")" }
         if keptOpen then
             for _, line in ipairs(plan.kept) do
                 out[#out + 1] = { kind = "kept", line = line, text = line.name, right = REASONS[line.reason] or line.reason }
@@ -199,14 +202,25 @@ local function rows(plan)
 end
 
 local STATUS = {
-    idle = function(run) return run.active and run.paused and "Waiting for combat to end…" or nil end,
+    idle = function(run)
+        if not (run.active and run.paused) then return nil end
+        return run.paused == "targeting" and "Waiting for the spell's targeting cursor to go away…"
+            or "Waiting for combat to end…"
+    end,
+    loading = function() return "Loading the mail…" end,
     loaded = function(run)
         return run.batch and ("Mail %d/%d to %s is ready: press Send"):format(run.number, run.total, run.batch.dest)
     end,
     sending = function() return "Sending…" end,
-    waiting = function() return "Sent. Loading the next mail…" end,
+    waiting = function(run)
+        return run.paused and "Sent. The next mail waits for combat or the targeting cursor to end…"
+            or "Sent. Loading the next mail…"
+    end,
     failed = function() return "|cffff5555Sending failed: press Mail items to try again|r" end,
-    stuck = function()
+    stuck = function(run)
+        if run.stuckReason == "locked" then
+            return "|cffff5555Stopped: attachments or bag items stayed locked. Check the mail before you send it.|r"
+        end
         return "|cffff5555Stopped: some items didn't attach. Check the mail before you send it.|r"
     end,
     done = function() return "All sent" end,
@@ -214,23 +228,62 @@ local STATUS = {
 
 -- Frame -----------------------------------------------------------------------
 
+-- The Mail items button, in the panel's button bar like Open Mail's Reply/Delete/Close.
+local function refreshButton(plan)
+    if not button then return end
+    local run = ns.Run
+    local blocked = ns.Plan.Blocked(ns.settings, ns.IsSelf)
+    local busy = run.active and (run.state == "sending" or run.state == "waiting" or run.state == "loading")
+    local failedMail = (run.state == "failed" or run.state == "stuck") and run.api.AttachedCount() > 0
+    button:SetText(("Mail items (%d)"):format(plan.stackCount))
+    button.reason = (run.api.IsReply() and "Not from a reply: open the Send Mail tab itself")
+        or (blocked == "no destination" and "Set a default destination with the arrow next to To:")
+        or (blocked == "self" and "This character is the default destination")
+        or (busy and "Wait for the mail being sent")
+        or ((plan.stackCount == 0 and not failedMail) and "Nothing to send")
+        or nil
+    button:SetEnabled(button.reason == nil)
+end
+
 local function build()
     frame = CreateFrame("Frame", "MailStashPanel", MailFrame, "ButtonFrameTemplate")
     ButtonFrameTemplate_HidePortrait(frame)
-    ButtonFrameTemplate_HideButtonBar(frame)
+    ButtonFrameTemplate_ShowButtonBar(frame)
     frame:SetSize(260, MailFrame:GetHeight())
     frame:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 2, 0)
     frame:SetTitle("MailStash")
-    if frame.CloseButton then frame.CloseButton:SetScript("OnClick", function() frame:Hide() end) end
+    if frame.CloseButton then
+        frame.CloseButton:SetScript("OnClick", function()
+            hiddenThisVisit = true
+            frame:Hide()
+        end)
+    end
 
-    status = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    status:SetPoint("BOTTOMLEFT", 12, 10)
-    status:SetPoint("BOTTOMRIGHT", -12, 10)
+    button = CreateFrame("Button", "MailStashButton", frame, "UIPanelButtonTemplate")
+    button:SetSize(130, 22)
+    button:SetPoint("BOTTOMRIGHT", -6, 4)
+    button:SetMotionScriptsWhileDisabled(true)
+    button:SetScript("OnClick", function() ns.Run:Start() end)
+    button:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Mail items")
+        GameTooltip:AddLine(self.reason or "Load the items listed here into mails, 12 stacks per mail. You press Send for each.",
+            1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    -- The run's status: the last lines of the list area.
+    status = frame.Inset:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    status:SetPoint("BOTTOMLEFT", 8, 6)
+    status:SetPoint("BOTTOMRIGHT", -8, 6)
+    status:SetHeight(26)
     status:SetJustifyH("LEFT")
+    status:SetJustifyV("BOTTOM")
 
     scrollBox = CreateFrame("Frame", nil, frame.Inset, "WowScrollBoxList")
     scrollBox:SetPoint("TOPLEFT", 4, -4)
-    scrollBox:SetPoint("BOTTOMRIGHT", -20, 4)
+    scrollBox:SetPoint("BOTTOMRIGHT", -20, 34)
     local scrollBar = CreateFrame("EventFrame", nil, frame.Inset, "MinimalScrollBar")
     scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 4, 0)
     scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 4, 0)
@@ -238,11 +291,11 @@ local function build()
     view:SetElementExtent(ROW_HEIGHT)
     view:SetElementInitializer("Button", initRow)
     ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, view)
-    frame.Inset:SetPoint("BOTTOMRIGHT", -6, 28)
 end
 
 function Panel:Refresh(plan)
     if not frame or not frame:IsShown() or not plan then return end
+    refreshButton(plan)
     local items = 0
     for _, d in ipairs(plan.dests) do
         for _, line in ipairs(d.lines) do items = items + line.count end
@@ -255,8 +308,13 @@ end
 
 function Panel:Show()
     if not frame then build() end
+    hiddenThisVisit = false
     frame:Show()
-    self:Refresh(ns.Run.plan or ns.Run:Plan())
+    self:Refresh(ns.Run:CurrentPlan())
+end
+
+function Panel:IsShown()
+    return frame ~= nil and frame:IsShown()
 end
 
 function Panel:Hide()
@@ -264,4 +322,20 @@ function Panel:Hide()
 end
 
 ns.Run.OnChange(function(run) Panel:Refresh(run.plan) end)
-ns.On("MAIL_CLOSED", function() Panel:Hide() end)
+-- Bags change while no run is under way: show the fresh plan.
+ns.On("BAG_UPDATE_DELAYED", function()
+    if frame and frame:IsShown() and not ns.Run.active then Panel:Refresh(ns.Run:CurrentPlan()) end
+end)
+ns.On("MAIL_CLOSED", function()
+    hiddenThisVisit = false
+    Panel:Hide()
+end)
+
+-- The panel comes with the Send Mail tab, unless closed with its X this visit.
+ns.OnLoaded(function()
+    if not SendMailFrame then return end
+    SendMailFrame:HookScript("OnShow", function()
+        if ns.settings.showPanel and not hiddenThisVisit then Panel:Show() end
+    end)
+    SendMailFrame:HookScript("OnHide", function() Panel:Hide() end)
+end)

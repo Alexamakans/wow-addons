@@ -4,7 +4,7 @@
 Sending things to my bank alt is tedious for two reasons: typing the alt's name, and picking which items to attach. What I want to send is almost always "everything this character isn't using." This addon for WoW Forever (interface 16001, build 1.60.1) makes that close to one click, from inside the normal Send Mail tab, so it feels like a built-in feature.
 
 The user decided:
-- **What gets sent:** every mailable item in the bags, except what the **keep rules** keep. The defaults keep potions, food and drink, class reagents, ammo and profession tools. There is also an **always-send list** that beats the keep rules.
+- **What gets sent:** every mailable item in the bags, except what the **keep rules** keep. The defaults keep potions, food and drink, class reagents, ammo and profession tools. There is also an **always-send list** that beats the default keep categories (the user's own keep list still beats it; see the precedence below).
 - A **preview list** shows what is about to go before anything is sent.
 - **Several destinations from the start.** One default destination (the bank alt) plus routing rules that send certain items or categories to other characters. Today there is only one alt.
 - **Gold is out of scope.**
@@ -26,7 +26,7 @@ Repo rules carried over:
    - A header: `To send — N items, M mails`.
    - Items grouped by destination (`→ Bankalt`). Each line has an icon, a name and the total count. Lines are per **item ID**, with stacks summed. A tick box per line skips that item **this time only**.
    - A collapsed **Kept** section listing the items held back, each with the rule that held it ("tool", "potion", "keep list"…).
-   - **Right-click a send line → "Always keep"**, which adds it to the keep list. **Right-click a kept line → "Always send"**, which adds it to the always-send list (or removes it from the keep list if it was on there). A **"Send to…"** submenu adds an item routing rule.
+   - **Right-click a send line → "Always keep"**, which adds it to the keep list. **Right-click a kept line → "Always send"**, which adds it to the always-send list (and removes it from the keep list if it was on there). A **"Send to…"** submenu adds an item routing rule.
    - Hovering a line shows the item tooltip.
    - The panel closes with the mailbox.
 4. **Send plan.** Walk bags 0–4 plus the reagent bag. The keyring is excluded. For each slot with an item:
@@ -96,7 +96,7 @@ Repo rules carried over:
 - The panel gets the stock right-click menus (`MenuUtil.CreateContextMenu`), the same as GlobalInventory's options.
 
 ## Tests (minimal)
-- The send/keep decision and routing (goals 5–6) as a pure function of the item facts and lists, covering: an always-send item beating the keep list, an item rule beating a category rule, a route to self meaning keep.
+- The send/keep decision and routing (goals 5–6) as a pure function of the item facts and lists, covering: an always-send item beating a default keep category, the keep list beating everything, an item rule beating a category rule, a route to self meaning keep.
 - Batching: 30 stacks across 2 destinations becomes 12/12/6 for A, then B, with the default destination first.
 - The addon loads in the stub client (`luajit shared/tests/run.lua`).
 

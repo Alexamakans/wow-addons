@@ -197,8 +197,11 @@ function ns.On(event, fn)
     table.insert(handlers[event], fn)
 end
 
+-- Each handler runs on its own: one that errors is reported (as the game reports any
+-- error) and the rest still run.
 frame:SetScript("OnEvent", function(_, event, ...)
-    for _, fn in ipairs(handlers[event]) do fn(...) end
+    local report = geterrorhandler and geterrorhandler() or print
+    for _, fn in ipairs(handlers[event]) do xpcall(fn, report, ...) end
 end)
 
 -- Settings --------------------------------------------------------------------

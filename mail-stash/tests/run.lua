@@ -34,7 +34,7 @@ end
 local function isSelf(n) return n == "Me Self" end
 local HERB = { id = 765, classID = 7, subClassID = 9 }
 local POTION = { id = 118, classID = 0, subClassID = 1 }
-local PICK = { id = 2901, classID = 7, subClassID = 11 }
+local PICK = { id = 2901, classID = 2, subClassID = 14 }
 
 -- Rules ------------------------------------------------------------------------
 
@@ -193,7 +193,10 @@ local function fakeRun(bagStacks, refuse)
             end
             ns.Run:OnAttachClick() -- the game's attach path runs the same hook a user click does
         end,
-        ClearAttachments = function() g.attached = {}; ns.Run:OnAttachClick() end,
+        ClearAttachments = function()
+            if not g.stuckAttach then g.attached = {} end
+            ns.Run:OnAttachClick()
+        end,
         AttachedCount = function() return #g.attached end,
         -- A planned stack that isn't attached: still in its slot and unlocked (refused),
         -- locked (on its way in), or gone.
@@ -222,6 +225,10 @@ local function fakeRun(bagStacks, refuse)
         InCombat = function() return g.combat end,
         CanAttach = function() return not g.hidden end,
         Send = function() g.autoSent = true end,
+        Targeting = function() return g.targeting end,
+        IsReply = function() return g.reply end,
+        ResetMoney = function() g.moneyReset = true end,
+        AnyLocked = function() return g.locked end,
     }
     -- Simulates a sent mail: attached stacks leave the bags.
     function g.send()
@@ -384,7 +391,7 @@ test("run: stash in combat waits for combat to end", function()
     local ns, g = fakeRun(herbs(3))
     g.combat = true
     ns.Run:Start()
-    eq(#g.attachCalls, 0); eq(ns.Run.paused, true); eq(ns.Run.active, true)
+    eq(#g.attachCalls, 0); eq(ns.Run.paused, "combat"); eq(ns.Run.active, true)
     g.combat = false
     ns.Run.events.PLAYER_REGEN_ENABLED()
     eq(#g.attachCalls, 3); eq(ns.Run.state, "loaded")
@@ -527,6 +534,171 @@ test("run: each stack goes into its own attachment slot, 1 to n", function()
     ns.Run:Start()
     eq(#g.indexes, 5)
     for i = 1, 5 do eq(g.indexes[i], i, "slot " .. i) end
+end)
+
+
+-- Review fixes ---------------------------------------------------------------------
+
+test("rules: BoE tools without a category of their own are kept", function()
+    local R = load("Rules").Rules
+    for _, id in ipairs({ 260811, 6206, 271965 }) do
+        local a, d = R.Decide({ id = id, classID = 7, subClassID = 1 }, lists(), settings(), isSelf)
+        eq(a, "keep", tostring(id)); eq(d, "tool")
+    end
+end)
+
+test("plan: refundable stacks are kept, with the reason", function()
+    local P = load("Rules", "Plan").Plan
+    local plan = P.Build({ { bag = 0, slot = 1, id = 2320, count = 5, classID = 7, subClassID = 5, name = "Thread", refundable = true } },
+        lists(), settings(), isSelf)
+    eq(plan.stackCount, 0); eq(plan.kept[1].reason, "refundable")
+end)
+
+test("plan: one destination however its name is capitalised", function()
+    local P = load("Rules", "Plan").Plan
+    local stacks = { { bag = 0, slot = 1, id = 765, classID = 7, subClassID = 9, name = "Peacebloom" },
+        { bag = 0, slot = 2, id = 2589, classID = 7, subClassID = 5, name = "Linen" } }
+    local plan = P.Build(stacks, lists({ routes = { { item = 2589, to = "bank alt" } } }), settings(), isSelf)
+    eq(#plan.dests, 1); eq(plan.mailCount, 1)
+end)
+
+test("lists: always send and always keep move an item between the lists", function()
+    local ns = load("Core", "Rules")
+    ns.data = { keep = { [118] = true }, send = {}, routes = {}, chars = {} }
+    ns.Lists.AlwaysSend(118)
+    eq(ns.data.keep[118], nil); eq(ns.data.send[118], true)
+    ns.Lists.AlwaysKeep(118)
+    eq(ns.data.keep[118], true); eq(ns.data.send[118], nil)
+end)
+
+test("lists: a new route replaces the old one for the same item or category", function()
+    local ns = load("Core", "Rules")
+    ns.data = { keep = {}, send = {}, routes = {}, chars = {} }
+    ns.Lists.SetRoute({ class = 7, subclass = 9, to = "A Alt" })
+    ns.Lists.SetRoute({ item = 765, to = "B Alt" })
+    ns.Lists.SetRoute({ class = 7, subclass = 9, to = "C Alt" })
+    eq(#ns.data.routes, 2); eq(ns.data.routes[2].to, "C Alt")
+    ns.Lists.RemoveRoute(ns.data.routes[1])
+    eq(#ns.data.routes, 1); eq(ns.data.routes[1].to, "C Alt")
+end)
+
+test("names: a default must be a full name, or a first name only one known character has", function()
+    UnitName = function() return "Me", "Self" end
+    local ns = load("Core")
+    UnitGUID = function() return "Player-1-0" end
+    UnitFactionGroup = function() return "Alliance" end
+    ns.data = { keep = {}, send = {}, routes = {}, chars = { [ns.GroupKey()] = { ["Bank Alt"] = true, ["Herb Guy"] = true, ["Herb Gal"] = true } } }
+    eq(ns.ResolveName("bank alt"), "Bank Alt")
+    eq(ns.ResolveName("Bank"), "Bank Alt")
+    eq(ns.ResolveName("Herb"), nil)     -- two characters called Herb
+    eq(ns.ResolveName("Nobody"), nil)   -- a first name alone
+    eq(ns.ResolveName("New Person"), "New Person")
+    eq(ns.ResolveName(""), nil)
+end)
+
+test("run: nothing is picked up while a spell waits for an item target", function()
+    local ns, g = fakeRun(herbs(3))
+    g.targeting = true
+    ns.Run:Start()
+    eq(#g.attachCalls, 0); eq(ns.Run.paused, "targeting")
+    g.targeting = false
+    ns.Run.events.CURRENT_SPELL_CAST_CHANGED()
+    eq(#g.attachCalls, 3); eq(ns.Run.state, "loaded")
+end)
+
+test("run: a spell targeting after a send holds the next mail", function()
+    local ns, g = fakeRun(herbs(14))
+    ns.Run:Start(); g.flush()
+    g.send()
+    g.targeting = true
+    ns.Run.events.BAG_UPDATE_DELAYED()
+    eq(#g.attachCalls, 12)
+    g.targeting = false
+    ns.Run.events.CURRENT_SPELL_CAST_CHANGED()
+    eq(#g.attachCalls, 14); eq(g.subject, "Stash 2/2")
+end)
+
+test("run: the button does nothing while a mail is being sent", function()
+    local ns, g = fakeRun(herbs(14))
+    ns.Run:Start(); g.flush()
+    ns.Run:OnSendMail()
+    local attached = #g.attached
+    ns.Run:Start()
+    eq(ns.Run.state, "sending"); eq(#g.attached, attached)
+    ns.Run.events.MAIL_SEND_SUCCESS()
+    eq(ns.Run.state, "waiting"); eq(ns.Run.sentTo["Bank Alt"], 1)
+    ns.Run:Start()
+    eq(ns.Run.state, "waiting")
+end)
+
+test("run: a Send during a reload adopts that mail and never loads over it", function()
+    local ns, g = fakeRun(herbs(14))
+    ns.Run:Start(); g.flush()
+    ns.Run:Toggle(765, true) -- any edit while loaded reloads
+    eq(ns.Run.state, "loading")
+    ns.Run:OnSendMail()
+    eq(ns.Run.state, "sending")
+    local calls = #g.attachCalls
+    g.flush()
+    eq(#g.attachCalls, calls); eq(ns.Run.state ~= "loaded", true) -- (the fake's timers include the send timeout)
+end)
+
+test("run: attachments that won't clear stop the run instead of retrying forever", function()
+    local ns, g = fakeRun(herbs(3))
+    g.attached = { g.bags[1] }
+    g.stuckAttach = true
+    ns.Run:Start()
+    for _ = 1, 50 do g.flush() end
+    eq(ns.Run.state, "stuck"); eq(#g.timers, 0)
+end)
+
+test("run: the next mail waits while bag slots are still locked", function()
+    local ns, g = fakeRun(herbs(3))
+    g.locked = true
+    ns.Run:Start()
+    eq(#g.attachCalls, 0); eq(ns.Run.state, "loading")
+    g.locked = false
+    g.flush()
+    eq(#g.attachCalls, 3)
+end)
+
+test("run: the money box is emptied when a run starts", function()
+    local ns, g = fakeRun(herbs(3))
+    ns.Run:Start()
+    eq(g.moneyReset, true)
+end)
+
+test("run: nothing happens from a reply", function()
+    local ns, g = fakeRun(herbs(3))
+    g.reply = true
+    ns.Run:Start()
+    eq(#g.attachCalls, 0); eq(ns.Run.active, false)
+end)
+
+test("run: a reload after the last send ends as done", function()
+    local ns, g = fakeRun(herbs(3))
+    ns.Run:Start(); g.flush()
+    g.send()
+    g.attached = { { bag = 9, slot = 9, id = 1 } } -- a stray attachment
+    ns.Run.events.BAG_UPDATE_DELAYED()
+    g.flush()
+    eq(ns.Run.state, "done")
+end)
+
+test("run: a refused mail in combat doesn't stay 'ready to send'", function()
+    local ns, g = fakeRun(herbs(2), { [765] = true })
+    ns.Run:Start()
+    g.combat = true
+    g.flush()
+    eq(ns.Run.paused, "combat"); eq(ns.Run.state ~= "loaded", true)
+end)
+
+test("run: a declined send confirmation fails the mail at once", function()
+    local ns, g = fakeRun(herbs(3))
+    ns.Run:Start(); g.flush()
+    ns.Run:OnSendMail()
+    ns.Run.events.SECURE_TRANSFER_CANCEL()
+    eq(ns.Run.state, "failed"); eq(ns.Run.timedOut, false)
 end)
 
 print(("%d passed, %d failed"):format(passed, failures))

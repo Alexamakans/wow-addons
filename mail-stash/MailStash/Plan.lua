@@ -41,6 +41,9 @@ function Plan.Build(stacks, lists, settings, isSelf, skipped, unmailable)
     for _, s in ipairs(stacks) do
         if unmailable[s.id] then
             addTo(plan.kept, keptIndex, s, { reason = "can't be mailed" })
+        elseif s.refundable then
+            -- Attaching it would ask to give up the refund, and lock the mail meanwhile.
+            addTo(plan.kept, keptIndex, s, { reason = "refundable" })
         else
             local action, detail = ns.Rules.Decide(s, lists, settings, isSelf)
             if action == "send" and (detail == nil or detail == "" or isSelf(detail)) then
@@ -51,10 +54,11 @@ function Plan.Build(stacks, lists, settings, isSelf, skipped, unmailable)
             elseif skipped[s.id] then
                 addTo(plan.skippedLines, skippedIndex, s, { dest = detail })
             else
-                local d = destByName[detail]
+                -- One destination however its name is capitalised.
+                local d = destByName[detail:lower()]
                 if not d then
                     d = { name = detail, lines = {}, index = {} }
-                    destByName[detail] = d
+                    destByName[detail:lower()] = d
                     plan.dests[#plan.dests + 1] = d
                 end
                 addTo(d.lines, d.index, s)
@@ -65,7 +69,8 @@ function Plan.Build(stacks, lists, settings, isSelf, skipped, unmailable)
     -- The default destination first, the rest by name.
     local default = not blocked and settings.destination
     table.sort(plan.dests, function(a, b)
-        if (a.name == default) ~= (b.name == default) then return a.name == default end
+        local ad, bd = ns.SameName(a.name, default), ns.SameName(b.name, default)
+        if ad ~= bd then return ad end
         return a.name < b.name
     end)
     table.sort(plan.kept, byName)

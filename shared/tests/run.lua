@@ -24,6 +24,7 @@ magic = setmetatable({}, {
 -- saved: names of saved variables, nil until the addon creates them.
 local function client(saved)
     local env, scripts, printed, settings = {}, {}, {}, {}
+    local errors = {} -- reported by event handlers (Common.lua runs each on its own)
     -- Frames get only the events they registered, as in the game.
     local function frame()
         local f = setmetatable({ events = {} }, { __index = function() return magic end })
@@ -43,6 +44,7 @@ local function client(saved)
             return {}
         end,
         hooksecurefunc = function() end,
+        geterrorhandler = function() return function(err) errors[#errors + 1] = err end end,
         issecretvalue = function() return false end,
         -- Values the addons compute with.
         UnitLevel = function() return 10 end,
@@ -99,6 +101,12 @@ local function client(saved)
     local function fire(event, ...)
         for _, s in ipairs(scripts) do
             if s.frame.events[event] then s.fn(s.frame, event, ...) end
+        end
+        -- A handler's error fails the test, as it would show in the game.
+        if #errors > 0 then
+            local err = errors[1]
+            errors = {}
+            error(err, 0)
         end
     end
     return env, fire, printed, settings
@@ -211,6 +219,16 @@ test("common: SplitLeadingName takes the first two words as the name", function(
     name, rest = ns.SplitLeadingName("Ana Smith")
     eq(name, "Ana Smith"); eq(rest, "")
     eq(ns.SplitLeadingName("Ana"), nil)
+end)
+
+test("events: a handler that errors doesn't stop the ones after it", function()
+    local ns, env, fire = common("Demo", {})
+    local reported, ran
+    env.geterrorhandler = function() return function(err) reported = err end end
+    ns.On("MAIL_CLOSED", function() error("boom") end)
+    ns.On("MAIL_CLOSED", function() ran = true end)
+    fire("MAIL_CLOSED")
+    eq(ran, true); eq(tostring(reported):match("boom") ~= nil, true)
 end)
 
 test("common: TooltipItemLink ignores tooltips that are not whitelisted", function()

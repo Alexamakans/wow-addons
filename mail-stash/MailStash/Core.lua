@@ -14,6 +14,7 @@ ns.DEFAULTS = {
     keepAmmo = true,
     keepTools = true,
     autoSend = false,
+    showPanel = true,
 }
 
 -- Characters are grouped like GlobalInventory's: realm number plus faction.
@@ -24,6 +25,64 @@ end
 -- Whether a recipient name is the logged-in character ("<first> <last>").
 function ns.IsSelf(name)
     return ns.SameName(name, ns.PlayerFullName())
+end
+
+-- Edits to the saved lists, from the panel's menus and the options.
+ns.Lists = {}
+
+function ns.Lists.AlwaysKeep(id)
+    ns.data.keep[id] = true
+    ns.data.send[id] = nil
+end
+
+-- Sent even when a default category would keep it.
+function ns.Lists.AlwaysSend(id)
+    ns.data.keep[id] = nil
+    ns.data.send[id] = true
+end
+
+-- Adds a routing rule ({ item } or { class, subclass }, and to), replacing any rule for
+-- the same item or category.
+function ns.Lists.SetRoute(rule)
+    local routes = ns.data.routes
+    for i = #routes, 1, -1 do
+        local r = routes[i]
+        if (rule.item and r.item == rule.item)
+            or (not rule.item and not r.item and r.class == rule.class and r.subclass == rule.subclass) then
+            table.remove(routes, i)
+        end
+    end
+    table.insert(routes, rule)
+end
+
+function ns.Lists.RemoveRoute(rule)
+    for i, r in ipairs(ns.data.routes) do
+        if r == rule then
+            table.remove(ns.data.routes, i)
+            return
+        end
+    end
+end
+
+-- A typed recipient as a full name: "First Last" as typed (spelled like a known
+-- character when it is one), or a first name alone when exactly one known character
+-- has it. nil otherwise: on Forever a first name alone is not a character.
+function ns.ResolveName(text)
+    text = text and text:match("^%s*(.-)%s*$") or ""
+    if text == "" then return nil end
+    local chars = ns.data and ns.data.chars[ns.GroupKey()] or {}
+    local found
+    for name in pairs(chars) do
+        if ns.SameName(name, text) then return name end
+        local first = name:match("^(%S+)%s")
+        if not text:find("%s") and first and first:lower() == text:lower() then
+            if found then return nil end
+            found = name
+        end
+    end
+    if found then return found end
+    local full = ns.SplitLeadingName(text)
+    return full == text and full or nil
 end
 
 -- Characters of this group that have logged in with MailStash, sorted, without self.

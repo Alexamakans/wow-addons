@@ -16,6 +16,9 @@ Rules.TOOLS = {
     [11130] = true, -- Runed Golden Rod
     [11145] = true, -- Runed Truesilver Rod
     [16207] = true, -- Runed Arcanite Rod
+    [260811] = true, -- Gnomish Army Knife
+    [6206] = true,   -- Rock Chipper ("serves as a mining pick")
+    [271965] = true, -- Jewelcrafting Chisel
 }
 
 -- Default keep categories: class, subclass (nil = any), the toggle and the reason shown.

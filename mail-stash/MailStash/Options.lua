@@ -11,10 +11,11 @@ local function routeLabel(r)
     if r.item then
         what = itemName(r.item)
     else
-        what = (r.subclass and C_Item.GetItemSubClassInfo(r.class, r.subclass)) or C_Item.GetItemClassInfo(r.class)
-            or ("class " .. r.class)
+        local class = C_Item.GetItemClassInfo(r.class) or ("class " .. r.class)
+        local sub = r.subclass and C_Item.GetItemSubClassInfo(r.class, r.subclass)
+        what = "all " .. ((sub and sub ~= "") and (sub .. " (" .. class .. ")") or class)
     end
-    return what .. " → " .. r.to
+    return what .. " to " .. r.to
 end
 
 -- A menu of a list's entries; clicking one removes it.
@@ -57,10 +58,12 @@ ns.OnLoaded(function()
         return out
     end
     o:Dropdown("destination", "Default destination", choices,
-        "Where stashed items go unless a routing rule says otherwise. Also settable from the ▾ next to To:.",
+        "Where items go unless a routing rule says otherwise. Also settable from the arrow next to To:.",
         function() ns.Run:Refresh() end)
     o:Checkbox("autofill", "Fill in the default destination",
         "When the Send Mail tab opens with an empty To: box, put the default destination in it.")
+    o:Checkbox("showPanel", "Show the panel with the Send Mail tab",
+        "The list of what would be mailed, with the Mail items button, docked next to the mailbox. When off, open it from the arrow next to To:.")
 
     o:Header("Always keep")
     o:Checkbox("keepPotions", "Potions", nil, function() ns.Run:Refresh() end)
@@ -82,12 +85,8 @@ ns.OnLoaded(function()
     end, "Items sent even when a default category would keep them.")
     o:Button("Routing rules", "Edit", function()
         local entries = {}
-        for i, r in ipairs(ns.data.routes) do entries[#entries + 1] = { key = r, label = routeLabel(r) } end
-        pruneMenu("Routing rules", entries, function(rule)
-            for i, r in ipairs(ns.data.routes) do
-                if r == rule then table.remove(ns.data.routes, i) return end
-            end
-        end)
+        for _, r in ipairs(ns.data.routes) do entries[#entries + 1] = { key = r, label = routeLabel(r) } end
+        pruneMenu("Routing rules", entries, ns.Lists.RemoveRoute)
     end, "Items or categories sent to someone other than the default destination.")
 
     o:Header("Sending")

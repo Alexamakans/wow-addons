@@ -4,17 +4,18 @@ A World of Warcraft: Forever addon (interface 16001) that adds a **Mail items** 
 
 ## Using it
 
-- **▾ next to To:** pick a recipient from your default destination, your routing destinations and your other characters on this realm and faction. "Make … the default" sets whatever is in the To: box as the default destination. A character shows up in the list once it has logged in with MailStash.
-- **Mail items (N):** N is how many bag stacks would go. Clicking it opens the panel and loads the first mail: recipient, subject `Stash 1/3` and up to 12 attachments. Press the normal **Send**. When the mail is out, the next one loads by itself.
-- **The panel**, docked right of the mailbox:
+- **The panel** docks to the right of the mailbox whenever the Send Mail tab is open, like Open Mail does next to the inbox. It lists what would be mailed, to whom, and (under **Kept**) what stays and why.
   - Untick an item to skip it for this mailbox visit.
-  - Right-click an item to **Always keep** it, **Send to…** another character, or **Send all <subcategory> to…** another character (Herb, say).
-  - Open **Kept** to see what stays and why. Right-click there to **Always send**.
+  - Right-click an item to **Always keep** it, **Send to…** another character, or **Send all <category> to…** another character (Herb (Trade Goods), say).
+  - Right-click under Kept to **Always send** an item, or route it. An item routed here by a category rule offers to remove that rule; it says "(all characters)" because the rule is shared.
+  - Its X hides it until the mailbox closes; the arrow next to To: can bring it back. **Show the panel with the Send Mail tab** in the options turns it off for good.
+- **Mail items (N)**, in the panel's button bar: N is how many bag stacks would go. It loads the first mail: recipient, subject `Stash 1/3` and up to 12 attachments. Press the normal **Send**. When the mail is out, the next one loads by itself.
+- **The arrow next to To:** pick a recipient from your default destination, your routing destinations and your other characters on this realm and faction. "Make … the default" sets the To: box as the default destination. It takes a full name ("First Last"), or a first name that only one of your characters has. A character shows up in the list once it has logged in with MailStash.
+- Typed gold or a C.O.D. amount is cleared when a run starts: gold is never sent.
 - A send the game doesn't answer within 15 seconds counts as failed. If the success arrives later, the run carries on.
 - Editing the recipient or the attachments yourself stops the run. Press Mail items again to start over from your current bags.
-- When the default destination is empty or this character, Mail items is disabled.
-
-Gold is never sent.
+- Mail items is disabled while a mail is being sent, from a Reply, and when the default destination is empty or this character.
+- Nothing is picked up while a spell waits for an item target (Disenchant, an enchant, a sharpening stone): the run waits until the cursor is back to normal.
 
 ## What stays
 
@@ -26,7 +27,7 @@ An item is decided in this order:
 4. A **default keep category** (each can be turned off in the options): potions, elixirs, flasks, food & drink, bandages, class reagents, ammo, profession tools (mining pick, skinning knife, blacksmith hammer, arclight spanner, gyromatic micro-adjustor, enchanting rods, fishing poles) → kept.
 5. Everything else → sent to the default destination.
 
-Bound, locked, quest and conjured items are never touched. Item rules beat category rules. An item that the game refuses to attach is listed under Kept as "can't be mailed" until `/reload`.
+Bound, locked, quest and conjured items are never touched. Items still refundable from a vendor stay under Kept as "refundable" (mailing them would give up the refund). Item rules beat category rules. An item that the game refuses to attach is listed under Kept as "can't be mailed" until `/reload`.
 
 Pressing Mail items in combat starts the run as soon as combat ends.
 
@@ -35,23 +36,24 @@ Pressing Mail items in combat starts the run as soon as combat ends.
 Esc → Options → AddOns → MailStash:
 - the default destination
 - autofill of the To: box
+- whether the panel opens with the Send Mail tab
 - the keep categories
 - the lists (click an entry to remove it)
 - **Send the next mail by itself** (off by default)
 
 ## Untested in game
 
-1. Attaching works: each stack is picked up (`C_Container.PickupContainerItem`) and dropped into its own attachment slot (`ClickSendMailItemButton(i)`). This assumes the drop happens at once. If everything ends up under Kept as "can't be mailed", it doesn't. A pickup can never use or equip an item. Also try Mail items from a Reply, then Send: the run must stop, because the game switches to the Inbox.
-2. A send the game doesn't answer within 15 seconds shows "failed". Pressing Mail items then waits up to 30 more seconds for the answer without touching the mail. A mail you send yourself after a timeout never restarts the run.
-3. After Send, the next mail loads (recipient, subject and items) and isn't wiped by the game's own reset.
-4. **Send the next mail by itself** works. If the game requires a click for every mail, remove the option.
-5. Recipients with surnames (`<first> <last>`) arrive.
-6. Conjured items are left out (read from the "Conjured Item" tooltip line). Any other item the game won't mail is skipped, and the run carries on.
-7. Typing in To:, picking a name from ▾, clicking an attachment, or right-clicking a bag item stops the run. The addon's own fills don't.
-8. The panel docks cleanly next to the mailbox, and the Mail items button at the end of the Subject row fits, with the shortened Subject box still usable.
-9. The To: box is filled with the default destination when the Send Mail tab opens.
+1. Attaching works: each stack is picked up (`C_Container.PickupContainerItem`) and dropped into its own attachment slot (`ClickSendMailItemButton(i)`). This assumes the drop happens at once. If everything ends up under Kept as "can't be mailed", it doesn't.
+2. With Disenchant (or an enchant, or a sharpening stone) waiting for a target, Mail items and the next mail after a send wait instead of picking anything up. Try it with a cheap item first.
+3. After Send, the next mail loads (recipient, subject and items) and isn't wiped by the game's own reset; To: doesn't keep the keyboard focus.
+4. **Send the next mail by itself** works (the game may require a click for every mail). If it doesn't, remove the option.
+5. Recipients with surnames (`<first> <last>`) arrive, and mailing your own alt doesn't bring up the "send to a stranger?" confirmation. Declining that confirmation shows "failed" at once.
+6. Conjured items are left out (read from the "Conjured Item" tooltip line); refundable ones are kept as "refundable" (`GetContainerItemPurchaseInfo().refundSeconds`). Any other item the game won't mail is skipped, and the run carries on.
+7. Typing in To:, picking a name from the arrow, clicking an attachment, or right-clicking a bag item stops the run. The addon's own fills don't.
+8. The panel docks cleanly next to the mailbox with Mail items in its button bar, and the Send Mail tab looks untouched.
+9. Typed gold or a C.O.D. amount is cleared, and Send Money selected, when a run starts.
 10. The keep categories and tool item IDs catch what they should (class reagents are Miscellaneous → Reagent on Forever).
-11. All 12 attachments land when attached in one go. Items still locked in the bag are waited for, up to about 3 seconds. A refused item shows a red error and ends up under Kept as "can't be mailed". If a stack neither attaches nor stays in its slot, or never arrives, the run stops ("Stopped: some items didn't attach") and never retries.
+11. All 12 attachments land when attached in one go. Items still locked in the bag are waited for, up to about 3 seconds; a reload waits for locked bag slots, up to about 3 seconds. A refused item shows a red error and ends up under Kept as "can't be mailed". If a stack neither attaches nor stays in its slot, or never arrives, the run stops and never retries.
 12. Whether the game fires `MAIL_FAILED` for a refused attachment. Either way the run should carry on, because only a failure while sending ends it.
 
 ## Install
