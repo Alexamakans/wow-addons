@@ -22,9 +22,10 @@ Rules.TOOLS = {
 }
 
 -- Camping gear (item IDs, build 1.60.1): the campsite kits and furniture, and the
--- flint and tinder that lights a campfire. None has a category of its own.
+-- flint and tinder and simple wood a campfire is made with. None has a category of its own.
 Rules.CAMPING = {
     [4471] = true,   -- Flint and Tinder
+    [4470] = true,   -- Simple Wood
     [279981] = true, -- Basic Campfire Kit
     [279961] = true, -- Journeyman Campfire Kit
     [279974] = true, -- Expert Campfire Kit

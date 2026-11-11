@@ -24,7 +24,7 @@ An item is decided in this order:
 1. On your **keep list** → kept.
 2. A routing rule sends it to **this character** → kept.
 3. On your **always-send list**, or matched by a **routing rule** → sent (to the rule's character, else the default).
-4. A **default keep category** (each can be turned off in the options): potions, elixirs, flasks, food & drink, bandages, class reagents, ammo, profession tools (mining pick, skinning knife, blacksmith hammer, arclight spanner, gyromatic micro-adjustor, enchanting rods, fishing poles, Gnomish Army Knife, Rock Chipper, jewelcrafting chisel), camping gear (Flint and Tinder, campfire kits, camp tent and chair) → kept.
+4. A **default keep category** (each can be turned off in the options): potions, elixirs, flasks, food & drink, bandages, class reagents, ammo, profession tools (mining pick, skinning knife, blacksmith hammer, arclight spanner, gyromatic micro-adjustor, enchanting rods, fishing poles, Gnomish Army Knife, Rock Chipper, jewelcrafting chisel), camping gear (Flint and Tinder, Simple Wood, campfire kits, camp tent and chair) → kept.
 5. Everything else → sent to the default destination.
 
 Bound, locked, quest and conjured items are never touched. Items still refundable from a vendor stay under Kept as "refundable" (mailing them would give up the refund). Item rules beat category rules. An item that the game refuses to attach is listed under Kept as "can't be mailed" until `/reload`.

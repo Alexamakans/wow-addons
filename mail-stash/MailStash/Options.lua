@@ -76,7 +76,7 @@ ns.OnLoaded(function()
     o:Checkbox("keepTools", "Profession tools", "Mining picks, skinning knives, hammers, spanners, enchanting rods and fishing poles.",
         function() ns.Run:Refresh() end)
 
-    o:Checkbox("keepCamping", "Camping gear", "Flint and Tinder, campfire kits, the camp tent and chair.",
+    o:Checkbox("keepCamping", "Camping gear", "Flint and Tinder, Simple Wood, campfire kits, the camp tent and chair.",
         function() ns.Run:Refresh() end)
 
     o:Header("Lists")

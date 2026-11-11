@@ -551,7 +551,8 @@ test("rules: camping gear is kept, unless turned off", function()
     local R = load("Rules").Rules
     for _, item in ipairs({ { id = 4471, classID = 7, subClassID = 11 },   -- Flint and Tinder
         { id = 279981, classID = 0, subClassID = 8 },                       -- Basic Campfire Kit
-        { id = 279978, classID = 0, subClassID = 8 } }) do                  -- Camp Tent
+        { id = 279978, classID = 0, subClassID = 8 },                       -- Camp Tent
+        { id = 4470, classID = 7, subClassID = 11 } }) do                   -- Simple Wood
         local a, d = R.Decide(item, lists(), settings({ keepCamping = true }), isSelf)
         eq(a, "keep", tostring(item.id)); eq(d, "camping")
     end
