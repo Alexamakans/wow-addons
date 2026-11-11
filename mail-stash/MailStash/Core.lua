@@ -13,6 +13,7 @@ ns.DEFAULTS = {
     keepReagents = true,
     keepAmmo = true,
     keepTools = true,
+    keepCamping = true,
     autoSend = false,
     showPanel = true,
 }

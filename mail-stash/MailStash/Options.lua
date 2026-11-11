@@ -76,6 +76,9 @@ ns.OnLoaded(function()
     o:Checkbox("keepTools", "Profession tools", "Mining picks, skinning knives, hammers, spanners, enchanting rods and fishing poles.",
         function() ns.Run:Refresh() end)
 
+    o:Checkbox("keepCamping", "Camping gear", "Flint and Tinder, campfire kits, the camp tent and chair.",
+        function() ns.Run:Refresh() end)
+
     o:Header("Lists")
     o:Button("Keep list", "Edit", function()
         pruneMenu("Keep list", idEntries(ns.data.keep), function(id) ns.data.keep[id] = nil end)

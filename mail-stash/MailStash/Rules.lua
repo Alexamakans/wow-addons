@@ -21,6 +21,17 @@ Rules.TOOLS = {
     [271965] = true, -- Jewelcrafting Chisel
 }
 
+-- Camping gear (item IDs, build 1.60.1): the campsite kits and furniture, and the
+-- flint and tinder that lights a campfire. None has a category of its own.
+Rules.CAMPING = {
+    [4471] = true,   -- Flint and Tinder
+    [279981] = true, -- Basic Campfire Kit
+    [279961] = true, -- Journeyman Campfire Kit
+    [279974] = true, -- Expert Campfire Kit
+    [279978] = true, -- Camp Tent
+    [279979] = true, -- Camp Chair
+}
+
 -- Default keep categories: class, subclass (nil = any), the toggle and the reason shown.
 Rules.CATEGORY = {
     { 0, 1, "keepPotions", "potion" },
@@ -48,6 +59,7 @@ end
 
 local function defaultKeep(item, settings)
     if settings.keepTools and Rules.TOOLS[item.id] then return "tool" end
+    if settings.keepCamping and Rules.CAMPING[item.id] then return "camping" end
     for _, c in ipairs(Rules.CATEGORY) do
         if settings[c[3]] and item.classID == c[1] and (c[2] == nil or item.subClassID == c[2]) then
             return c[4]
