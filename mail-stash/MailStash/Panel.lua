@@ -188,7 +188,7 @@ end
 
 local STATUS = {
     loaded = function(run)
-        return run.batch and ("Mail %d/%d to %s is ready: press Send"):format(run.batch.index, run.batch.total, run.batch.dest)
+        return run.batch and ("Mail %d/%d to %s is ready: press Send"):format(run.number, run.total, run.batch.dest)
     end,
     sending = function() return "Sending…" end,
     waiting = function() return "Sent. Loading the next mail…" end,

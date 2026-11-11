@@ -36,7 +36,7 @@ end
 
 local function refreshStash()
     if not stash or not SendMailFrame:IsShown() then return end
-    local plan = ns.Run.state == "idle" and ns.Run:Plan() or ns.Run.plan or ns.Run:Plan()
+    local plan = ns.Run:CurrentPlan()
     local blocked = ns.Plan.Blocked(ns.settings, ns.IsSelf)
     stash:SetText(("Stash (%d)"):format(plan.stackCount))
     stash.reason = (blocked == "no destination" and "Set a default destination with the ▾ next to To:")

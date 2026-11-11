@@ -38,7 +38,7 @@ Esc → Options → AddOns → MailStash:
 
 ## Untested in game
 
-1. `C_Container.UseContainerItem` attaches bag items to the Send Mail tab.
+1. `C_Container.UseContainerItem` attaches bag items to the Send Mail tab. Also try Stash from a Reply, then Send: the run must stop (the game switches to the Inbox) without using any item.
 2. After Send, the next mail loads (recipient, subject and items) and isn't wiped by the game's own reset.
 3. **Send the next mail by itself** works. If the game requires a click for every mail, remove the option.
 4. Recipients with surnames (`<first> <last>`) arrive.

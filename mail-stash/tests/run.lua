@@ -190,6 +190,7 @@ local function fakeRun(bagStacks, refuse)
         GetSubject = function() return g.subject end,
         After = function(_, fn) g.timers[#g.timers + 1] = fn end,
         InCombat = function() return false end,
+        CanAttach = function() return not g.hidden end,
         Send = function() g.autoSent = true end,
     }
     -- Simulates a sent mail: attached stacks leave the bags.
@@ -229,7 +230,7 @@ test("run: next batch waits for bags to settle", function()
     g.send()
     eq(ns.Run.state, "waiting"); eq(#g.attachCalls, 12)
     ns.Run.events.BAG_UPDATE_DELAYED()
-    eq(#g.attachCalls, 14); eq(g.subject, "Stash 1/1"); eq(ns.Run.state, "loaded")
+    eq(#g.attachCalls, 14); eq(g.subject, "Stash 2/2"); eq(ns.Run.state, "loaded")
     -- The fallback timer must not load it twice.
     g.flush()
     eq(#g.attachCalls, 14)
@@ -288,6 +289,39 @@ test("run: MAIL_CLOSED forgets unticks", function()
     eq(ns.Run:Plan().stackCount, 0)
     ns.Run.events.MAIL_CLOSED()
     eq(ns.Run:Plan().stackCount, 2)
+end)
+
+test("run: nothing is attached once the Send Mail tab is gone", function()
+    local ns, g = fakeRun(herbs(14))
+    ns.Run:Start()
+    g.send()
+    g.hidden = true -- a Reply switches back to the Inbox after sending
+    ns.Run.events.BAG_UPDATE_DELAYED()
+    g.flush()
+    eq(#g.attachCalls, 12); eq(ns.Run.active, false)
+end)
+
+test("run: quick unticks reload once and ban nothing", function()
+    local bags = herbs(14)
+    bags[#bags + 1] = { bag = 1, slot = 1, id = 2589, count = 20, classID = 7, subClassID = 5, name = "Linen" }
+    bags[#bags + 1] = { bag = 1, slot = 2, id = 4306, count = 20, classID = 7, subClassID = 5, name = "Silk" }
+    local ns, g = fakeRun(bags)
+    ns.Run:Start()
+    g.flush()
+    local before = #g.attachCalls
+    ns.Run:Toggle(2589, false)
+    ns.Run:Toggle(4306, false)
+    g.flush(); g.flush()
+    eq(#g.attachCalls - before, 12, "one reload"); eq(next(ns.Run.unmailable), nil)
+end)
+
+test("run: a finished run still re-plans the bags", function()
+    local ns, g = fakeRun(herbs(2))
+    ns.Run:Start()
+    g.send(); ns.Run.events.BAG_UPDATE_DELAYED()
+    eq(ns.Run.state, "done")
+    g.bags = herbs(3)
+    eq(ns.Run:CurrentPlan().stackCount, 3)
 end)
 
 print(("%d passed, %d failed"):format(passed, failures))

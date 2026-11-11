@@ -10,6 +10,7 @@ local Run = {
     skipped = {},     -- itemID → true: unticked for this mailbox visit
     unmailable = {},  -- itemID → true: refused to attach this session
     listeners = {},
+    sentTo = {},      -- destination → mails sent this run, for the subject numbers
     events = {},
 }
 ns.Run = Run
@@ -46,6 +47,8 @@ Run.api = {
     GetSubject = function() return SendMailSubjectEditBox:GetText() end,
     After = function(seconds, fn) C_Timer.After(seconds, fn) end,
     InCombat = function() return InCombatLockdown() end,
+    -- UseContainerItem only attaches while the Send Mail tab is up; otherwise it uses the item.
+    CanAttach = function() return SendMailFrame and SendMailFrame:IsVisible() and true or false end,
     Send = function() SendMailFrame_SendMail() end,
 }
 
@@ -61,12 +64,6 @@ local function setState(state)
     notify()
 end
 
--- The plan for the current bags, lists and choices.
-function Run:Plan()
-    self.plan = ns.Plan.Build(self.api.ReadBags(), ns.data, ns.settings, ns.IsSelf, self.skipped, self.unmailable)
-    return self.plan
-end
-
 -- Runs fn while our own edits are not treated as the player's.
 local function quietly(fn)
     Run.loading = true
@@ -75,9 +72,40 @@ local function quietly(fn)
     if not ok then error(err, 0) end
 end
 
+-- The plan for the current bags, lists and choices.
+function Run:Plan()
+    self.plan = ns.Plan.Build(self.api.ReadBags(), ns.data, ns.settings, ns.IsSelf, self.skipped, self.unmailable)
+    return self.plan
+end
+
+-- The plan to show: fresh from the bags unless a run is under way.
+function Run:CurrentPlan()
+    if not self.active or not self.plan then return self:Plan() end
+    return self.plan
+end
+
+-- Clears the attachments, then loads once they have unlocked. A newer call replaces
+-- an older pending one, so quick clicks load only once.
+function Run:ClearAndLoad()
+    self.checkToken = nil
+    local token = {}
+    self.pendingLoad = token
+    quietly(function() self.api.ClearAttachments() end)
+    self.api.After(0.3, function()
+        if self.pendingLoad ~= token then return end
+        self.pendingLoad = nil
+        self:LoadNext(false)
+    end)
+end
+
 -- Loads the first batch of a fresh plan. fromWaiting: this follows a sent mail.
 function Run:LoadNext(fromWaiting)
     if not self.active then return end
+    self.pendingLoad = nil
+    if not self.api.CanAttach() then
+        self:Cancel()
+        return
+    end
     if self.api.InCombat() then
         self.paused = true
         notify()
@@ -90,11 +118,18 @@ function Run:LoadNext(fromWaiting)
         setState(fromWaiting and "done" or "idle")
         return
     end
+    if self.api.AttachedCount() > 0 then
+        -- Something is still attached (a stray click or a late clear): start this one over.
+        self:ClearAndLoad()
+        return
+    end
+    local sent = self.sentTo[batch.dest] or 0
+    self.number, self.total = sent + batch.index, sent + batch.total
     quietly(function()
         self.api.SetName(batch.dest)
         local subject = self.api.GetSubject() or ""
         if subject == "" or subject:match(OURS) then
-            self.api.SetSubject(("Stash %d/%d"):format(batch.index, batch.total))
+            self.api.SetSubject(("Stash %d/%d"):format(self.number, self.total))
         end
         for _, s in ipairs(batch.stacks) do self.api.Attach(s.bag, s.slot) end
     end)
@@ -130,10 +165,9 @@ function Run:Start()
     if self.api.InCombat() then return end
     self.active = true
     self.sentBefore = false
+    self.sentTo = {}
     if self.api.AttachedCount() > 0 then
-        quietly(function() self.api.ClearAttachments() end)
-        -- Cleared items take a moment to unlock in the bags.
-        self.api.After(0.3, function() self:LoadNext(false) end)
+        self:ClearAndLoad()
     else
         self:LoadNext(false)
     end
@@ -142,9 +176,7 @@ end
 -- Re-plans after a list edit or an untick; a loaded batch is reloaded.
 function Run:Refresh()
     if self.active and self.state == "loaded" and not self.loading then
-        self.checkToken = nil
-        quietly(function() self.api.ClearAttachments() end)
-        self.api.After(0.3, function() self:LoadNext(false) end)
+        self:ClearAndLoad()
     else
         self:Plan()
         notify()
@@ -158,6 +190,7 @@ end
 
 function Run:Cancel()
     self.checkToken = nil
+    self.pendingLoad = nil
     self.paused = false
     if self.active or self.state ~= "idle" then setState("idle") end
 end
@@ -181,6 +214,7 @@ end
 
 function Run.events.MAIL_SEND_SUCCESS()
     if not (Run.active and Run.state == "sending") then return end
+    if Run.batch then Run.sentTo[Run.batch.dest] = (Run.sentTo[Run.batch.dest] or 0) + 1 end
     setState("waiting")
     Run.api.After(SETTLE_FALLBACK, settle)
 end
@@ -210,6 +244,9 @@ if hooksecurefunc then
 end
 
 ns.OnLoaded(function()
+    if SendMailFrame and SendMailFrame.HookScript then
+        SendMailFrame:HookScript("OnHide", function() Run:Cancel() end)
+    end
     if SendMailNameEditBox and SendMailNameEditBox.HookScript then
         SendMailNameEditBox:HookScript("OnTextChanged", function(_, userInput) Run:OnNameChanged(userInput) end)
     end
