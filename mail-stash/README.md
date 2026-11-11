@@ -41,17 +41,18 @@ Esc → Options → AddOns → MailStash:
 
 ## Untested in game
 
-1. `C_Container.UseContainerItem` attaches bag items to the Send Mail tab. Also try Stash from a Reply, then Send: the run must stop (the game switches to the Inbox) without using any item.
-2. After Send, the next mail loads (recipient, subject and items) and isn't wiped by the game's own reset.
-3. **Send the next mail by itself** works. If the game requires a click for every mail, remove the option.
-4. Recipients with surnames (`<first> <last>`) arrive.
-5. Conjured items are left out (read from the "Conjured Item" tooltip line). Any other item the game won't mail is skipped, and the run carries on.
-6. Typing in To:, picking a name from ▾, clicking an attachment, or right-clicking a bag item stops the run. The addon's own fills don't.
-7. The panel docks cleanly next to the mailbox, and the Stash button above Send/Cancel doesn't cover the attachment slots.
-8. The To: box is filled with the default destination when the Send Mail tab opens.
-9. The keep categories and tool item IDs catch what they should (class reagents are Miscellaneous → Reagent on Forever).
-10. All 12 attachments land when attached in one go. Items still locked in the bag are waited for, up to about 3 seconds. A refused item shows a red error and ends up under Kept as "can't be mailed". If a stack neither attaches nor stays in its slot, or never arrives, the run stops ("Stopped: some items didn't attach") and never retries.
-11. Whether the game fires `MAIL_FAILED` for a refused attachment. Either way the run should carry on, because only a failure while sending ends it.
+1. Attaching works: each stack is picked up (`C_Container.PickupContainerItem`) and dropped into its own attachment slot (`ClickSendMailItemButton(i)`). This assumes the drop happens at once. If everything ends up under Kept as "can't be mailed", it doesn't. A pickup can never use or equip an item. Also try Stash from a Reply, then Send: the run must stop, because the game switches to the Inbox.
+2. A send the game doesn't answer within 15 seconds shows "failed". Pressing Stash then waits up to 30 more seconds for the answer without touching the mail. A mail you send yourself after a timeout never restarts the run.
+3. After Send, the next mail loads (recipient, subject and items) and isn't wiped by the game's own reset.
+4. **Send the next mail by itself** works. If the game requires a click for every mail, remove the option.
+5. Recipients with surnames (`<first> <last>`) arrive.
+6. Conjured items are left out (read from the "Conjured Item" tooltip line). Any other item the game won't mail is skipped, and the run carries on.
+7. Typing in To:, picking a name from ▾, clicking an attachment, or right-clicking a bag item stops the run. The addon's own fills don't.
+8. The panel docks cleanly next to the mailbox, and the Stash button above Send/Cancel doesn't cover the attachment slots.
+9. The To: box is filled with the default destination when the Send Mail tab opens.
+10. The keep categories and tool item IDs catch what they should (class reagents are Miscellaneous → Reagent on Forever).
+11. All 12 attachments land when attached in one go. Items still locked in the bag are waited for, up to about 3 seconds. A refused item shows a red error and ends up under Kept as "can't be mailed". If a stack neither attaches nor stays in its slot, or never arrives, the run stops ("Stopped: some items didn't attach") and never retries.
+12. Whether the game fires `MAIL_FAILED` for a refused attachment. Either way the run should carry on, because only a failure while sending ends it.
 
 ## Install
 

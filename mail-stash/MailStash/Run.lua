@@ -19,11 +19,21 @@ local OURS = "^Stash %d+/%d+$"
 local CHECK_DELAY = 0.5   -- seconds between checks of what really got attached
 local MAX_CHECKS = 6      -- give up waiting on in-flight attachments after this many
 local SEND_TIMEOUT = 15   -- seconds without MAIL_SEND_SUCCESS/MAIL_FAILED before a send counts as failed
+local EXTRA_WAIT = 30     -- Stash after a timeout waits this much longer for that send's answer
 local SETTLE_FALLBACK = 1 -- seconds to wait for a bag update after a send
 
 Run.api = {
     ReadBags = function() return ns.Bags.Read() end,
-    Attach = function(bag, slot) C_Container.UseContainerItem(bag, slot) end,
+    -- Pick the stack up and drop it into attachment slot index. Unlike UseContainerItem,
+    -- a pickup can never use or equip the item; a refused drop leaves it on the cursor,
+    -- and ClearCursor puts it back in its bag slot.
+    Attach = function(bag, slot, index)
+        ClearCursor()
+        C_Container.PickupContainerItem(bag, slot)
+        if not CursorHasItem() then return end
+        ClickSendMailItemButton(index)
+        if CursorHasItem() then ClearCursor() end
+    end,
     ClearAttachments = function()
         for i = 1, ATTACHMENTS_MAX_SEND or 12 do
             if HasSendMailItem(i) then ClickSendMailItemButton(i, true) end
@@ -57,7 +67,7 @@ Run.api = {
     GetSubject = function() return SendMailSubjectEditBox:GetText() end,
     After = function(seconds, fn) C_Timer.After(seconds, fn) end,
     InCombat = function() return InCombatLockdown() end,
-    -- UseContainerItem only attaches while the Send Mail tab is up; otherwise it uses the item.
+    -- Attachments only make sense with the Send Mail tab up.
     CanAttach = function() return SendMailFrame and SendMailFrame:IsVisible() and true or false end,
     Send = function() SendMailFrame_SendMail() end,
 }
@@ -141,7 +151,7 @@ function Run:LoadNext(fromWaiting)
         if subject == "" or subject:match(OURS) then
             self.api.SetSubject(("Stash %d/%d"):format(self.number, self.total))
         end
-        for _, s in ipairs(batch.stacks) do self.api.Attach(s.bag, s.slot) end
+        for i, s in ipairs(batch.stacks) do self.api.Attach(s.bag, s.slot, i) end
     end)
     self.batch = batch
     self.sentBefore = self.sentBefore or fromWaiting
@@ -210,8 +220,31 @@ function Run:CheckAttached(fromWaiting, attempt)
     if self.sentBefore and ns.settings.autoSend then self.api.Send() end
 end
 
+-- Marks the run as sending and fails it if no answer comes in time. final: this was
+-- already the extra wait, so a late answer is no longer expected.
+function Run:AwaitAnswer(seconds, final)
+    local token = {}
+    self.sendToken = token
+    setState("sending")
+    -- A send the game never answers would otherwise sit at "Sending…" forever.
+    self.api.After(seconds, function()
+        if self.sendToken ~= token or self.state ~= "sending" then return end
+        self.timedOut = not final
+        setState("failed")
+    end)
+end
+
 -- What the Stash button does.
 function Run:Start()
+    if self.timedOut and self.state == "failed" then
+        -- The last send may still be on its way: wait for its answer rather than
+        -- clear a mail that is being sent.
+        self.active = true
+        self.timedOut = false
+        self:Plan()
+        self:AwaitAnswer(EXTRA_WAIT, true)
+        return
+    end
     self.active = true
     self.timedOut = false
     self.sendToken, self.waitToken = nil, nil
@@ -258,27 +291,29 @@ function Run:Cancel()
 end
 
 -- Hooks: the player's own edits end the run.
+-- Hooks: the player's own edits end the run, and also end any wait for a
+-- timed-out send's answer (a later success is then not the run's).
 function Run:OnNameChanged(userInput)
-    if self.active and not self.loading and userInput then self:Cancel() end
+    if self.loading or not userInput then return end
+    self.timedOut = false
+    if self.active then self:Cancel() end
 end
 
 function Run:OnAttachClick()
-    if self.active and not self.loading then self:Cancel() end
+    if self.loading then return end
+    self.timedOut = false
+    if self.active then self:Cancel() end
 end
 
 function Run:OnSendMail()
-    if not (self.active and self.state == "loaded") then return end
+    if not (self.active and self.state == "loaded") then
+        -- Someone else's mail: a success that follows is not the run's.
+        self.timedOut = false
+        return
+    end
     self.checkToken = nil
     self.timedOut = false
-    local token = {}
-    self.sendToken = token
-    setState("sending")
-    -- A send the game never answers would otherwise sit at "Sending…" forever.
-    self.api.After(SEND_TIMEOUT, function()
-        if self.sendToken ~= token or self.state ~= "sending" then return end
-        self.timedOut = true
-        setState("failed")
-    end)
+    self:AwaitAnswer(SEND_TIMEOUT, false)
 end
 
 -- The wait after one particular send; timers from earlier sends do nothing.

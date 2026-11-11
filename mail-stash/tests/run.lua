@@ -170,7 +170,9 @@ local function fakeRun(bagStacks, refuse)
             for _, s in ipairs(g.bags) do out[#out + 1] = s end
             return out
         end,
-        Attach = function(bag, slot)
+        Attach = function(bag, slot, index)
+            g.indexes = g.indexes or {}
+            g.indexes[#g.indexes + 1] = index
             for _, s in ipairs(g.bags) do
                 if s.bag == bag and s.slot == slot then
                     g.attachCalls[#g.attachCalls + 1] = s.id
@@ -468,6 +470,63 @@ test("run: auto-send waits for every stack, not just one per item", function()
     g.deliver()
     g.flush()
     eq(g.autoSent, true)
+end)
+
+test("run: after a timeout, a mail sent by hand doesn't restart the run", function()
+    local ns, g = fakeRun(herbs(14))
+    ns.settings.autoSend = true
+    ns.Run:Start()
+    g.flush()
+    ns.Run:OnSendMail()
+    g.flush() -- the send times out
+    eq(ns.Run.state, "failed")
+    -- The player takes over: types a name and sends their own mail.
+    ns.Run:OnNameChanged(true)
+    g.attached = {}
+    ns.Run:OnSendMail()
+    ns.Run.events.MAIL_SEND_SUCCESS()
+    ns.Run.events.BAG_UPDATE_DELAYED()
+    g.flush()
+    eq(ns.Run.state, "failed"); eq(ns.Run.active, false); eq(#g.attachCalls, 12); eq(g.autoSent, nil)
+end)
+
+test("run: Stash during an unanswered send keeps waiting instead of clearing the mail", function()
+    local ns, g = fakeRun(herbs(14))
+    ns.Run:Start()
+    g.flush()
+    ns.Run:OnSendMail()
+    g.flush() -- times out
+    local cleared = false
+    local clear = ns.Run.api.ClearAttachments
+    ns.Run.api.ClearAttachments = function() cleared = true; clear() end
+    ns.Run:Start()
+    eq(cleared, false); eq(#g.attached, 12); eq(ns.Run.state, "sending")
+    -- The answer comes: the run carries on with mail 2.
+    g.bags, g.attached = herbs(2), {}
+    ns.Run.events.MAIL_SEND_SUCCESS()
+    ns.Run.events.BAG_UPDATE_DELAYED()
+    eq(ns.Run.state, "loaded"); eq(g.subject, "Stash 2/2")
+end)
+
+test("run: Stash after the longer wait also times out starts over normally", function()
+    local ns, g = fakeRun(herbs(14))
+    ns.Run:Start()
+    g.flush()
+    ns.Run:OnSendMail()
+    g.flush() -- times out
+    ns.Run:Start()
+    g.flush() -- the longer wait times out too
+    eq(ns.Run.state, "failed")
+    ns.Run:Start() -- now it clears and reloads
+    g.flush()
+    eq(ns.Run.state, "loaded"); eq(#g.attachCalls, 24)
+end)
+
+test("run: each stack goes into its own attachment slot, 1 to n", function()
+    local ns, g = fakeRun(herbs(5))
+    ns.Run:Start()
+    eq(#g.indexes, 5)
+    for i = 1, 5 do eq(g.indexes[i], i, "slot " .. i) end
 end)
 
 print(("%d passed, %d failed"):format(passed, failures))
