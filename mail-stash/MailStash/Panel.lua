@@ -11,6 +11,7 @@ local keptOpen = false
 
 local REASONS = {
     ["keep list"] = "keep list", ["route to self"] = "routed here", ["no destination"] = "no destination",
+    ["can't be mailed"] = "can't be mailed",
 }
 
 -- List edits ------------------------------------------------------------------
@@ -71,17 +72,28 @@ local function sendLineMenu(line)
     end)
 end
 
+-- Removes the rule that routes this item to the current character.
+local function unrouteSelf(line)
+    local rule = ns.Rules.Route(line.stacks[1], ns.data.routes)
+    for i, r in ipairs(ns.data.routes) do
+        if r == rule then table.remove(ns.data.routes, i) return end
+    end
+end
+
 local function keptLineMenu(line)
     MenuUtil.CreateContextMenu(frame, function(_, root)
         root:CreateTitle(line.name or ("item " .. line.id))
-        root:CreateButton("Always send", function()
-            if line.reason == "keep list" then
-                ns.data.keep[line.id] = nil
-            else
-                ns.data.send[line.id] = true
-            end
-            edited()
-        end)
+        if line.reason == "keep list" then
+            root:CreateButton("Always send", function() ns.data.keep[line.id] = nil; edited() end)
+        elseif line.reason == "route to self" then
+            root:CreateButton("Stop routing it to this character", function() unrouteSelf(line); edited() end)
+        elseif line.reason == "no destination" then
+            root:CreateTitle("Set a default destination with the ▾ next to To: first")
+        elseif line.reason == "can't be mailed" then
+            root:CreateTitle("The game won't attach this item")
+        else
+            root:CreateButton("Always send", function() ns.data.send[line.id] = true; edited() end)
+        end
     end)
 end
 
@@ -187,6 +199,7 @@ local function rows(plan)
 end
 
 local STATUS = {
+    idle = function(run) return run.active and run.paused and "Waiting for combat to end…" or nil end,
     loaded = function(run)
         return run.batch and ("Mail %d/%d to %s is ready: press Send"):format(run.number, run.total, run.batch.dest)
     end,

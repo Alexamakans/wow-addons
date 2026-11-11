@@ -39,7 +39,9 @@ function Plan.Build(stacks, lists, settings, isSelf, skipped, unmailable)
     local destByName, keptIndex, skippedIndex = {}, {}, {}
 
     for _, s in ipairs(stacks) do
-        if not unmailable[s.id] then
+        if unmailable[s.id] then
+            addTo(plan.kept, keptIndex, s, { reason = "can't be mailed" })
+        else
             local action, detail = ns.Rules.Decide(s, lists, settings, isSelf)
             if action == "send" and (detail == nil or detail == "" or isSelf(detail)) then
                 action, detail = "keep", "no destination"

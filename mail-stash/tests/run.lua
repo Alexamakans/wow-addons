@@ -135,10 +135,11 @@ test("plan: skipped items stay out after a rebuild", function()
     end
 end)
 
-test("plan: unmailable items are dropped", function()
+test("plan: unmailable items are kept, with the reason", function()
     local P = load("Rules", "Plan").Plan
     local plan = P.Build({ stack(765, 20) }, lists(), settings(), isSelf, nil, { [765] = true })
-    eq(plan.stackCount, 0); eq(#plan.dests, 0); eq(#plan.kept, 0); eq(#plan.skippedLines, 0)
+    eq(plan.stackCount, 0); eq(#plan.dests, 0); eq(#plan.skippedLines, 0)
+    eq(#plan.kept, 1); eq(plan.kept[1].reason, "can't be mailed")
 end)
 
 test("plan: no destination / self destination sends nothing", function()
@@ -189,7 +190,7 @@ local function fakeRun(bagStacks, refuse)
         SetSubject = function(t) g.subject = t end,
         GetSubject = function() return g.subject end,
         After = function(_, fn) g.timers[#g.timers + 1] = fn end,
-        InCombat = function() return false end,
+        InCombat = function() return g.combat end,
         CanAttach = function() return not g.hidden end,
         Send = function() g.autoSent = true end,
     }
@@ -322,6 +323,38 @@ test("run: a finished run still re-plans the bags", function()
     eq(ns.Run.state, "done")
     g.bags = herbs(3)
     eq(ns.Run:CurrentPlan().stackCount, 3)
+end)
+
+test("run: auto-send carries on after a mid-run untick", function()
+    local bags = herbs(30)
+    bags[#bags + 1] = { bag = 1, slot = 1, id = 2589, count = 20, classID = 7, subClassID = 5, name = "Linen" }
+    local ns, g = fakeRun(bags)
+    ns.settings.autoSend = true
+    ns.Run:Start()
+    g.send(); ns.Run.events.BAG_UPDATE_DELAYED()
+    ns.Run:Toggle(2589, false) -- reloads the second mail
+    g.flush(); g.flush()
+    eq(g.autoSent, true)
+end)
+
+test("run: a cancel re-plans before anyone is told", function()
+    local ns, g = fakeRun(herbs(2))
+    ns.Run:Start()
+    g.bags = herbs(5)
+    local seen
+    ns.Run.OnChange(function(run) seen = run.plan.stackCount end)
+    ns.Run:Cancel()
+    eq(seen, 5)
+end)
+
+test("run: stash in combat waits for combat to end", function()
+    local ns, g = fakeRun(herbs(3))
+    g.combat = true
+    ns.Run:Start()
+    eq(#g.attachCalls, 0); eq(ns.Run.paused, true); eq(ns.Run.active, true)
+    g.combat = false
+    ns.Run.events.PLAYER_REGEN_ENABLED()
+    eq(#g.attachCalls, 3); eq(ns.Run.state, "loaded")
 end)
 
 print(("%d passed, %d failed"):format(passed, failures))

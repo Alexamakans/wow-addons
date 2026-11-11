@@ -25,7 +25,9 @@ An item is decided in this order:
 4. A **default keep category** (each can be turned off in the options): potions, elixirs, flasks, food & drink, bandages, class reagents, ammo, profession tools (mining pick, skinning knife, blacksmith hammer, arclight spanner, gyromatic micro-adjustor, enchanting rods, fishing poles) → kept.
 5. Everything else → sent to the default destination.
 
-Bound, locked and quest items are never touched. Item rules beat category rules. An item that the game refuses to attach is skipped until `/reload`.
+Bound, locked, quest and conjured items are never touched. Item rules beat category rules. An item that the game refuses to attach is listed under Kept as "can't be mailed" until `/reload`.
+
+Pressing Stash in combat starts the run as soon as combat ends.
 
 ## Options
 
@@ -42,8 +44,8 @@ Esc → Options → AddOns → MailStash:
 2. After Send, the next mail loads (recipient, subject and items) and isn't wiped by the game's own reset.
 3. **Send the next mail by itself** works. If the game requires a click for every mail, remove the option.
 4. Recipients with surnames (`<first> <last>`) arrive.
-5. A conjured or otherwise unmailable item is skipped and the run carries on.
-6. Typing in To: or clicking an attachment stops the run. The addon's own fills don't.
+5. Conjured items are left out (read from the "Conjured Item" tooltip line). Any other item the game won't mail is skipped, and the run carries on.
+6. Typing in To:, picking a name from ▾, clicking an attachment, or right-clicking a bag item stops the run. The addon's own fills don't.
 7. The panel docks cleanly next to the mailbox, and the Stash button above Send/Cancel doesn't cover the attachment slots.
 8. The To: box is filled with the default destination when the Send Mail tab opens.
 9. The keep categories and tool item IDs catch what they should (class reagents are Miscellaneous → Reagent on Forever).

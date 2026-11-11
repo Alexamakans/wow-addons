@@ -16,6 +16,8 @@ local function openPicker()
             if not name or name == "" or listed[name:lower()] or ns.IsSelf(name) then return end
             listed[name:lower()] = true
             root:CreateButton(name .. (suffix or ""), function()
+                -- Picking a recipient by hand ends a stash run, like typing one does.
+                if ns.Run.active then ns.Run:Cancel() end
                 SendMailNameEditBox:SetText(name)
                 SendMailNameEditBox:SetCursorPosition(0)
             end)

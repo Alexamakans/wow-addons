@@ -43,15 +43,19 @@ ns.OnLoaded(function()
     o:Begin()
 
     o:Header("Destination")
-    local choices, seen = { { "", "(none)" } }, {}
-    local function add(name)
-        if name ~= "" and not seen[name] then
-            seen[name] = true
-            choices[#choices + 1] = { name, name }
+    -- Built each time the list opens, so a default set from ▾ or a newly seen character shows.
+    local function choices()
+        local out, seen = { { "", "(none)" } }, {}
+        local function add(name)
+            if name ~= "" and not seen[name] then
+                seen[name] = true
+                out[#out + 1] = { name, name }
+            end
         end
+        add(ns.settings.destination)
+        for _, name in ipairs(ns.KnownCharacters()) do add(name) end
+        return out
     end
-    add(ns.settings.destination)
-    for _, name in ipairs(ns.KnownCharacters()) do add(name) end
     o:Dropdown("destination", "Default destination", choices,
         "Where stashed items go unless a routing rule says otherwise. Also settable from the ▾ next to To:.",
         function() ns.Run:Refresh() end)

@@ -157,15 +157,22 @@ function Run:CheckAttached(fromWaiting)
         return
     end
     -- Only mails after the first go out by themselves; the player always sends the first.
-    if fromWaiting and ns.settings.autoSend then self.api.Send() end
+    if self.sentBefore and ns.settings.autoSend then self.api.Send() end
 end
 
 -- What the Stash button does.
 function Run:Start()
-    if self.api.InCombat() then return end
     self.active = true
+    self.state = "idle"
     self.sentBefore = false
     self.sentTo = {}
+    if self.api.InCombat() then
+        -- Nothing is attached in combat; the run starts when combat ends.
+        self.paused = true
+        self:Plan()
+        notify()
+        return
+    end
     if self.api.AttachedCount() > 0 then
         self:ClearAndLoad()
     else
@@ -192,7 +199,9 @@ function Run:Cancel()
     self.checkToken = nil
     self.pendingLoad = nil
     self.paused = false
-    if self.active or self.state ~= "idle" then setState("idle") end
+    self.active = false
+    self:Plan()
+    setState("idle")
 end
 
 -- Hooks: the player's own edits end the run.
@@ -241,6 +250,12 @@ end
 if hooksecurefunc then
     hooksecurefunc("SendMail", function() Run:OnSendMail() end)
     hooksecurefunc("ClickSendMailItemButton", function() Run:OnAttachClick() end)
+    -- Right-clicking a bag item attaches it while the Send Mail tab is up.
+    if C_Container then
+        hooksecurefunc(C_Container, "UseContainerItem", function()
+            if SendMailFrame and SendMailFrame:IsVisible() then Run:OnAttachClick() end
+        end)
+    end
 end
 
 ns.OnLoaded(function()
