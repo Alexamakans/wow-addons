@@ -154,5 +154,141 @@ test("plan: no destination / self destination sends nothing", function()
     eq(P.Blocked(settings(), isSelf), nil)
 end)
 
+-- Run --------------------------------------------------------------------------
+
+-- A fake game: bags, the Send Mail boxes and attachments, and a timer queue.
+local function fakeRun(bagStacks, refuse)
+    UnitName = function() return "Me", "Self" end
+    local ns = load("Core", "Rules", "Plan", "Run")
+    ns.settings = settings()
+    ns.data = { keep = {}, send = {}, routes = {}, chars = {} }
+    local g = { bags = bagStacks, attached = {}, attachCalls = {}, name = "", subject = "", timers = {}, refuse = refuse or {} }
+    ns.Run.api = {
+        ReadBags = function()
+            local out = {}
+            for _, s in ipairs(g.bags) do out[#out + 1] = s end
+            return out
+        end,
+        Attach = function(bag, slot)
+            for _, s in ipairs(g.bags) do
+                if s.bag == bag and s.slot == slot then
+                    g.attachCalls[#g.attachCalls + 1] = s.id
+                    if not g.refuse[s.id] then g.attached[#g.attached + 1] = s end
+                end
+            end
+            ns.Run:OnAttachClick() -- the game's attach path runs the same hook a user click does
+        end,
+        ClearAttachments = function() g.attached = {}; ns.Run:OnAttachClick() end,
+        AttachedCount = function() return #g.attached end,
+        AttachedIDs = function()
+            local ids = {}
+            for _, s in ipairs(g.attached) do ids[s.id] = true end
+            return ids
+        end,
+        SetName = function(t) g.name = t; ns.Run:OnNameChanged(false) end,
+        SetSubject = function(t) g.subject = t end,
+        GetSubject = function() return g.subject end,
+        After = function(_, fn) g.timers[#g.timers + 1] = fn end,
+        InCombat = function() return false end,
+        Send = function() g.autoSent = true end,
+    }
+    -- Simulates a sent mail: attached stacks leave the bags.
+    function g.send()
+        ns.Run:OnSendMail()
+        local gone = {}
+        for _, s in ipairs(g.attached) do gone[s] = true end
+        local left = {}
+        for _, s in ipairs(g.bags) do if not gone[s] then left[#left + 1] = s end end
+        g.bags, g.attached = left, {}
+        ns.Run.events.MAIL_SEND_SUCCESS()
+    end
+    function g.flush()
+        local t = g.timers
+        g.timers = {}
+        for _, fn in ipairs(t) do fn() end
+    end
+    return ns, g
+end
+
+local function herbs(n)
+    local t = {}
+    for i = 1, n do t[i] = { bag = 0, slot = i, id = 765, count = 20, classID = 7, subClassID = 9, name = "Peacebloom" } end
+    return t
+end
+
+test("run: start loads batch 1 with name and subject", function()
+    local ns, g = fakeRun(herbs(14))
+    ns.Run:Start()
+    eq(#g.attachCalls, 12); eq(g.name, "Bank Alt"); eq(g.subject, "Stash 1/2"); eq(ns.Run.state, "loaded")
+    eq(ns.Run.active, true)
+end)
+
+test("run: next batch waits for bags to settle", function()
+    local ns, g = fakeRun(herbs(14))
+    ns.Run:Start()
+    g.send()
+    eq(ns.Run.state, "waiting"); eq(#g.attachCalls, 12)
+    ns.Run.events.BAG_UPDATE_DELAYED()
+    eq(#g.attachCalls, 14); eq(g.subject, "Stash 1/1"); eq(ns.Run.state, "loaded")
+    -- The fallback timer must not load it twice.
+    g.flush()
+    eq(#g.attachCalls, 14)
+    g.send(); ns.Run.events.BAG_UPDATE_DELAYED()
+    eq(ns.Run.state, "done"); eq(ns.Run.active, false)
+end)
+
+test("run: fallback timer loads the next batch without a bag update", function()
+    local ns, g = fakeRun(herbs(14))
+    ns.Run:Start()
+    g.send()
+    g.flush()
+    eq(#g.attachCalls, 14); eq(ns.Run.state, "loaded")
+end)
+
+test("run: own edits don't cancel, user edits do", function()
+    local ns, g = fakeRun(herbs(3))
+    ns.Run:Start()
+    eq(ns.Run.active, true)
+    ns.Run:OnNameChanged(false)
+    eq(ns.Run.active, true, "programmatic text change")
+    ns.Run:OnNameChanged(true)
+    eq(ns.Run.active, false, "user typed")
+    ns.Run:Start()
+    ns.Run:OnAttachClick()
+    eq(ns.Run.active, false, "user clicked an attachment")
+end)
+
+test("run: an item that won't attach is dropped, not retried", function()
+    local bags = herbs(2)
+    bags[#bags + 1] = { bag = 1, slot = 1, id = 2589, count = 20, classID = 7, subClassID = 5, name = "Linen" }
+    local ns, g = fakeRun(bags, { [765] = true })
+    ns.Run:Start()
+    g.flush() -- the attach check
+    eq(ns.Run.unmailable[765], true); eq(ns.Run.unmailable[2589], nil)
+    local calls = #g.attachCalls
+    g.send(); ns.Run.events.BAG_UPDATE_DELAYED()
+    eq(#g.attachCalls, calls, "765 not attached again")
+    eq(ns.Run.state, "done")
+end)
+
+test("run: auto-send sends the next mail once attachments are checked", function()
+    local ns, g = fakeRun(herbs(14))
+    ns.settings.autoSend = true
+    ns.Run:Start()
+    g.flush()
+    eq(g.autoSent, nil, "the first mail always waits for a click")
+    g.send(); ns.Run.events.BAG_UPDATE_DELAYED()
+    g.flush()
+    eq(g.autoSent, true)
+end)
+
+test("run: MAIL_CLOSED forgets unticks", function()
+    local ns, g = fakeRun(herbs(2))
+    ns.Run:Toggle(765, false)
+    eq(ns.Run:Plan().stackCount, 0)
+    ns.Run.events.MAIL_CLOSED()
+    eq(ns.Run:Plan().stackCount, 2)
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

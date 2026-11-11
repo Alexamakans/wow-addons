@@ -1,0 +1,216 @@
+-- The stash run: load a batch into the Send Mail tab, wait for the player's Send,
+-- then load the next one once the bags have settled. Every game call goes through
+-- Run.api so the offline tests can drive it.
+local _, ns = ...
+
+local Run = {
+    state = "idle",   -- idle | loaded | sending | waiting | failed | done
+    active = false,
+    loading = false,  -- true while we change the mail ourselves
+    skipped = {},     -- itemID → true: unticked for this mailbox visit
+    unmailable = {},  -- itemID → true: refused to attach this session
+    listeners = {},
+    events = {},
+}
+ns.Run = Run
+
+local OURS = "^Stash %d+/%d+$"
+local CHECK_DELAY = 0.5   -- seconds before checking what really got attached
+local SETTLE_FALLBACK = 1 -- seconds to wait for a bag update after a send
+
+Run.api = {
+    ReadBags = function() return ns.Bags.Read() end,
+    Attach = function(bag, slot) C_Container.UseContainerItem(bag, slot) end,
+    ClearAttachments = function()
+        for i = 1, ATTACHMENTS_MAX_SEND or 12 do
+            if HasSendMailItem(i) then ClickSendMailItemButton(i, true) end
+        end
+    end,
+    AttachedCount = function()
+        local n = 0
+        for i = 1, ATTACHMENTS_MAX_SEND or 12 do
+            if HasSendMailItem(i) then n = n + 1 end
+        end
+        return n
+    end,
+    AttachedIDs = function()
+        local ids = {}
+        for i = 1, ATTACHMENTS_MAX_SEND or 12 do
+            local _, id = GetSendMailItem(i)
+            if id then ids[id] = true end
+        end
+        return ids
+    end,
+    SetName = function(text) SendMailNameEditBox:SetText(text) end,
+    SetSubject = function(text) SendMailSubjectEditBox:SetText(text) end,
+    GetSubject = function() return SendMailSubjectEditBox:GetText() end,
+    After = function(seconds, fn) C_Timer.After(seconds, fn) end,
+    InCombat = function() return InCombatLockdown() end,
+    Send = function() SendMailFrame_SendMail() end,
+}
+
+function Run.OnChange(fn) Run.listeners[#Run.listeners + 1] = fn end
+
+local function notify()
+    for _, fn in ipairs(Run.listeners) do fn(Run) end
+end
+
+local function setState(state)
+    Run.state = state
+    if state == "failed" or state == "done" or state == "idle" then Run.active = false end
+    notify()
+end
+
+-- The plan for the current bags, lists and choices.
+function Run:Plan()
+    self.plan = ns.Plan.Build(self.api.ReadBags(), ns.data, ns.settings, ns.IsSelf, self.skipped, self.unmailable)
+    return self.plan
+end
+
+-- Runs fn while our own edits are not treated as the player's.
+local function quietly(fn)
+    Run.loading = true
+    local ok, err = pcall(fn)
+    Run.loading = false
+    if not ok then error(err, 0) end
+end
+
+-- Loads the first batch of a fresh plan. fromWaiting: this follows a sent mail.
+function Run:LoadNext(fromWaiting)
+    if not self.active then return end
+    if self.api.InCombat() then
+        self.paused = true
+        notify()
+        return
+    end
+    self.paused = false
+    local plan = self:Plan()
+    local batch = plan.batches[1]
+    if not batch then
+        setState(fromWaiting and "done" or "idle")
+        return
+    end
+    quietly(function()
+        self.api.SetName(batch.dest)
+        local subject = self.api.GetSubject() or ""
+        if subject == "" or subject:match(OURS) then
+            self.api.SetSubject(("Stash %d/%d"):format(batch.index, batch.total))
+        end
+        for _, s in ipairs(batch.stacks) do self.api.Attach(s.bag, s.slot) end
+    end)
+    self.batch = batch
+    self.sentBefore = self.sentBefore or fromWaiting
+    setState("loaded")
+    local token = {}
+    self.checkToken = token
+    self.api.After(CHECK_DELAY, function()
+        if self.checkToken ~= token then return end
+        self:CheckAttached(fromWaiting)
+    end)
+end
+
+-- Items of the loaded batch that didn't attach are never planned again this session.
+function Run:CheckAttached(fromWaiting)
+    if not self.active or self.state ~= "loaded" or not self.batch then return end
+    local attached = self.api.AttachedIDs()
+    for _, s in ipairs(self.batch.stacks) do
+        if not attached[s.id] then self.unmailable[s.id] = true end
+    end
+    if next(attached) == nil then
+        -- Nothing attached at all: move on to whatever is left.
+        self:LoadNext(fromWaiting)
+        return
+    end
+    -- Only mails after the first go out by themselves; the player always sends the first.
+    if fromWaiting and ns.settings.autoSend then self.api.Send() end
+end
+
+-- What the Stash button does.
+function Run:Start()
+    if self.api.InCombat() then return end
+    self.active = true
+    self.sentBefore = false
+    if self.api.AttachedCount() > 0 then
+        quietly(function() self.api.ClearAttachments() end)
+        -- Cleared items take a moment to unlock in the bags.
+        self.api.After(0.3, function() self:LoadNext(false) end)
+    else
+        self:LoadNext(false)
+    end
+end
+
+-- Re-plans after a list edit or an untick; a loaded batch is reloaded.
+function Run:Refresh()
+    if self.active and self.state == "loaded" and not self.loading then
+        self.checkToken = nil
+        quietly(function() self.api.ClearAttachments() end)
+        self.api.After(0.3, function() self:LoadNext(false) end)
+    else
+        self:Plan()
+        notify()
+    end
+end
+
+function Run:Toggle(id, on)
+    self.skipped[id] = (not on) or nil
+    self:Refresh()
+end
+
+function Run:Cancel()
+    self.checkToken = nil
+    self.paused = false
+    if self.active or self.state ~= "idle" then setState("idle") end
+end
+
+-- Hooks: the player's own edits end the run.
+function Run:OnNameChanged(userInput)
+    if self.active and not self.loading and userInput then self:Cancel() end
+end
+
+function Run:OnAttachClick()
+    if self.active and not self.loading then self:Cancel() end
+end
+
+function Run:OnSendMail()
+    if self.active and self.state == "loaded" then setState("sending") end
+end
+
+local function settle()
+    if Run.state == "waiting" then Run:LoadNext(true) end
+end
+
+function Run.events.MAIL_SEND_SUCCESS()
+    if not (Run.active and Run.state == "sending") then return end
+    setState("waiting")
+    Run.api.After(SETTLE_FALLBACK, settle)
+end
+
+function Run.events.BAG_UPDATE_DELAYED() settle() end
+
+function Run.events.MAIL_FAILED()
+    if Run.active then setState("failed") end
+end
+
+function Run.events.MAIL_CLOSED()
+    Run:Cancel()
+    Run.skipped = {}
+end
+
+function Run.events.PLAYER_REGEN_ENABLED()
+    if Run.active and Run.paused then Run:LoadNext(Run.state == "waiting" or Run.sentBefore) end
+end
+
+for event, fn in pairs(Run.events) do
+    ns.On(event, function(...) fn(...) end)
+end
+
+if hooksecurefunc then
+    hooksecurefunc("SendMail", function() Run:OnSendMail() end)
+    hooksecurefunc("ClickSendMailItemButton", function() Run:OnAttachClick() end)
+end
+
+ns.OnLoaded(function()
+    if SendMailNameEditBox and SendMailNameEditBox.HookScript then
+        SendMailNameEditBox:HookScript("OnTextChanged", function(_, userInput) Run:OnNameChanged(userInput) end)
+    end
+end)

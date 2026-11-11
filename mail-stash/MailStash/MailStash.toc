@@ -10,4 +10,5 @@ Core.lua
 Rules.lua
 Plan.lua
 Bags.lua
+Run.lua
 Options.lua
