@@ -11,4 +11,6 @@ Rules.lua
 Plan.lua
 Bags.lua
 Run.lua
+Panel.lua
+MailUI.lua
 Options.lua
