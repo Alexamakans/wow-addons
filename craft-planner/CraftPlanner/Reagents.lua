@@ -8,7 +8,8 @@ local Reagents = {}
 ns.Reagents = Reagents
 
 local INDENT, ICON, ROW_H, SLOT_GAP, TOGGLE, ARROW = 14, 14, 22, 5, 16, 12
-local TOTALS_LINE = 13 -- one row of the totals table
+local TOTALS_LINE = 14 -- one row of the totals table
+local TOTALS_COL_W = 112 -- each money column, right-aligned, next to the labels
 local TOTALS_LABEL_W = 56 -- the "Cost" / "Value" / "Profit" / "To buy" column
 local TOTALS_GAP = 6 -- the totals line's bottom above the Create button's top
 -- Forever (Camelot) geometry, from Blizzard_ProfessionsCrafting.lua (GetSchematicWidth: 360)
@@ -539,16 +540,12 @@ makeTotals = function(form)
     f:SetScript("OnEnter", totalsTooltip)
     f:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    -- The profession page's own divider along the top, the tooltip one if the atlas is missing.
+    -- The tooltip divider along the top: a thin line that fades out at both ends.
     f.divider = f:CreateTexture(nil, "ARTWORK")
-    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("Professions-Equipment-Divider") then
-        f.divider:SetAtlas("Professions-Equipment-Divider")
-    else
-        f.divider:SetTexture("Interface\\Common\\UI-TooltipDivider-Transparent")
-    end
+    f.divider:SetTexture("Interface\\Common\\UI-TooltipDivider-Transparent")
     f.divider:SetHeight(8)
-    f.divider:SetPoint("TOPLEFT", -4, 2)
-    f.divider:SetPoint("TOPRIGHT", 4, 2)
+    f.divider:SetPoint("TOPLEFT", 0, 2)
+    f.divider:SetPoint("TOPRIGHT", 0, 2)
 
     local function cell(font, justify)
         local t = f:CreateFontString(nil, "OVERLAY", font)
@@ -575,7 +572,6 @@ makeTotals = function(form)
     f.rule:SetColorTexture(1, 1, 1, 0.15)
     f.rule:SetHeight(1)
     f.rule:SetPoint("TOPLEFT", TOTALS_LABEL_W, f.cells.profit.y + 1)
-    f.rule:SetPoint("TOPRIGHT", 0, f.cells.profit.y + 1)
     return f
 end
 
@@ -595,7 +591,7 @@ local function drawTotals(form, width, plan, c, schematic)
 
     -- Two value columns, or one when the total is a single item (it would repeat Per item).
     local both = sum.items ~= 1
-    local colW = math.floor((width - TOTALS_LABEL_W) / (both and 2 or 1))
+    local colW = math.min(TOTALS_COL_W, math.floor((width - TOTALS_LABEL_W) / 2))
     local eachX = TOTALS_LABEL_W
     local totalX = both and (TOTALS_LABEL_W + colW) or TOTALS_LABEL_W
     totals.headEach:SetWidth(colW)
@@ -627,12 +623,18 @@ local function drawTotals(form, width, plan, c, schematic)
         cell.each:SetShown(both)
     end
 
+    totals.rule:SetWidth(both and colW * 2 or colW)
     totals:SetWidth(width)
-    -- x from form.Reagents, y from the Create button: the anchor frame's corner takes one from each.
+    -- x from form.Reagents, y from the Create button: the anchor frame's corner takes one from
+    -- each. Camelot puts the Track recipe checkbox in the form's bottom-right corner, in the
+    -- row above the Create button, so when it is shown the table sits above it instead.
     local p = page()
+    local track = form.TrackRecipeCheckbox
     totalsAnchor:ClearAllPoints()
     totalsAnchor:SetPoint("TOPLEFT", form.Reagents, "TOPLEFT", 1, 0)
-    if p and p.CreateButton then
+    if track and track:IsShown() then
+        totalsAnchor:SetPoint("BOTTOMRIGHT", track, "TOPRIGHT", 0, 2)
+    elseif p and p.CreateButton then
         totalsAnchor:SetPoint("BOTTOMRIGHT", p.CreateButton, "TOPRIGHT", 0, TOTALS_GAP)
     else
         totalsAnchor:SetPoint("BOTTOMRIGHT", form, "BOTTOMRIGHT", 0, 40)
