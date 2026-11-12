@@ -11,6 +11,7 @@ A World of Warcraft: Forever addon (interface 16001) that adds a **Mail items** 
   - Its X hides it until the mailbox closes; the arrow next to To: can bring it back. **Show the panel with the Send Mail tab** in the options turns it off for good.
 - **Mail items (N)**, in the panel's button bar: N is how many bag stacks would go. It loads the first mail: recipient, subject `Stash 1/3` and up to 12 attachments. Press the normal **Send**. When the mail is out, the next one loads by itself.
 - **The arrow next to To:** pick a recipient from your default destination, your routing destinations and your other characters on this realm and faction. "Make … the default" sets the To: box as the default destination. It takes a full name ("First Last"), or a first name that only one of your characters has. A character shows up in the list once it has logged in with MailStash.
+- Clicking into To: while it holds the default destination selects the name, so typing another name replaces it and the game's name autocomplete works as usual.
 - Typed gold or a C.O.D. amount is cleared when a run starts: gold is never sent.
 - A send the game doesn't answer within 15 seconds counts as failed. If the success arrives later, the run carries on.
 - Editing the recipient or the attachments yourself stops the run. Press Mail items again to start over from your current bags.

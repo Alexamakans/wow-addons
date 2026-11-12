@@ -68,8 +68,15 @@ local function autofill()
     end
 end
 
+-- Clicking into To: while it holds the default destination selects the name, so typing
+-- replaces it and the game's name autocomplete sees only what was typed.
+local function selectDefault(box)
+    if ns.SameName(strtrim(box:GetText() or ""), ns.settings.destination) then box:HighlightText() end
+end
+
 ns.OnLoaded(function()
     if not SendMailFrame then return end
     build()
     SendMailFrame:HookScript("OnShow", autofill)
+    SendMailNameEditBox:HookScript("OnEditFocusGained", selectDefault)
 end)
