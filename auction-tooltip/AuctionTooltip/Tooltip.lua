@@ -6,12 +6,37 @@ local LABEL = { 0.8, 0.8, 0.8 }
 local WHITE = { 1, 1, 1 }
 local GREY = "|cffaaaaaa"
 
+-- Stack sizes per bag slot, read when the bags change, so the tooltip post-call never asks
+-- the client about the item. With C_Container.GetContainerItemInfo in the post-call, bag
+-- tooltips flashed "Retrieving item information" (the game kept rebuilding them).
+local counts = {} -- counts[bag][slot] = stack size
+local dirty = {}
+
+local function readBag(bag)
+    local slots = {}
+    for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+        local item = C_Container.GetContainerItemInfo(bag, slot)
+        if item then slots[slot] = item.stackCount end
+    end
+    counts[bag] = slots
+end
+
+ns.On("PLAYER_ENTERING_WORLD", function()
+    for bag = 0, NUM_BAG_SLOTS or 4 do readBag(bag) end
+    local reagent = Enum.BagIndex and Enum.BagIndex.ReagentBag
+    if reagent then readBag(reagent) end
+end)
+ns.On("BAG_UPDATE", function(bag) dirty[bag] = true end)
+ns.On("BAG_UPDATE_DELAYED", function()
+    for bag in pairs(dirty) do readBag(bag) end
+    dirty = {}
+end)
+
 -- Only bag slots give a reliable count; other tooltips return nil.
 local function stackCount(info)
     if not info or info.getterName ~= "GetBagItem" or not info.getterArgs then return nil end
     local bag, slot = info.getterArgs[1], info.getterArgs[2]
-    local item = bag and slot and C_Container.GetContainerItemInfo(bag, slot)
-    return item and item.stackCount
+    return bag and slot and counts[bag] and counts[bag][slot]
 end
 
 local function money(copper)
