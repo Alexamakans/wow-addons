@@ -15,6 +15,7 @@ ns.DEFAULTS = {
     keepTools = true,
     keepCamping = true,
     keepGear = true,
+    keepJunk = true,
     autoSend = false,
     showPanel = true,
 }

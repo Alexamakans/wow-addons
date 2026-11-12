@@ -22,7 +22,7 @@ end
 
 local function settings(over)
     local s = { destination = "Bank Alt", keepPotions = true, keepElixirs = true, keepFlasks = true, keepFood = true,
-        keepBandages = true, keepReagents = true, keepAmmo = true, keepTools = true, keepCamping = true, keepGear = true }
+        keepBandages = true, keepReagents = true, keepAmmo = true, keepTools = true, keepCamping = true, keepGear = true, keepJunk = true }
     for k, v in pairs(over or {}) do s[k] = v end
     return s
 end
@@ -572,6 +572,16 @@ test("rules: weapons and armor are kept, unless turned off", function()
     -- A fishing pole is still a tool.
     local _, d = R.Decide({ id = 6256, classID = 2, subClassID = 20 }, lists(), settings(), isSelf)
     eq(d, "tool")
+end)
+
+test("rules: grey items are kept, unless turned off or always sent", function()
+    local R = load("Rules").Rules
+    local junk = { id = 3300, classID = 15, subClassID = 0, quality = 0 } -- Rabbit's Foot
+    local a, d = R.Decide(junk, lists(), settings(), isSelf)
+    eq(a, "keep"); eq(d, "junk")
+    eq((R.Decide(junk, lists(), settings({ keepJunk = false }), isSelf)), "send")
+    eq((R.Decide(junk, lists({ send = { [3300] = true } }), settings(), isSelf)), "send")
+    eq((R.Decide({ id = 765, classID = 7, subClassID = 9, quality = 1 }, lists(), settings(), isSelf)), "send")
 end)
 
 test("plan: refundable stacks are kept, with the reason", function()

@@ -78,6 +78,8 @@ ns.OnLoaded(function()
 
     o:Checkbox("keepCamping", "Camping gear", "Flint and Tinder, Simple Wood, campfire kits, the camp tent and chair.",
         function() ns.Run:Refresh() end)
+    o:Checkbox("keepJunk", "Junk (grey items)", "Poor-quality items, for selling to a vendor.",
+        function() ns.Run:Refresh() end)
     o:Checkbox("keepGear", "Weapons and armor", "Unbound weapons and armor in your bags (bound ones are never mailed).",
         function() ns.Run:Refresh() end)
 

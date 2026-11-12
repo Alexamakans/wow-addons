@@ -1,4 +1,4 @@
--- Whether a bag item is mailed, and to whom. Pure: items are { id, classID, subClassID }.
+-- Whether a bag item is mailed, and to whom. Pure: items are { id, classID, subClassID, quality }.
 local _, ns = ...
 
 local Rules = {}
@@ -60,7 +60,10 @@ function Rules.Route(item, routes)
     end
 end
 
+local POOR = Enum and Enum.ItemQuality and Enum.ItemQuality.Poor or 0
+
 local function defaultKeep(item, settings)
+    if settings.keepJunk and item.quality == POOR then return "junk" end -- grey items, for the vendor
     if settings.keepTools and Rules.TOOLS[item.id] then return "tool" end
     if settings.keepCamping and Rules.CAMPING[item.id] then return "camping" end
     for _, c in ipairs(Rules.CATEGORY) do
