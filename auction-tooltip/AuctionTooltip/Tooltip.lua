@@ -1,5 +1,6 @@
 -- Item tooltip price lines from AuctionValueAPI: the current AH low/median/high, the
--- 7-day averages and, for stacks in bags, the stack's value.
+-- 7-day averages and one value line: per item, and for a stack in your bags or bank the
+-- stack's value too.
 local _, ns = ...
 
 local LABEL = { 0.8, 0.8, 0.8 }
@@ -26,13 +27,18 @@ ns.On("PLAYER_ENTERING_WORLD", function()
     local reagent = Enum.BagIndex and Enum.BagIndex.ReagentBag
     if reagent then readBag(reagent) end
 end)
+-- Bank tabs can only be read while the bank is open; changes after that come as BAG_UPDATE.
+ns.On("BANKFRAME_OPENED", function()
+    local tabs = C_Bank and C_Bank.FetchPurchasedBankTabIDs and C_Bank.FetchPurchasedBankTabIDs(Enum.BankType.Character)
+    for _, bag in ipairs(tabs or {}) do readBag(bag) end
+end)
 ns.On("BAG_UPDATE", function(bag) dirty[bag] = true end)
 ns.On("BAG_UPDATE_DELAYED", function()
     for bag in pairs(dirty) do readBag(bag) end
     dirty = {}
 end)
 
--- Only bag slots give a reliable count; other tooltips return nil.
+-- Only bag and bank slots give a reliable count; other tooltips return nil.
 local function stackCount(info)
     if not info or info.getterName ~= "GetBagItem" or not info.getterArgs then return nil end
     local bag, slot = info.getterArgs[1], info.getterArgs[2]
@@ -86,10 +92,16 @@ local function addLines(tooltip)
         add(tooltip, "AH 7d", triple(week.l, week.m, week.h) .. GREY .. "  (" .. week.n .. "d)|r")
     end
 
-    local count = stackCount(tooltip.processingInfo)
-    if count and count > 1 then
-        local med = api.Price(key, "weekMed") or api.Price(key, "curMed")
-        if med then add(tooltip, "AH stack \195\151" .. count, money(med * count)) end
+    -- Value at the 7-day median (the current one without it): "1s 45c", or for a stack
+    -- "AH value ×20   29s (1s 45c each)".
+    local med = api.Price(key, "weekMed") or api.Price(key, "curMed")
+    if med then
+        local count = stackCount(tooltip.processingInfo)
+        if count and count > 1 then
+            add(tooltip, "AH value \195\151" .. count, money(med * count) .. GREY .. "  (" .. money(med) .. " each)|r")
+        else
+            add(tooltip, "AH value", money(med))
+        end
     end
 end
 

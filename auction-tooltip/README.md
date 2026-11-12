@@ -6,7 +6,7 @@ A World of Warcraft: Forever addon (interface 16001) that adds auction house pri
 
 - **AH now**: the latest scan's low / median / high unit price, with how old the scan is and the quantity seen. If the latest full scan did not see the item it says `none listed` and the scan's age.
 - **AH 7d**: the same three figures averaged over the days with data in the last seven, with the number of days.
-- **AH stack ×N**: for a stack of more than one in your bags, the stack's value at the 7-day median (the current median if there is no 7-day figure).
+- **AH value**: one item's value at the 7-day median (the current median if there is no 7-day figure). For a stack of more than one in your bags or bank it reads **AH value ×N** with the stack's value, then the per-item value in grey: `29s (1s 45c each)`.
 
 A `?` means there is no value for that figure. Items with no auction data get no lines.
 
