@@ -23,6 +23,8 @@ Link or copy the `PartyPlates` folder into `_forever_/Interface/AddOns/` and res
 
 Esc → Options → AddOns → **PartyPlates**, or `/pp options`.
 
+Settings are saved per character.
+
 ## Commands
 
 | Command | Effect |

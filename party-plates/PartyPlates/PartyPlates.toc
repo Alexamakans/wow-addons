@@ -3,7 +3,7 @@
 ## Notes: Makes your party members' nameplates stand out.
 ## Author: Alexamakans
 ## Version: 0.1.0
-## SavedVariables: PartyPlatesSettings
+## SavedVariablesPerCharacter: PartyPlatesSettings
 
 Common.lua
 Core.lua

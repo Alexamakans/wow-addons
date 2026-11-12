@@ -114,7 +114,7 @@ end
 
 local function savedVariables(dir, name)
     for line in io.lines(dir .. "/" .. name .. ".toc") do
-        local list = line:match("^## SavedVariables:%s*(.+)$")
+        local list = line:match("^## SavedVariables:%s*(.+)$") or line:match("^## SavedVariablesPerCharacter:%s*(.+)$")
         if list then
             local names = {}
             for v in list:gmatch("[%w_]+") do names[#names + 1] = v end
