@@ -8,7 +8,8 @@ local Reagents = {}
 ns.Reagents = Reagents
 
 local INDENT, ICON, ROW_H, SLOT_GAP, TOGGLE, ARROW = 14, 14, 22, 5, 16, 12
-local TOTALS_H = 28
+local TOTALS_LINE = 13 -- one row of the totals table
+local TOTALS_LABEL_W = 56 -- the "Cost" / "Value" / "Profit" / "To buy" column
 local TOTALS_GAP = 6 -- the totals line's bottom above the Create button's top
 -- Forever (Camelot) geometry, from Blizzard_ProfessionsCrafting.lua (GetSchematicWidth: 360)
 -- and Blizzard_ProfessionsRecipeSchematicFormOverride.lua (REAGENT_SLOT_WIDTH: 160). The
@@ -20,6 +21,7 @@ local COLUMN_W = FORM_W - RIGHT_PAD - SLOT_X -- 324: slot, gap and price column
 local OPTIONAL_GAP = 20 -- OptionalReagents sits 20 px under Reagents in Blizzard's XML
 local PRICE_X = ARROW + 1 + TOGGLE + 2 -- an overlay's text, right of its fold arrow and toggle
 local GREY, GOLD = "|cff808080", "|cffffd100"
+local GREEN, RED = "|cff40ff40", "|cffff4040"
 local BUY_ICON = "Interface\\Icons\\INV_Misc_Coin_01"
 local CRAFT_ICON = "Interface\\Icons\\Trade_BlackSmithing"
 local ARROW_ICON = "Interface\\ChatFrame\\ChatFrameExpandArrow" -- points right; turned down when open
@@ -366,6 +368,7 @@ local function setupBuy(f)
 end
 
 local pane, overlays, rows, summaries, buys, totals, totalsAnchor, foldToggle
+local makeTotals -- defined with drawTotals below
 
 local function isOpen(itemID) return ns.recipes:IsOpen(itemID) end
 
@@ -389,18 +392,7 @@ local function ensureFrames(form)
     -- above the Create button: the corner the totals line hangs from.
     totalsAnchor = CreateFrame("Frame", nil, form)
 
-    totals = CreateFrame("Frame", nil, form)
-    totals:SetHeight(TOTALS_H)
-    totals.line1 = totals:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    totals.line1:SetPoint("TOPLEFT", 0, 0)
-    totals.line1:SetPoint("TOPRIGHT", 0, 0)
-    totals.line1:SetJustifyH("LEFT")
-    totals.line1:SetWordWrap(false)
-    totals.line2 = totals:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    totals.line2:SetPoint("TOPLEFT", totals.line1, "BOTTOMLEFT", 0, -3)
-    totals.line2:SetPoint("TOPRIGHT", totals.line1, "BOTTOMRIGHT", 0, -3)
-    totals.line2:SetJustifyH("LEFT")
-    totals.line2:SetWordWrap(false)
+    totals = makeTotals(form)
 
     -- "Unfold all" / "Fold all", right after the "Reagents:" label's text.
     foldToggle = CreateFrame("Button", nil, form)
@@ -525,27 +517,116 @@ local function drawBuy(prev, slotW, priceW, item, text)
     return f
 end
 
--- Totals, fixed just above the Create button, lined up with the slots.
+-- Totals, fixed just above the Create button, lined up with the slots: a small table with
+-- a header row, Cost / Value / Profit per crafted item and in total, and what is left to buy.
+local TOTAL_ROWS = { "cost", "value", "profit", "toBuy" }
+local TOTAL_LABELS = { cost = "Cost", value = "Value", profit = "Profit", toBuy = "To buy" }
+
+local function totalsTooltip(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText("Crafting totals")
+    GameTooltip:AddLine("Per item: for one crafted item. A recipe that makes several counts at its average.", 1, 1, 1, true)
+    GameTooltip:AddLine("Total: for the crafts in the amount box.", 1, 1, 1, true)
+    GameTooltip:AddLine("Value is the auction price after the 5% cut. To buy is the cost left after the reagents in your bags.", 1, 1, 1, true)
+    GameTooltip:AddLine("? means an auction price is missing.", 0.5, 0.5, 0.5, true)
+    GameTooltip:Show()
+end
+
+makeTotals = function(form)
+    local f = CreateFrame("Frame", nil, form)
+    f:SetHeight(TOTALS_LINE * 5 + 10)
+    f:EnableMouse(true)
+    f:SetScript("OnEnter", totalsTooltip)
+    f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    -- The profession page's own divider along the top, the tooltip one if the atlas is missing.
+    f.divider = f:CreateTexture(nil, "ARTWORK")
+    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("Professions-Equipment-Divider") then
+        f.divider:SetAtlas("Professions-Equipment-Divider")
+    else
+        f.divider:SetTexture("Interface\\Common\\UI-TooltipDivider-Transparent")
+    end
+    f.divider:SetHeight(8)
+    f.divider:SetPoint("TOPLEFT", -4, 2)
+    f.divider:SetPoint("TOPRIGHT", 4, 2)
+
+    local function cell(font, justify)
+        local t = f:CreateFontString(nil, "OVERLAY", font)
+        t:SetJustifyH(justify)
+        t:SetWordWrap(false)
+        t:SetHeight(TOTALS_LINE)
+        return t
+    end
+    f.headEach = cell("GameFontDisableSmall", "RIGHT")
+    f.headTotal = cell("GameFontDisableSmall", "RIGHT")
+    f.cells = {}
+    for i, key in ipairs(TOTAL_ROWS) do
+        local y = -(8 + TOTALS_LINE * i)
+        local label = cell("GameFontNormalSmall", "LEFT")
+        label:SetPoint("TOPLEFT", 0, y)
+        label:SetWidth(TOTALS_LABEL_W)
+        label:SetText(TOTAL_LABELS[key])
+        f.cells[key] = { label = label, each = cell("GameFontHighlightSmall", "RIGHT"), total = cell("GameFontHighlightSmall", "RIGHT"), y = y }
+    end
+    f.headEach:SetPoint("TOPLEFT", 0, -8)
+    f.headTotal:SetPoint("TOPLEFT", 0, -8)
+    -- A faint rule between Value and Profit, like a sum line.
+    f.rule = f:CreateTexture(nil, "ARTWORK")
+    f.rule:SetColorTexture(1, 1, 1, 0.15)
+    f.rule:SetHeight(1)
+    f.rule:SetPoint("TOPLEFT", TOTALS_LABEL_W, f.cells.profit.y + 1)
+    f.rule:SetPoint("TOPRIGHT", 0, f.cells.profit.y + 1)
+    return f
+end
+
+local function profitText(v)
+    if v == nil then return GREY .. "?|r" end
+    if v < 0 then return RED .. "-" .. money(-v) .. "|r" end
+    return GREEN .. money(v) .. "|r"
+end
+
 local function drawTotals(form, width, plan, c, schematic)
     local n = Reagents.Crafts()
-    local cost = plan.cost and plan.cost * n
-    local toBuy = ns.Plan.ToBuy(c, plan, n)
     local price = AuctionValueAPI and schematic.outputItemID
         and AuctionValueAPI.Price(schematic.outputItemID, ns.settings.outputSource)
-    local unitValue = ns.Plan.Value(price, schematic.quantityMin or 1, schematic.quantityMax or schematic.quantityMin or 1)
-    local value = unitValue and unitValue * n
-    local profit
-    if cost == nil or value == nil then
-        profit = GREY .. "incomplete|r"
-    elseif value - cost < 0 then
-        profit = "|cffff4040-" .. money(cost - value) .. "|r"
-    else
-        profit = money(value - cost)
+    local sum = ns.Plan.Summary(plan.cost, price, schematic.quantityMin or 1,
+        schematic.quantityMax or schematic.quantityMin or 1, n)
+    local toBuy = ns.Plan.ToBuy(c, plan, n)
+
+    -- Two value columns, or one when the total is a single item (it would repeat Per item).
+    local both = sum.items ~= 1
+    local colW = math.floor((width - TOTALS_LABEL_W) / (both and 2 or 1))
+    local eachX = TOTALS_LABEL_W
+    local totalX = both and (TOTALS_LABEL_W + colW) or TOTALS_LABEL_W
+    totals.headEach:SetWidth(colW)
+    totals.headEach:SetPoint("TOPLEFT", eachX, -8)
+    totals.headEach:SetText("Per item")
+    totals.headEach:SetShown(both)
+    totals.headTotal:SetWidth(colW)
+    totals.headTotal:SetPoint("TOPLEFT", totalX, -8)
+    local items = sum.items == math.floor(sum.items) and tostring(sum.items) or ("~" .. math.floor(sum.items + 0.5))
+    totals.headTotal:SetText((not both and "Per item") or (n == sum.items and ("Total ×" .. n))
+        or ("Total ×" .. n .. " (" .. items .. " items)"))
+
+    for _, key in ipairs(TOTAL_ROWS) do
+        local cell = totals.cells[key]
+        cell.each:SetWidth(colW)
+        cell.each:SetPoint("TOPLEFT", eachX, cell.y)
+        cell.total:SetWidth(colW)
+        cell.total:SetPoint("TOPLEFT", totalX, cell.y)
+        if key == "toBuy" then
+            cell.each:SetText("")
+            cell.total:SetText(money(toBuy))
+        elseif key == "profit" then
+            cell.each:SetText(profitText(sum.each.profit))
+            cell.total:SetText(profitText(sum.total.profit))
+        else
+            cell.each:SetText(money(sum.each[key]))
+            cell.total:SetText(money(sum.total[key]))
+        end
+        cell.each:SetShown(both)
     end
-    local label = function(s) return GOLD .. s .. "|r " end
-    local head = n > 1 and (GOLD .. "×" .. n .. "|r   ") or ""
-    totals.line1:SetText(head .. label("Cost") .. money(cost) .. "    " .. label("To buy") .. money(toBuy))
-    totals.line2:SetText(label("Value") .. money(value) .. "    " .. label("Profit") .. profit)
+
     totals:SetWidth(width)
     -- x from form.Reagents, y from the Create button: the anchor frame's corner takes one from each.
     local p = page()

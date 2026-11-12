@@ -140,6 +140,18 @@ test("plan: to-buy uses bags first and whole crafts", function()
     eq(ns.Plan.Value(100, 1, 3), 190)
 end)
 
+test("plan: summary per item and in total", function()
+    local ns = load("Plan")
+    -- 3 crafts yielding 1–3 (2 on average) at 100 per craft, the item selling at 80.
+    local s = ns.Plan.Summary(100, 80, 1, 3, 3)
+    eq(s.items, 6)
+    eq(s.each.cost, 50); eq(s.each.value, 76); eq(s.each.profit, 26)
+    eq(s.total.cost, 300); eq(s.total.value, 456); eq(s.total.profit, 156)
+    -- A missing price leaves value and profit unknown; the cost stays.
+    local u = ns.Plan.Summary(100, nil, 1, 1, 2)
+    eq(u.each.cost, 100); eq(u.each.value, nil); eq(u.total.profit, nil)
+end)
+
 test("plan: bags are shared across branches and levels", function()
     local ns = load("Plan")
     -- A needs 2 C and 1 B; B is crafted from 2 C; 3 C in bags cover A's 2, leaving 1 for B.
