@@ -5,6 +5,7 @@ ns.COLOR = "7fd4ff"
 
 ns.DEFAULTS = {
     tooltips = true,
+    showAltBound = false, -- the window lists other characters' soulbound items
     showMinimap = true,
     minimapAngle = 225,
     windowPoint = "CENTER",

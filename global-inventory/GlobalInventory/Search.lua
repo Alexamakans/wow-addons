@@ -15,7 +15,8 @@ local function byScoreThenName(a, b)
 end
 
 -- expanded is a set of itemIDs whose per-character rows are listed under the item row.
-function Search.Rows(store, group, query, expanded, now)
+-- opts go to store:Count; an item none of whose copies are left is not listed.
+function Search.Rows(store, group, query, expanded, now, opts)
     local q = trim(query or "")
     local found = {}
     for _, id in ipairs(store:ItemIDs(group)) do
@@ -31,19 +32,21 @@ function Search.Rows(store, group, query, expanded, now)
 
     local rows = {}
     for _, f in ipairs(found) do
-        local total, entries = store:Count(f.id, group)
-        local open = expanded and expanded[f.id] and true or false
-        rows[#rows + 1] = { kind = "item", itemID = f.id, name = f.name, quality = f.info.quality,
-            icon = f.info.icon, link = f.info.link, total = total, expanded = open }
-        if open then
-            table.sort(entries, function(a, b)
-                if a.total ~= b.total then return a.total > b.total end
-                return (a.name or ""):lower() < (b.name or ""):lower()
-            end)
-            for _, entry in ipairs(entries) do
-                rows[#rows + 1] = { kind = "char", itemID = f.id, guid = entry.guid, name = entry.name,
-                    total = entry.total,
-                    text = ns.Format.Breakdown(entry, store:Char(entry.guid), now, " · ") }
+        local total, entries = store:Count(f.id, group, opts)
+        if total > 0 then
+            local open = expanded and expanded[f.id] and true or false
+            rows[#rows + 1] = { kind = "item", itemID = f.id, name = f.name, quality = f.info.quality,
+                icon = f.info.icon, link = f.info.link, total = total, expanded = open }
+            if open then
+                table.sort(entries, function(a, b)
+                    if a.total ~= b.total then return a.total > b.total end
+                    return (a.name or ""):lower() < (b.name or ""):lower()
+                end)
+                for _, entry in ipairs(entries) do
+                    rows[#rows + 1] = { kind = "char", itemID = f.id, guid = entry.guid, name = entry.name,
+                        total = entry.total,
+                        text = ns.Format.Breakdown(entry, store:Char(entry.guid), now, " · ") }
+                end
             end
         end
     end

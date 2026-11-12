@@ -31,32 +31,44 @@ local function recordItem(id, link, quality, icon)
     })
 end
 
--- Item counts across the given containers.
+-- Account-bound items can be mailed to alts, so only soulbound ones count as bound.
+local function accountBound(link)
+    return link ~= nil and C_Item.IsItemBindToAccount ~= nil and C_Item.IsItemBindToAccount(link) == true
+end
+
+local function add(t, id, n) t[id] = (t[id] or 0) + n end
+
+-- Item counts across the given containers, and how many of them are soulbound.
 local function readContainers(ids)
-    local items = {}
+    local items, bound = {}, {}
     for _, bag in ipairs(ids) do
         for slot = 1, C_Container.GetContainerNumSlots(bag) do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info and info.itemID then
-                items[info.itemID] = (items[info.itemID] or 0) + (info.stackCount or 1)
+                local n = info.stackCount or 1
+                add(items, info.itemID, n)
+                if info.isBound and not accountBound(info.hyperlink) then add(bound, info.itemID, n) end
                 recordItem(info.itemID, info.hyperlink, info.quality, info.iconFileID)
             end
         end
     end
-    return items
+    return items, bound
 end
 
+-- Equipping binds an item, so everything worn counts as soulbound unless account-bound.
 local function readEquipped()
-    local items = {}
+    local items, bound = {}, {}
     for slot = INVSLOT_FIRST_EQUIPPED or 1, 19 do
         local id = GetInventoryItemID("player", slot)
         if id then
-            items[id] = (items[id] or 0) + (GetInventoryItemCount("player", slot) or 1)
+            local n = GetInventoryItemCount("player", slot) or 1
             local link = GetInventoryItemLink("player", slot)
+            add(items, id, n)
+            if not accountBound(link) then add(bound, id, n) end
             recordItem(id, link, C_Item.GetItemQualityByID(id), C_Item.GetItemIconByID(id))
         end
     end
-    return items
+    return items, bound
 end
 
 function Scanner:Flush()
@@ -66,13 +78,16 @@ function Scanner:Flush()
     local store, guid, now = ns.store, ns.guid, ns.Now()
     if not (store and guid) then return end
     if want.bags then
-        store:SetLocation(guid, "bags", readContainers(Scanner.BAGS), now)
+        local items, bound = readContainers(Scanner.BAGS)
+        store:SetLocation(guid, "bags", items, now, bound)
     end
     if want.bank and Scanner.bankOpen then
-        store:SetLocation(guid, "bank", readContainers(Scanner.BankIDs()), now)
+        local items, bound = readContainers(Scanner.BankIDs())
+        store:SetLocation(guid, "bank", items, now, bound)
     end
     if want.equipped then
-        store:SetLocation(guid, "equipped", readEquipped(), now)
+        local items, bound = readEquipped()
+        store:SetLocation(guid, "equipped", items, now, bound)
     end
     if want.gold then
         store:SetGold(guid, GetMoney())

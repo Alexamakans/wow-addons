@@ -90,7 +90,8 @@ local function copyPositive(items)
     return out
 end
 
-function Store:SetLocation(guid, loc, items, now)
+-- bound (optional): how many of each item are soulbound, a subset of items.
+function Store:SetLocation(guid, loc, items, now, bound)
     local rec = self.data.chars[guid]
     if not rec then return end
     local old = rec.loc[loc]
@@ -98,7 +99,8 @@ function Store:SetLocation(guid, loc, items, now)
         for id in pairs(old.items) do self:_index(id, guid, loc, nil) end
     end
     local new = copyPositive(items)
-    rec.loc[loc] = { items = new, time = now }
+    bound = copyPositive(bound)
+    rec.loc[loc] = { items = new, time = now, bound = next(bound) and bound or nil }
     for id, count in pairs(new) do self:_index(id, guid, loc, count) end
     self:_changed()
 end
@@ -185,18 +187,29 @@ function Store:FindByName(name, group)
     if firstCount == 1 then return firstMatch end
 end
 
-function Store:Count(itemID, group)
+-- opts.hideBoundOf = guid: other characters' soulbound copies are left out, and a character
+-- left with none is not listed.
+function Store:Count(itemID, group, opts)
+    local me = opts and opts.hideBoundOf
     local total, entries = 0, {}
     for guid, byLoc in pairs(self.index[itemID] or {}) do
         local rec = self.data.chars[guid]
         if groupKey(rec) == group then
             local entry = { guid = guid, name = fullName(rec), total = 0 }
             for loc, count in pairs(byLoc) do
-                entry[loc] = count
-                entry.total = entry.total + count
+                if me and guid ~= me then
+                    local bound = rec.loc[loc] and rec.loc[loc].bound
+                    count = count - (bound and bound[itemID] or 0)
+                end
+                if count > 0 then
+                    entry[loc] = count
+                    entry.total = entry.total + count
+                end
             end
-            total = total + entry.total
-            entries[#entries + 1] = entry
+            if entry.total > 0 then
+                total = total + entry.total
+                entries[#entries + 1] = entry
+            end
         end
     end
     table.sort(entries, function(a, b)

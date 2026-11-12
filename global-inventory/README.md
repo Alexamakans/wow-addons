@@ -33,6 +33,7 @@ A global table for other addons.
 - Fuzzy search. Exact matches rank highest, then prefix, word-start, substring and subsequence matches.
 - Click an item to expand per-character rows.
 - A footer shows the group's total gold. Hover it to see each character's gold.
+- **Alts' soulbound items** (bottom right, off by default): other characters' soulbound items are left out of the list unless this is ticked. Yours are always listed, and account-bound items count as tradeable. Items in a character's bags or bank count as soulbound once that character has logged in (or visited the bank) with this version. Worn items always count as soulbound, except account-bound ones. Tooltips and `GlobalInventoryAPI` still count everything.
 - Shift-click an item to link it, ctrl-click to preview it.
 - Esc closes it.
 

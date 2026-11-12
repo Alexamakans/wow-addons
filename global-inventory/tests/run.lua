@@ -70,6 +70,21 @@ test("store: SetLocation replaces, and the index survives a reload", function()
     eq(#again:ItemIDs(G), 1)
 end)
 
+test("store: Count can leave out other characters' soulbound copies", function()
+    local store = newStore()
+    store:SetLocation(A, "bags", { [10] = 3 }, 100, { [10] = 2 })
+    store:SetLocation(B, "bags", { [10] = 4, [11] = 1 }, 100, { [10] = 4, [11] = 1 })
+    store:SetLocation(B, "bank", { [10] = 1 }, 100)
+    eq((store:Count(10, G)), 8)
+    local total, entries = store:Count(10, G, { hideBoundOf = A })
+    eq(total, 4) -- Alice's 3, bound or not, and Bob's banked 1
+    eq(#entries, 2)
+    eq(entries[2].bags, nil); eq(entries[2].bank, 1); eq(entries[2].total, 1)
+    eq((store:Count(11, G, { hideBoundOf = A })), 0)
+    local _, none = store:Count(11, G, { hideBoundOf = A })
+    eq(#none, 0)
+end)
+
 test("store: Owned excludes equipped and the given bags", function()
     local store = newStore()
     store:SetLocation(A, "bags", { [2589] = 4 }, 100)
@@ -134,6 +149,17 @@ test("search: rows sorted by score then name", function()
     local rows = ns.Search.Rows(store, G, "cloth", {}, 100)
     eq(#rows, 3)
     eq(rows[1].name, "Cloth Gloves"); eq(rows[2].name, "Linen Cloth"); eq(rows[3].name, "Wool Cloth")
+end)
+
+test("search: items only soulbound on other characters are left out", function()
+    local store, ns = newStore()
+    ns = load("Store", "Format", "Search")
+    store:SetItemInfo(1, { name = "Linen Cloth" }); store:SetItemInfo(2, { name = "Bound Sword" })
+    store:SetLocation(A, "bags", { [1] = 1 }, 100)
+    store:SetLocation(B, "bags", { [2] = 1 }, 100, { [2] = 1 })
+    eq(#ns.Search.Rows(store, G, "", {}, 100), 2)
+    local rows = ns.Search.Rows(store, G, "", {}, 100, { hideBoundOf = A })
+    eq(#rows, 1); eq(rows[1].name, "Linen Cloth")
 end)
 
 -- API -------------------------------------------------------------------------------
@@ -213,6 +239,20 @@ test("scanner: bags include keyring and reagent bag, and nil links still count",
     game.flush()
     eq(ns.store:Count(2589, G), 5)
     eq(ns.store:ItemInfo(2589).name, "Linen Cloth")
+end)
+
+test("scanner: soulbound copies are recorded; account-bound and mail aren't", function()
+    local ns, game, h = newScanner()
+    _G.C_Item.IsItemBindToAccount = function(link) return link == "boa" end
+    game.bags[0] = { n = 3, { itemID = 20, stackCount = 1, isBound = true },
+        { itemID = 20, stackCount = 2 }, { itemID = 21, stackCount = 1, isBound = true, hyperlink = "boa" } }
+    game.equipped[1] = { id = 22, count = 1 }
+    h.BAG_UPDATE(0); h.PLAYER_EQUIPMENT_CHANGED()
+    game.flush()
+    local loc = ns.store:Char(A).loc
+    eq(loc.bags.bound[20], 1); eq(loc.bags.bound[21], nil)
+    eq(loc.equipped.bound[22], 1)
+    _G.C_Item.IsItemBindToAccount = nil
 end)
 
 test("scanner: bank only read while open, kept after closing", function()

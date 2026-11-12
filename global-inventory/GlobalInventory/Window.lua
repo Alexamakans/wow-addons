@@ -10,7 +10,7 @@ local ROW_HEIGHT, ICON_SIZE = 22, 18
 local HEIGHT = 82 + VISIBLE_ROWS * ROW_HEIGHT + 8
 local INDENT = 28
 
-local frame, scrollBox, searchBox, goldButton
+local frame, scrollBox, searchBox, goldButton, boundToggle
 local expanded = {} -- itemID -> true; kept while the window is closed, for the session
 local pending = false
 
@@ -148,18 +148,43 @@ local function create()
 
     goldButton = CreateFrame("Button", nil, frame)
     goldButton:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 8, 4)
-    goldButton:SetSize(WIDTH - 16, 20)
+    goldButton:SetHeight(20)
     goldButton:SetScript("OnEnter", showGoldTooltip)
     goldButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
     frame.Footer = goldButton:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     frame.Footer:SetPoint("LEFT", 4, 0)
     frame.Footer:SetJustifyH("LEFT")
+
+    -- Bottom right, opposite the gold: whether other characters' soulbound items are listed.
+    boundToggle = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+    boundToggle:SetSize(22, 22)
+    boundToggle.label = boundToggle:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    boundToggle.label:SetText("Alts' soulbound items")
+    boundToggle.label:SetPoint("RIGHT", boundToggle, "LEFT", -2, 0)
+    boundToggle:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -8, 3)
+    local labelW = tonumber(boundToggle.label:GetStringWidth()) or 110
+    boundToggle:SetHitRectInsets(-(labelW + 4), 0, 0, 0) -- the label clicks too
+    boundToggle:SetChecked(ns.settings.showAltBound)
+    boundToggle:SetScript("OnClick", function(self)
+        ns.settings.showAltBound = self:GetChecked() and true or false
+        Window:Refresh()
+    end)
+    boundToggle:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Alts' soulbound items")
+        GameTooltip:AddLine("List items your other characters can't trade or mail: soulbound in their bags or bank, or worn. Yours are always listed.", 1, 1, 1, true)
+        GameTooltip:AddLine("A character's bank is checked on its next bank visit.", 0.6, 0.6, 0.6, true)
+        GameTooltip:Show()
+    end)
+    boundToggle:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    goldButton:SetPoint("RIGHT", boundToggle.label, "LEFT", -8, 0)
 end
 
 function Window:Refresh()
     if not (frame and frame:IsShown()) then return end
     local query = searchBox:GetText()
-    local rows = ns.Search.Rows(ns.store, ns.group, query, expanded, ns.Now())
+    local opts = not ns.settings.showAltBound and { hideBoundOf = ns.guid } or nil
+    local rows = ns.Search.Rows(ns.store, ns.group, query, expanded, ns.Now(), opts)
     scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
     if #rows == 0 then
         frame.Empty:SetText(query == "" and "No items recorded yet." or "Nothing matches.")
