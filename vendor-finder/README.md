@@ -25,7 +25,7 @@ A World of Warcraft: Forever addon (interface 16001) that remembers what every v
 
 - **Starting it:** right-click a player and choose **Find a vendor for them**, or type `/find @First Last <item>`. The menu entry is on party and raid frames, a targeted friendly player, and names in chat and the friends list. The window's title says who you're finding for.
 - **Distance:** vendors are ranked by distance from where *they* stand when they're in your party or raid. For anyone else the game gives no position, so distances are from you, and the line at the bottom says so.
-- **Sharing:** setting a waypoint (on `/find`, or by clicking a vendor) opens a whisper to them with "<Vendor> sells [Item] here: [map pin]". Nothing is sent until you press Enter. Clicking another vendor opens a new whisper with that pin.
+- **Sharing:** setting a waypoint (on `/find`, or by clicking a vendor) opens a whisper to them with "<Vendor> sells [Item] here: [map pin]", where [Item] is the item's link. An item the game hasn't loaded yet is loaded first, so the whisper can take a moment; if it doesn't load within a second, the plain name is used. Nothing is sent until you press Enter. Clicking another vendor opens a new whisper with that pin.
 - **Faction:** it lists your own faction's vendors.
 - **Ending it:** closing the window ends finding for them.
 

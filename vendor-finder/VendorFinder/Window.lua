@@ -32,14 +32,30 @@ local function priceText(price)
     return GetMoneyString(price, true)
 end
 
--- Opens a whisper to the player we're finding for, with the map pin and what the vendor
--- sells. Nothing is sent until they press Enter.
+-- Opens a whisper to the player we're finding for, with the map pin and the item's link.
+-- Nothing is sent until they press Enter. An item the client hasn't loaded yet has no link:
+-- it is loaded first, and after LINK_WAIT seconds without it the name is used instead.
+-- Only the latest share opens a whisper.
+local LINK_WAIT = 1
+local shareToken = 0
+
 local function share(v, itemID, itemName)
     local pin = C_Map.GetUserWaypointHyperlink()
     if not pin then return end
+    local who = forPlayer.name
+    shareToken = shareToken + 1
+    local token = shareToken
+    local function open(itemLink)
+        if token ~= shareToken then return end
+        shareToken = shareToken + 1 -- done: the other path (load or timeout) does nothing
+        local text = ("%s sells %s here: %s"):format(v.name or "A vendor", itemLink or itemName or "it", pin)
+        ChatFrameUtil.SendTellWithMessage(who, text)
+    end
     local _, itemLink = C_Item.GetItemInfo(itemID)
-    local text = ("%s sells %s here: %s"):format(v.name or "A vendor", itemLink or itemName or "it", pin)
-    ChatFrameUtil.SendTellWithMessage(forPlayer.name, text)
+    if itemLink then return open(itemLink) end
+    local item = Item:CreateFromItemID(itemID)
+    item:ContinueOnItemLoad(function() open(item:GetItemLink()) end)
+    C_Timer.After(LINK_WAIT, function() open(nil) end)
 end
 
 local function setWaypoint(v, itemID, itemName)
