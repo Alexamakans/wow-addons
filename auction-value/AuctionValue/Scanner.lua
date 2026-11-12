@@ -98,6 +98,12 @@ local function summarize(s, cutShort)
     end, SAVE_CHUNK)
 end
 
+-- The item's name from its link ("[Sword of the Bear]"), kept for the search window.
+local function addName(key, link)
+    local name = link:match("%[(.-)%]")
+    if name and not ns.db:Name(key) then ns.db:SetName(key, name) end
+end
+
 local function addAuction(s, key, unit, qty)
     local list = s.lists[key]
     if not list then
@@ -115,8 +121,10 @@ local function relink(s)
     chunked(s, 1, #pending, function(n)
         if s.phase ~= "relink" then return end
         local p = pending[n]
-        local key = ns.Key.FromLink(C_AuctionHouse.GetReplicateItemLink(p.index))
+        local link = C_AuctionHouse.GetReplicateItemLink(p.index)
+        local key = ns.Key.FromLink(link)
         if key then
+            addName(key, link)
             addAuction(s, key, p.unit, p.qty)
             p.done = true
         end
@@ -160,8 +168,10 @@ local function read(s)
         s.percent = math.floor((i + 1) / n * 100)
         if not buyout or buyout <= 0 or not count or count <= 0 or not itemID then return end
         local unit = math.floor(buyout / count + 0.5)
-        local key = ns.Key.FromLink(C_AuctionHouse.GetReplicateItemLink(i))
+        local link = C_AuctionHouse.GetReplicateItemLink(i)
+        local key = ns.Key.FromLink(link)
         if key then
+            addName(key, link)
             addAuction(s, key, unit, count)
         else
             s.pending[#s.pending + 1] = { index = i, itemID = itemID, unit = unit, qty = count }

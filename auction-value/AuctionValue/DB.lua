@@ -1,7 +1,7 @@
 -- The price store: per realm+faction group, per item, the current snapshot and
 -- one summary per day for the last 7 days. Pure Lua; callers pass the time.
 --
---   data.version, data.vendor[itemID] = copper,
+--   data.version, data.vendor[itemID] = copper, data.names[key] = item name (any group),
 --   data.groups[group] = { lastScan, lastScanRequest, items = {
 --       [key] = { cur = {l,m,h,q,t}, seen = {l,q,t}, days = { [day] = {l,m,h,q} } } } }
 local _, ns = ...
@@ -19,6 +19,7 @@ function DB.New(data)
     data.version = 1
     data.vendor = data.vendor or {}
     data.groups = data.groups or {}
+    data.names = data.names or {}
     return setmetatable({ data = data }, DB)
 end
 
@@ -66,6 +67,19 @@ function DB:RecordSeen(name, key, low, qty, t)
     item.seen = { l = low, q = qty, t = t }
 end
 
+function DB:SetName(key, name)
+    if key and name and name ~= "" then self.data.names[key] = name end
+end
+function DB:Name(key) return self.data.names[key] end
+
+-- Every item key the group has data for.
+function DB:Keys(name)
+    local g = self.data.groups[name]
+    local out = {}
+    for key in pairs(g and g.items or {}) do out[#out + 1] = key end
+    return out
+end
+
 function DB:SetVendor(itemID, unit) self.data.vendor[itemID] = unit end
 function DB:Vendor(itemID) return self.data.vendor[itemID] end
 
@@ -105,9 +119,11 @@ function DB:Week(name, key, now)
     return { l = l / n, m = m / n, h = h / n, n = n }
 end
 
--- Drops days and records older than 7 days, then items left empty.
+-- Drops days and records older than 7 days, then items left empty, then the names of
+-- items no group has any more.
 function DB:Prune(now)
     local today, cutoff = dayOf(now), now - KEEP * DAY
+    local kept = {}
     for _, g in pairs(self.data.groups) do
         for key, item in pairs(g.items) do
             item.days = item.days or {}
@@ -116,8 +132,13 @@ function DB:Prune(now)
             if item.seen and item.seen.t < cutoff then item.seen = nil end
             if not item.cur and not item.seen and next(item.days) == nil then
                 g.items[key] = nil
+            else
+                kept[key] = true
             end
         end
+    end
+    for key in pairs(self.data.names) do
+        if not kept[key] then self.data.names[key] = nil end
     end
 end
 

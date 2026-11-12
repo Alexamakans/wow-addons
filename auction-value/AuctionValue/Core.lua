@@ -3,7 +3,7 @@
 local _, ns = ...
 ns.COLOR = "ffd23f"
 
-ns.DEFAULTS = { autoScan = true }
+ns.DEFAULTS = { autoScan = true, windowPoint = "CENTER", windowX = 0, windowY = 0 }
 
 ns.Now = time
 

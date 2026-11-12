@@ -12,7 +12,9 @@ Stats.lua
 DB.lua
 Price.lua
 API.lua
+Search.lua
 Scanner.lua
 Vendor.lua
 Options.lua
+Window.lua
 Commands.lua

@@ -65,6 +65,7 @@ local function client(saved)
         GetCursorPosition = function() return 100, 100 end,
         C_Minimap = { GetNumTrackingTypes = function() return 0 end },
         SlashCmdList = {},
+        UISpecialFrames = {}, -- a real list: inserting into the shared magic stub leaks into other addons
         C_Timer = { After = function() end, NewTicker = function() return magic end },
         Settings = {
             VarType = { Boolean = "boolean", Number = "number", String = "string" },

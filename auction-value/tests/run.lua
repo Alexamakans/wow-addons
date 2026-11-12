@@ -100,5 +100,34 @@ test("api: price by item id or key, unit cost prefers cheaper vendor", function(
     eq(calls, 1)
 end)
 
+test("db: item names are kept while the item is, and keys list a group's items", function()
+    local ns = loadModules("DB")
+    local db = ns.DB.New({})
+    db:RecordScan("g", { ["7"] = { l = 1, m = 1, h = 1, q = 1 }, ["9:5"] = { l = 2, m = 2, h = 2, q = 1 } }, NOW)
+    db:SetName("7", "Linen Cloth"); db:SetName("9:5", "Sword of the Bear"); db:SetName("8", "Gone")
+    eq(db:Name("9:5"), "Sword of the Bear")
+    local keys = db:Keys("g")
+    table.sort(keys)
+    eq(#keys, 2); eq(keys[1], "7"); eq(keys[2], "9:5")
+    eq(#db:Keys("other"), 0)
+    db:Prune(NOW)
+    eq(db:Name("8"), nil); eq(db:Name("7"), "Linen Cloth")
+end)
+
+test("search: ranked rows with prices; unknown names fall back to the item ID", function()
+    CreateFrame = CreateFrame or function() return { RegisterEvent = function() end, SetScript = function() end } end
+    local ns = loadModules("Common", "Key", "Stats", "DB", "Price", "Search")
+    local db = ns.DB.New({})
+    db:RecordScan("g", { ["1"] = { l = 10, m = 20, h = 30, q = 5 }, ["2"] = { l = 1, m = 2, h = 3, q = 1 },
+        ["3"] = { l = 5, m = 5, h = 5, q = 1 } }, NOW)
+    local names = { ["1"] = "Wool Cloth", ["2"] = "Linen Cloth" }
+    local function nameOf(key) return names[key] end
+    local rows = ns.Search.Rows(db, "g", "cloth", nameOf, NOW)
+    eq(#rows, 2); eq(rows[1].name, "Linen Cloth"); eq(rows[2].name, "Wool Cloth")
+    eq(rows[2].low, 10); eq(rows[2].med, 20); eq(rows[2].week, 20); eq(rows[2].itemID, 1)
+    local all = ns.Search.Rows(db, "g", "", nameOf, NOW)
+    eq(#all, 3); eq(all[3].name, "item:3"); eq(all[3].unnamed, true)
+end)
+
 print(("%d passed, %d failures"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

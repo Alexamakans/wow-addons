@@ -1,6 +1,6 @@
 # AuctionValue
 
-A World of Warcraft: Forever addon (interface 16001) that records auction house prices from your own scans and vendor buy prices. It has no tooltip or crafting window of its own: the tooltip lines live in the **AuctionTooltip** addon and the profession window costs in **CraftPlanner**. Both read the data through `AuctionValueAPI`.
+A World of Warcraft: Forever addon (interface 16001) that records auction house prices from your own scans and vendor buy prices. It has a search window of its own; the tooltip lines live in the **AuctionTooltip** addon and the profession window costs in **CraftPlanner**. Both read the data through `AuctionValueAPI`.
 
 ## What it records
 
@@ -18,6 +18,17 @@ Prices are grouped by realm ID plus faction, so each realm and faction has its o
 - **7-day** figures are the average of the daily values over the days that have data, out of the last seven. The tooltip shows how many days that was, like "(3d)".
 - **none listed** means the latest full scan did not see the item.
 - A `?` means there is no value for that figure.
+
+## Search window
+
+`/av`, or `/av <text>` to open it with a search. It works like GlobalInventory's and VendorFinder's windows.
+
+- It lists every item with auction data for this realm and faction, by name. Typing narrows it down with the same fuzzy matching (exact, prefix, word start, substring, subsequence), best match first.
+- Each row shows the current **Low** and **Median** and the **7-day median**. "none listed" means the latest full scan didn't see the item.
+- Hover an item for its tooltip (with AuctionTooltip's price lines when that addon is on). Shift-click links it.
+- The footer counts the items listed and says when the last full scan was.
+- Names are saved from the auctions a scan reads. Items scanned before this version get their names from the game as it loads them, so they show up a moment after the window opens. Until then they're listed as `item:<id>` at the bottom, and only when the search box is empty.
+- Esc closes it; drag the title to move it.
 
 ## AuctionValueAPI
 
@@ -49,7 +60,9 @@ Esc → Options → AddOns → **AuctionValue**.
 
 | Command | Effect |
 |---|---|
-| `/av` (`/auctionvalue`) | Open the options |
+| `/av` (`/auctionvalue`) | Open/close the search window |
+| `/av <text>` | Open the search window with a search for `<text>` |
+| `/av options` | Open the options |
 | `/av scan` | Start a full scan (only at the auction house, and only when the cooldown is over) |
 
 ## Tests
