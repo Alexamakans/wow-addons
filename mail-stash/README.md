@@ -50,13 +50,14 @@ Esc → Options → AddOns → MailStash:
 3. After Send, the next mail loads (recipient, subject and items) and isn't wiped by the game's own reset; To: doesn't keep the keyboard focus.
 4. **Send the next mail by itself** works (the game may require a click for every mail). If it doesn't, remove the option.
 5. Recipients with surnames (`<first> <last>`) arrive, and mailing your own alt doesn't bring up the "send to a stranger?" confirmation. Declining that confirmation shows "failed" at once.
-6. Conjured items are left out (read from the "Conjured Item" tooltip line); refundable ones are kept as "refundable" (`GetContainerItemPurchaseInfo().refundSeconds`). Any other item the game won't mail is skipped, and the run carries on.
-7. Typing in To:, picking a name from the arrow, clicking an attachment, or right-clicking a bag item stops the run. The addon's own fills don't.
-8. The panel docks cleanly next to the mailbox with Mail items in its button bar, and the Send Mail tab looks untouched.
-9. Typed gold or a C.O.D. amount is cleared, and Send Money selected, when a run starts.
-10. The keep categories and tool item IDs catch what they should (class reagents are Miscellaneous → Reagent on Forever).
-11. All 12 attachments land when attached in one go. Items still locked in the bag are waited for, up to about 3 seconds; a reload waits for locked bag slots, up to about 3 seconds. A refused item shows a red error and ends up under Kept as "can't be mailed". If a stack neither attaches nor stays in its slot, or never arrives, the run stops and never retries.
-12. Whether the game fires `MAIL_FAILED` for a refused attachment. Either way the run should carry on, because only a failure while sending ends it.
+6. With CraftPlanner installed, queued and requested reagents show under Kept as "queued for crafting" / "requested by First Last", and only enough stacks are held to cover the amount. Changing the queue while the mailbox is open updates the list, but not during a run.
+7. Conjured items are left out (read from the "Conjured Item" tooltip line); refundable ones are kept as "refundable" (`GetContainerItemPurchaseInfo().refundSeconds`). Any other item the game won't mail is skipped, and the run carries on.
+8. Typing in To:, picking a name from the arrow, clicking an attachment, or right-clicking a bag item stops the run. The addon's own fills don't.
+9. The panel docks cleanly next to the mailbox with Mail items in its button bar, and the Send Mail tab looks untouched.
+10. Typed gold or a C.O.D. amount is cleared, and Send Money selected, when a run starts.
+11. The keep categories and tool item IDs catch what they should (class reagents are Miscellaneous → Reagent on Forever).
+12. All 12 attachments land when attached in one go. Items still locked in the bag are waited for, up to about 3 seconds; a reload waits for locked bag slots, up to about 3 seconds. A refused item shows a red error and ends up under Kept as "can't be mailed". If a stack neither attaches nor stays in its slot, or never arrives, the run stops and never retries.
+13. Whether the game fires `MAIL_FAILED` for a refused attachment. Either way the run should carry on, because only a failure while sending ends it.
 
 ## Install
 

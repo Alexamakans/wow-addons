@@ -458,11 +458,26 @@ ns.OnLoaded(function()
     end
 end)
 
--- The craft queue changed: re-plan like a list edit (Refresh does not call back into it).
+-- A stable text for a reserved set, to tell whether it changed.
+local function signature(reserved)
+    local parts = {}
+    for id, r in pairs(reserved) do parts[#parts + 1] = ("%d:%d:%s"):format(id, r.count, r.reason) end
+    table.sort(parts)
+    return table.concat(parts, "|")
+end
+
+-- The craft queue changed: re-plan, but only between runs and only if what it
+-- reserves differs. Attaching moves bags, which makes CraftPlanner recompute and
+-- call back; acting on that mid-run would reload the mail again and again.
+local lastReserved = ""
 ns.OnLoaded(function()
     if CraftPlannerAPI and CraftPlannerAPI.OnChange then
         CraftPlannerAPI.OnChange(function()
-            if SendMailFrame and SendMailFrame:IsVisible() then Run:Refresh() end
+            if Run.active or not (SendMailFrame and SendMailFrame:IsVisible()) then return end
+            local sig = signature(Run.Reserved())
+            if sig == lastReserved then return end
+            lastReserved = sig
+            Run:Refresh()
         end)
     end
 end)
