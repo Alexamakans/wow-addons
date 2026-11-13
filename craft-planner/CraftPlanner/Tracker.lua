@@ -20,22 +20,6 @@ local function color(name, r, g, b)
     return r, g, b
 end
 
--- Item names -----------------------------------------------------------------------------
-
--- Each item is requested once; a redraw follows only the load result of a requested item.
-local requested, pendingItems = {}, {}
-
-local function itemName(itemID)
-    local name = C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID)
-    if name then return name end
-    if not requested[itemID] and C_Item.RequestLoadItemDataByID then
-        requested[itemID] = true
-        pendingItems[itemID] = true
-        C_Item.RequestLoadItemDataByID(itemID)
-    end
-    return "item:" .. itemID
-end
-
 local function recipeName(recipeID)
     local info = C_TradeSkillUI and C_TradeSkillUI.GetRecipeInfo and C_TradeSkillUI.GetRecipeInfo(recipeID)
     return info and info.name
@@ -144,7 +128,7 @@ local function build()
     end
 
     for _, e in ipairs(mine.entries) do
-        local name = (e.output and itemName(e.output)) or recipeName(e.recipeID) or ("recipe:" .. e.recipeID)
+        local name = (e.output and ns.ItemName(e.output, Tracker.Redraw)) or recipeName(e.recipeID) or ("recipe:" .. e.recipeID)
         add({ kind = "block", text = name .. " ×" .. e.remaining, recipeID = e.recipeID,
               name = name, remaining = e.remaining })
     end
@@ -153,17 +137,17 @@ local function build()
     for _, c in ipairs(mine.crafts) do
         if c.forGuid == me or c.forGuid == nil then own[#own + 1] = c else others[#others + 1] = c end
     end
-    group("To craft", own, function(c) return { kind = "line", text = itemName(c.itemID) .. " ×" .. c.crafts } end)
+    group("To craft", own, function(c) return { kind = "line", text = ns.ItemName(c.itemID, Tracker.Redraw) .. " ×" .. c.crafts } end)
     group("To collect", mine.collect, function(c)
-        return { kind = "line", text = itemName(c.itemID) .. " ×" .. c.count .. " (" .. (c.where == "bank" and "bank" or "mailbox") .. ")" }
+        return { kind = "line", text = ns.ItemName(c.itemID, Tracker.Redraw) .. " ×" .. c.count .. " (" .. (c.where == "bank" and "bank" or "mailbox") .. ")" }
     end)
     group("Requested", mine.requests, function(r)
-        return { kind = "line", text = itemName(r.itemID) .. " ×" .. r.count .. " from " .. who(r.from) .. (r.crafted and " (crafts)" or "") }
+        return { kind = "line", text = ns.ItemName(r.itemID, Tracker.Redraw) .. " ×" .. r.count .. " from " .. who(r.from) .. (r.crafted and " (crafts)" or "") }
     end)
     group("To buy", mine.buys, function(b)
         local it = mine.items[b.itemID] or {}
         local have, need = it.have or 0, it.need or b.count
-        return { kind = "line", text = itemName(b.itemID) .. " " .. have .. "/" .. need, done = have >= need }
+        return { kind = "line", text = ns.ItemName(b.itemID, Tracker.Redraw) .. " " .. have .. "/" .. need, done = have >= need }
     end)
 
     local sends = {}
@@ -174,10 +158,10 @@ local function build()
         return a.itemID < b.itemID
     end)
     group("To send", sends, function(s)
-        return { kind = "line", text = itemName(s.itemID) .. " ×" .. s.count .. " → " .. who(s.to) .. ((s.bank or 0) > 0 and " (bank)" or "") }
+        return { kind = "line", text = ns.ItemName(s.itemID, Tracker.Redraw) .. " ×" .. s.count .. " → " .. who(s.to) .. ((s.bank or 0) > 0 and " (bank)" or "") }
     end)
     group("To craft for others", others, function(c)
-        return { kind = "line", text = itemName(c.itemID) .. " ×" .. c.crafts .. " for " .. who(c.forGuid) }
+        return { kind = "line", text = ns.ItemName(c.itemID, Tracker.Redraw) .. " ×" .. c.crafts .. " for " .. who(c.forGuid) }
     end)
     return list
 end
@@ -290,11 +274,5 @@ ns.OnRefresh(Tracker.Redraw)
 
 ns.OnLoaded(function()
     ns.State.OnChange(Tracker.Redraw)
-    ns.On("ITEM_DATA_LOAD_RESULT", function(itemID)
-        if pendingItems[itemID] then
-            pendingItems[itemID] = nil
-            Tracker.Redraw()
-        end
-    end)
     Tracker.Redraw()
 end)

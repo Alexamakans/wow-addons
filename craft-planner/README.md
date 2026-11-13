@@ -25,6 +25,10 @@ A breadcrumb bar (`Name ×N › Name ×N`) appears at the top of the recipe pane
 
 A pinned "Craft Queue" tracker under the objective tracker (its own frame, so the objective tracker is not tainted), toggled in Options. It lists one block per queued recipe (`Item ×remaining`; left-click opens the recipe if this character knows it, right-click offers Change amount... and Remove) and the groups To craft, To collect, Requested, To buy (`have/need`), To send (by recipient) and To craft for others. Empty groups are hidden; the frame hides when nothing is listed. The arrow in the header collapses it.
 
+## Auction house buy panel
+
+While the auction house is open and this character still has things to buy, a "Craft Queue" panel docks to its right. Each row shows the icon, name, `×count still needed` and the exact cost (`?` if unpriced); a red "only N listed" line appears when the auction house has fewer than needed. Clicking a row opens that item's buy page (commodities get the needed quantity filled in; for other items the row stays highlighted so the count stays visible). **Next** opens the first row that is not the current one and is disabled when none is left. Purchases arrive by mail, so rows count down once GlobalInventory sees the mail.
+
 ## Options and commands
 
 `/cp` or Esc > Options > AddOns > CraftPlanner:
@@ -91,3 +95,4 @@ This has only been checked offline. Things to check in game:
 32. Add to queue while Blizzard's craft box shows 0 (no reagents): the box defaults to the planned amount, takes 1-9999 with no bag limit, and the wheel steps by 1.
 33. Tree sub-rows read `have/need (+x) Name`: red when have is below need, white otherwise, cut with "…" rather than wrapped.
 34. Tracker (untested in game): position under the objective tracker (and its default spot when that is hidden), the module-header look, collapse, right-click menu (Change amount..., Remove), left-click opening the recipe, live count-down on buy/mail/craft, the alt view, item names filling in after loading, and the Options checkbox showing/hiding it.
+35. AH buy panel (untested in game): the docking and look beside the auction house, `SelectBrowseResult` with a hand-made `{itemKey, minPrice = 0}` result, the quantity fill for commodities (on the first `COMMODITY_SEARCH_RESULTS_UPDATED`), the item list for non-commodities, the Next order, and the count-down after Buy Now once the mail arrives.
