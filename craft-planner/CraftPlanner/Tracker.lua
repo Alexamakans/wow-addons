@@ -1,5 +1,5 @@
 -- Tracker: the pinned craft queue tracker. Our own frame (a module inside
--- ObjectiveTrackerFrame would taint it), anchored under the objective tracker and styled
+-- ObjectiveTrackerFrame would taint it), anchored under the tracker's last shown module and styled
 -- like its modules. It lists this character's queue entries and what they still need.
 -- It only reads State; State.OnChange listeners redraw and never call ns.Refresh.
 local _, ns = ...
@@ -224,16 +224,51 @@ local function create()
     registerPopup()
 end
 
+-- The lowest module the objective tracker is showing. ObjectiveTrackerFrame itself keeps
+-- its Edit Mode height, so its bottom edge can sit far below (or above) the last quest.
+local function lastModule(ot)
+    local last
+    for _, m in ipairs(ot.modules or {}) do
+        if m:IsShown() and (m.GetContentsHeight and m:GetContentsHeight() or 0) > 0 then last = m end
+    end
+    return last
+end
+
 local function anchor(width)
     frame:ClearAllPoints()
+    frame:SetWidth(width)
     local ot = ObjectiveTrackerFrame
-    if ot and ot:IsShown() and ot:GetHeight() > 1 then
-        frame:SetPoint("TOPLEFT", ot, "BOTTOMLEFT", 0, -10)
-        frame:SetWidth(width)
-    else
+    if not (ot and ot:IsShown()) then
         frame:SetPoint(unpack(DEFAULT_POINT))
-        frame:SetWidth(width)
+        return
     end
+    local m = lastModule(ot)
+    if m then
+        frame:SetPoint("TOPLEFT", m, "BOTTOMLEFT", 0, -(ot.moduleSpacing or 10))
+    elseif ot.Header and ot.Header:IsShown() then
+        -- Collapsed or empty: right under "All Objectives".
+        frame:SetPoint("TOPLEFT", ot.Header, "BOTTOMLEFT", 0, -10)
+    else
+        frame:SetPoint("TOPLEFT", ot, "TOPLEFT", 0, -38)
+    end
+end
+
+-- Re-anchors (without a full redraw) whenever the objective tracker lays itself out again.
+-- Its dirty updates call a closure over the original Update, so hook what every layout
+-- touches instead: it re-points its background to the last module, or hides it.
+local function hookObjectiveTracker()
+    local ot = ObjectiveTrackerFrame
+    if not ot or Tracker.hooked then return end
+    Tracker.hooked = true
+    local function reanchor()
+        if frame and frame:IsShown() then anchor(frame:GetWidth()) end
+    end
+    if ot.NineSlice then
+        hooksecurefunc(ot.NineSlice, "SetPoint", reanchor)
+        ot.NineSlice:HookScript("OnHide", reanchor)
+    end
+    ot:HookScript("OnShow", reanchor)
+    ot:HookScript("OnHide", reanchor)
 end
 
 function Tracker.Redraw()
@@ -293,6 +328,7 @@ end
 ns.OnRefresh(Tracker.Redraw)
 
 ns.OnLoaded(function()
+    hookObjectiveTracker()
     ns.State.OnChange(Tracker.Redraw)
     Tracker.Redraw()
 end)

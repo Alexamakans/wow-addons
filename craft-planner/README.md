@@ -23,7 +23,7 @@ A breadcrumb bar (`Name ×N › Name ×N`) appears at the top of the recipe pane
 
 ## Craft queue tracker
 
-A pinned "Craft Queue" tracker under the objective tracker (its own frame, so the objective tracker is not tainted), toggled in Options. It lists one block per queued recipe (`Item ×remaining`; left-click opens the recipe if this character knows it, right-click offers Change amount... and Remove) and the groups To craft, To collect, Requested, To buy (`have/need`), To send (by recipient) and To craft for others. Empty groups are hidden; the frame hides when nothing is listed. The arrow in the header collapses it.
+A pinned "Craft Queue" tracker under the objective tracker's last shown section (its own frame, so the objective tracker is not tainted), toggled in Options. It lists one block per queued recipe (`Item ×remaining`; left-click opens the recipe if this character knows it, right-click offers Change amount... and Remove) and the groups To craft, To collect, Requested, To buy (`have/need`), To send (by recipient) and To craft for others. Empty groups are hidden; the frame hides when nothing is listed. The arrow in the header collapses it.
 
 ## Auction house buy panel
 
@@ -96,5 +96,5 @@ This has only been checked offline. Things to check in game:
 33. Tree sub-rows read `have/need (+x) Name`: red when have is below need, white otherwise, cut with "…" rather than wrapped.
 34. Tracker (untested in game): position under the objective tracker (and its default spot when that is hidden), the module-header look, collapse, right-click menu (Change amount..., Remove), left-click opening the recipe, live count-down on buy/mail/craft, the alt view, item names filling in after loading, and the Options checkbox showing/hiding it.
 35. AH buy panel (untested in game): the docking and look beside the auction house, `SelectBrowseResult` with a hand-made `{itemKey, minPrice = 0}` result, the quantity fill for commodities (via `CommoditiesQuantitySelectionChanged`, on the commodity search results), the item list for non-commodities, the Next order, and the count-down after Buy Now once the mail arrives.
-36. The tracker sits right under the quest tracker. ObjectiveTrackerFrame may be sized by Edit Mode rather than by its content, which would leave a gap or an overlap.
+36. The tracker sits right under the last section the objective tracker shows (Quests, Achievements, ...), following it as quests are added, removed or collapsed, and under "All Objectives" when everything is collapsed. It follows the tracker's layout by hooking its background's `SetPoint` and show/hide; no taint from those hooks.
 37. No taint or "action blocked" on Buy Now after pressing Next or clicking a row in the AH buy panel.
