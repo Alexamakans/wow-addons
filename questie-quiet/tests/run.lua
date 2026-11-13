@@ -8,6 +8,9 @@ end
 local ns = {}
 _G.C_Timer = { After = function() end }
 _G.ChatFrameUtil = { AddMessageEventFilter = function() end }
+_G.CreateFrame = function()
+    return { Hide = function() end, SetScript = function() end, RegisterEvent = function() end }
+end
 assert(loadfile("QuestieQuiet/Core.lua"))("QuestieQuiet", ns)
 
 test("announcements are matched in every form Questie sends", function()
@@ -30,6 +33,13 @@ test("other messages are left alone", function()
         assert(not ns.IsAnnouncement(msg), msg)
     end
     assert(not ns.IsAnnouncement(nil))
+end)
+
+test("chat bubbles with the marker drawn as an icon are matched", function()
+    assert(ns.IsBubbleAnnouncement("|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:0|t Questie: Picked up [A Letter]"))
+    assert(ns.IsBubbleAnnouncement("{rt1} Questie: Picked up [A Letter]"))
+    assert(not ns.IsBubbleAnnouncement("|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:0|t pull on star"))
+    assert(not ns.IsBubbleAnnouncement("anyone using Questie: is it good?"))
 end)
 
 print(("%d passed, %d failed"):format(passed, failed))
