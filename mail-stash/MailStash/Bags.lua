@@ -44,6 +44,12 @@ function Bags.IDs()
     return ids
 end
 
+-- A name that wasn't loaded when the bags were read: redraw the preview, which re-reads
+-- them while no run is under way (a run's own plan is left alone).
+local function nameLoaded()
+    if ns.Panel and ns.Panel:IsShown() and not (ns.Run and ns.Run.active) then ns.Panel:Refresh() end
+end
+
 function Bags.Read()
     local stacks = {}
     for _, bag in ipairs(Bags.IDs()) do
@@ -55,8 +61,7 @@ function Bags.Read()
                     stacks[#stacks + 1] = {
                         bag = bag, slot = slot, id = info.itemID, count = info.stackCount or 1,
                         classID = classID, subClassID = subClassID,
-                        name = C_Item.GetItemNameByID(info.itemID)
-                            or (info.hyperlink and info.hyperlink:match("%[(.-)%]")) or ("item " .. info.itemID),
+                        name = ns.ItemName(info.itemID, nameLoaded) or ("item " .. info.itemID),
                         icon = info.iconFileID or icon,
                         quality = info.quality,
                         refundable = isRefundable(bag, slot),

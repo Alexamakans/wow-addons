@@ -204,6 +204,82 @@ frame:SetScript("OnEvent", function(_, event, ...)
     for _, fn in ipairs(handlers[event]) do xpcall(fn, report, ...) end
 end)
 
+-- Item names ------------------------------------------------------------------
+
+-- On Forever most item names aren't in the client's files: they load from the server
+-- when asked for. An item with a base record but no name record (unreleased items,
+-- e.g. Season of Discovery recipe outputs) is answered with a failure every time, and
+-- an ID with no record at all is never answered.
+--
+-- ns.ItemName(itemID, onLoaded): the item's name, or nil while it isn't loaded. A
+-- missing name is requested (again only after ITEM_RETRY seconds without an answer, or
+-- once loaded data was evicted). When it arrives, onLoaded(itemIDs) is called on the
+-- next frame, once per function however many arrived: itemIDs lists them. An item
+-- the client can't name is not asked for again this session and never calls back.
+local ITEM_RETRY = 10
+local itemAsked = {}   -- itemID -> GetTime() of the last request still unanswered
+local itemDead = {}    -- itemID -> true: the client can't name it
+local itemWaiting = {} -- itemID -> { [fn] = true }
+local itemReady = {}   -- fn -> { itemID, ... } to call back on the next frame
+local itemFlushing, itemListening = false, false
+
+local function itemFlush()
+    itemFlushing = false
+    local ready = itemReady
+    itemReady = {}
+    local report = geterrorhandler and geterrorhandler() or print
+    for fn, ids in pairs(ready) do xpcall(fn, report, ids) end
+end
+
+local function knownName(itemID)
+    local name = C_Item.GetItemNameByID(itemID)
+    if name and name ~= "" then return name end
+end
+
+local function itemArrived(itemID, success)
+    if ns.IsSecret(itemID) or ns.IsSecret(success) then return end
+    if not (itemAsked[itemID] or itemWaiting[itemID]) then return end
+    if knownName(itemID) then
+        for fn in pairs(itemWaiting[itemID] or {}) do
+            local ids = itemReady[fn] or {}
+            itemReady[fn] = ids
+            ids[#ids + 1] = itemID
+        end
+        itemAsked[itemID], itemWaiting[itemID] = nil, nil
+        if not itemFlushing and next(itemReady) then
+            itemFlushing = true
+            C_Timer.After(0, itemFlush)
+        end
+    elseif success == false then
+        itemDead[itemID], itemAsked[itemID], itemWaiting[itemID] = true, nil, nil
+    end
+end
+
+function ns.ItemName(itemID, onLoaded)
+    if not itemID then return nil end
+    local name = knownName(itemID)
+    if name or itemDead[itemID] then return name end
+    if not C_Item.GetItemInfoInstant(itemID) then -- no such item on this client
+        itemDead[itemID] = true
+        return nil
+    end
+    if not itemListening then
+        itemListening = true
+        ns.On("ITEM_DATA_LOAD_RESULT", itemArrived)
+        ns.On("GET_ITEM_INFO_RECEIVED", itemArrived)
+    end
+    if onLoaded then
+        itemWaiting[itemID] = itemWaiting[itemID] or {}
+        itemWaiting[itemID][onLoaded] = true
+    end
+    local now = GetTime()
+    if not itemAsked[itemID] or now - itemAsked[itemID] >= ITEM_RETRY then
+        itemAsked[itemID] = now
+        C_Item.RequestLoadItemDataByID(itemID)
+    end
+    return nil
+end
+
 -- Settings --------------------------------------------------------------------
 
 local onLoaded = {}

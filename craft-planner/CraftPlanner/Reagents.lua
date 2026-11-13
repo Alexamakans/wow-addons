@@ -79,16 +79,9 @@ local function priceText(node)
     return ("%s × %s = %s"):format(Reagents.Amount(node.amount), money(node.unit), money(node.cost))
 end
 
--- Item names load asynchronously; a missing one is requested and the window redrawn when it arrives.
-local pendingItems = {}
-
+-- Item names load asynchronously; the window is redrawn when a missing one arrives.
 local function itemName(itemID)
-    local name = itemID and C_Item.GetItemNameByID(itemID)
-    if not name and itemID then
-        pendingItems[itemID] = true
-        C_Item.RequestLoadItemDataByID(itemID)
-    end
-    return name or "?"
+    return ns.ItemName(itemID, ns.Refresh) or "?"
 end
 
 local function recipeName(recipe)
@@ -864,9 +857,3 @@ end)
 
 ns.On("BAG_UPDATE_DELAYED", ns.Refresh)
 
-ns.On("ITEM_DATA_LOAD_RESULT", function(itemID)
-    if pendingItems[itemID] then
-        pendingItems[itemID] = nil
-        ns.Refresh()
-    end
-end)

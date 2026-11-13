@@ -164,15 +164,13 @@ local function initRow(row, data)
     row.count:SetText(data.right or "")
 end
 
--- Item names that weren't loaded at the last draw: the panel redraws when one arrives.
-local waitingNames = {}
+-- An item's name, or "item <id>" until it loads: the panel redraws then.
+local function nameLoaded()
+    if frame and frame:IsShown() then Panel:Refresh() end
+end
 
 local function itemName(id)
-    local name = C_Item.GetItemNameByID(id)
-    if name then return name end
-    waitingNames[id] = true
-    if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
-    return "item " .. id
+    return ns.ItemName(id, nameLoaded) or ("item " .. id)
 end
 
 -- The Requested section: what the craft queue asked this character to send, by
@@ -389,7 +387,6 @@ function Panel:Refresh()
     if not frame or not frame:IsShown() then return end
     local plan = ns.Run:CurrentPlan()
     local req = ns.Run:CurrentPlan("requested")
-    waitingNames = {}
     refreshButtons(plan, req)
     local items = 0
     for _, d in ipairs(plan.dests) do
@@ -420,10 +417,6 @@ ns.Run.OnChange(function() Panel:Refresh() end)
 -- Bags change while no run is under way: show the fresh plan.
 ns.On("BAG_UPDATE_DELAYED", function()
     if frame and frame:IsShown() and not ns.Run.active then Panel:Refresh() end
-end)
--- A name the Requested section was waiting for has loaded.
-ns.On("ITEM_DATA_LOAD_RESULT", function(itemID)
-    if waitingNames[itemID] and frame and frame:IsShown() then Panel:Refresh() end
 end)
 -- The craft queue changed: redraw the Requested section (the run's own re-plan is in Run.lua).
 ns.OnLoaded(function()

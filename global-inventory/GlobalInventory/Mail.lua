@@ -9,8 +9,9 @@ local open = false
 local pending
 
 local function recordItem(id, name, quality, icon, link)
+    local linkName = link and link:match("%[(.-)%]")
     ns.store:SetItemInfo(id, {
-        name = (link and link:match("%[(.-)%]")) or name,
+        name = (linkName ~= "" and linkName) or name,
         quality = quality,
         icon = icon,
         link = link,

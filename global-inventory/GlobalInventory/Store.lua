@@ -252,7 +252,8 @@ function Store:SetItemInfo(itemID, info)
     local cur = self.data.items[itemID]
     if not cur then cur = {}; self.data.items[itemID] = cur end
     for _, key in ipairs({ "name", "quality", "icon", "link" }) do
-        if info and info[key] ~= nil then cur[key] = info[key] end
+        -- An empty name is a link read before the item loaded ("[]"): keep the known one.
+        if info and info[key] ~= nil and not (key == "name" and info[key] == "") then cur[key] = info[key] end
     end
     self:_changed()
 end

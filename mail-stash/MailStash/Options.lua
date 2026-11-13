@@ -3,7 +3,7 @@
 local _, ns = ...
 
 local function itemName(id)
-    return C_Item.GetItemNameByID(id) or ("item " .. id)
+    return ns.ItemName(id) or ("item " .. id) -- asked for, so the list shows it next time
 end
 
 local function routeLabel(r)

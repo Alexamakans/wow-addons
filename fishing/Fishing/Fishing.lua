@@ -98,7 +98,7 @@ function Fishing.BestLure(rank)
 end
 
 function Fishing.ItemName(id)
-    return C_Item.GetItemNameByID(id) or ("item " .. id)
+    return ns.ItemName(id) or ("item " .. id) -- asked for, so the next update shows it
 end
 
 -- The lure the next press puts on, or nil if it casts.

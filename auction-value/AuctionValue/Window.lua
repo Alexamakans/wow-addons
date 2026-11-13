@@ -14,7 +14,8 @@ local COLUMNS = { { "low", "Low" }, { "med", "Median" }, { "week", "7-day median
 
 local frame, scrollBox, searchBox
 local pending = false
-local requested = {} -- item IDs whose data has been asked for this session
+-- A name that wasn't loaded has arrived: redraw (only while the window is shown).
+local function namesLoaded() Window:QueueRefresh() end
 
 -- "item:<id>:0:0:0:0:0:<suffix>" for a "<id>:<suffix>" key; the plain ID otherwise.
 local function itemString(key)
@@ -30,15 +31,9 @@ local function nameOf(key)
     local saved = ns.db:Name(key)
     if saved then return saved end
     local id = tonumber(key:match("^(%d+)"))
-    local name = id and C_Item.GetItemNameByID(id)
-    if name then
-        if not key:find(":") then ns.db:SetName(key, name) end
-        return name
-    end
-    if id and not requested[id] then
-        requested[id] = true
-        C_Item.RequestLoadItemDataByID(id)
-    end
+    local name = id and ns.ItemName(id, namesLoaded)
+    if name and not key:find(":") then ns.db:SetName(key, name) end
+    return name
 end
 
 local function money(copper)
@@ -235,7 +230,6 @@ function Window:Open(query)
     self:Refresh()
 end
 
-ns.On("GET_ITEM_INFO_RECEIVED", function() Window:QueueRefresh() end)
 ns.OnLoaded(function()
     if AuctionValueAPI then AuctionValueAPI.OnChange(function() Window:QueueRefresh() end) end
 end)

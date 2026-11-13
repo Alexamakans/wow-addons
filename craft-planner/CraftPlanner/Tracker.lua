@@ -20,6 +20,11 @@ local function color(name, r, g, b)
     return r, g, b
 end
 
+-- An item's name, or "item:<id>" until it loads (the tracker is redrawn then).
+local function itemName(itemID)
+    return ns.ItemName(itemID, Tracker.Redraw) or ("item:" .. itemID)
+end
+
 local function recipeName(recipeID)
     local info = C_TradeSkillUI and C_TradeSkillUI.GetRecipeInfo and C_TradeSkillUI.GetRecipeInfo(recipeID)
     return info and info.name
@@ -150,20 +155,20 @@ local function build()
     group("To craft", own, function(c)
         local it = mine.items[c.itemID] or {}
         local have, need = it.have or 0, it.need or 0
-        return { kind = "line", text = ns.ItemName(c.itemID, Tracker.Redraw) .. " " .. have .. "/" .. need .. onAlts(c.itemID, me),
+        return { kind = "line", text = itemName(c.itemID) .. " " .. have .. "/" .. need .. onAlts(c.itemID, me),
                  done = have >= need }
     end)
     group("To collect", mine.collect, function(c)
-        return { kind = "line", text = ns.ItemName(c.itemID, Tracker.Redraw) .. " ×" .. c.count .. " (" .. (c.where == "bank" and "bank" or "mailbox") .. ")" }
+        return { kind = "line", text = itemName(c.itemID) .. " ×" .. c.count .. " (" .. (c.where == "bank" and "bank" or "mailbox") .. ")" }
     end)
     group("Requested", mine.requests, function(r)
-        return { kind = "line", text = ns.ItemName(r.itemID, Tracker.Redraw) .. " ×" .. r.count .. " from " .. who(r.from) .. (r.crafted and " (crafts)" or "") }
+        return { kind = "line", text = itemName(r.itemID) .. " ×" .. r.count .. " from " .. who(r.from) .. (r.crafted and " (crafts)" or "") }
     end)
     group("To buy", mine.buys, function(b)
         local it = mine.items[b.itemID] or {}
         local need = it.need or b.count
         local have = math.max(0, need - b.count)
-        return { kind = "line", text = ns.ItemName(b.itemID, Tracker.Redraw) .. " " .. have .. "/" .. need, done = have >= need }
+        return { kind = "line", text = itemName(b.itemID) .. " " .. have .. "/" .. need, done = have >= need }
     end)
 
     local sends = {}
@@ -178,10 +183,10 @@ local function build()
         if (s.bank or 0) > 0 then where[#where + 1] = "bank" end
         if (s.mail or 0) > 0 then where[#where + 1] = "mailbox" end
         local suffix = #where > 0 and (" (" .. table.concat(where, ", ") .. ")") or ""
-        return { kind = "line", text = ns.ItemName(s.itemID, Tracker.Redraw) .. " ×" .. s.count .. " → " .. who(s.to) .. suffix }
+        return { kind = "line", text = itemName(s.itemID) .. " ×" .. s.count .. " → " .. who(s.to) .. suffix }
     end)
     group("To craft for others", others, function(c)
-        return { kind = "line", text = ns.ItemName(c.itemID, Tracker.Redraw) .. " ×" .. c.crafts .. " for " .. who(c.forGuid) }
+        return { kind = "line", text = itemName(c.itemID) .. " ×" .. c.crafts .. " for " .. who(c.forGuid) }
     end)
     return list
 end

@@ -232,6 +232,64 @@ test("events: a handler that errors doesn't stop the ones after it", function()
     eq(ran, true); eq(tostring(reported):match("boom") ~= nil, true)
 end)
 
+-- A client whose item names load on request: names[id] appears once fire()d.
+local function itemClient()
+    local ns, env, fire = common("Demo", {})
+    local c = { names = {}, requests = {}, queued = {}, now = 0 }
+    env.GetTime = function() return c.now end
+    env.C_Timer = { After = function(_, fn) c.queued[#c.queued + 1] = fn end }
+    env.C_Item = {
+        GetItemNameByID = function(id) return c.loaded and c.loaded[id] end,
+        GetItemInfoInstant = function(id) return c.names[id] ~= nil and id or nil end,
+        RequestLoadItemDataByID = function(id) c.requests[#c.requests + 1] = id end,
+    }
+    c.loaded = {}
+    function c.runFrame()
+        local q = c.queued
+        c.queued = {}
+        for _, fn in ipairs(q) do fn() end
+    end
+    return ns, fire, c
+end
+
+test("item names: a missing name is asked once, and arriving names call back once per frame", function()
+    local ns, fire, c = itemClient()
+    c.names[1], c.names[2] = false, false -- known items, names not loaded
+    local calls = {}
+    local function redraw(ids) calls[#calls + 1] = #ids end
+    eq(ns.ItemName(1, redraw), nil)
+    eq(ns.ItemName(1, redraw), nil)
+    eq(ns.ItemName(2, redraw), nil)
+    eq(#c.requests, 2)
+    c.loaded[1], c.loaded[2] = "Linen Cloth", "Wool Cloth"
+    fire("ITEM_DATA_LOAD_RESULT", 1, true)
+    fire("GET_ITEM_INFO_RECEIVED", 2, true)
+    c.runFrame()
+    eq(#calls, 1); eq(calls[1], 2)
+    eq(ns.ItemName(1, redraw), "Linen Cloth")
+end)
+
+test("item names: an item the client can't name is never asked again; an unanswered one is, later", function()
+    local ns, fire, c = itemClient()
+    c.names[1], c.names[2] = false, false
+    local called = false
+    local function redraw() called = true end
+    ns.ItemName(1, redraw)
+    fire("ITEM_DATA_LOAD_RESULT", 1, false)
+    c.runFrame()
+    eq(called, false)
+    c.now = 100
+    eq(ns.ItemName(1, redraw), nil)
+    eq(#c.requests, 1, "failed item asked again")
+    eq(ns.ItemName(99, redraw), nil)
+    eq(#c.requests, 1, "unknown ID asked for")
+    ns.ItemName(2, redraw)          -- never answered
+    c.now = 105; ns.ItemName(2, redraw)
+    eq(#c.requests, 2)
+    c.now = 111; ns.ItemName(2, redraw)
+    eq(#c.requests, 3, "unanswered item not asked again after the retry delay")
+end)
+
 test("common: TooltipItemLink ignores tooltips that are not whitelisted", function()
     local ns = common("Demo", {})
     eq(ns.TooltipItemLink({ IsForbidden = function() return false end }), nil)

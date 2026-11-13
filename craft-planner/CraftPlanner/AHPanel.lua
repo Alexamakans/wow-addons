@@ -93,7 +93,7 @@ local function initRow(row, buy)
     end
     row.buy = buy
     row.icon:SetTexture(C_Item.GetItemIconByID and C_Item.GetItemIconByID(buy.itemID))
-    row.name:SetText(ns.ItemName(buy.itemID, AHPanel.Redraw))
+    row.name:SetText(ns.ItemName(buy.itemID, AHPanel.Redraw) or ("item:" .. buy.itemID))
     row.need:SetText("×" .. math.floor(buy.count) .. " still needed")
     row.cost:SetText(buy.cost and GetMoneyString(math.floor(buy.cost), true) or "?")
     local short = buy.available and buy.available < buy.count

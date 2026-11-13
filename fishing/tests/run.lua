@@ -37,6 +37,7 @@ local function setup(opts)
         settings = { enabled = true, key = "F", lures = true, autoLoot = true, splashBoost = true },
         state = { cvars = opts.savedCVars or {} },
         IsSecret = function() return false end,
+        ItemName = function(id) return C_Item.GetItemNameByID(id) end,
         Print = function(msg) ns.printed[#ns.printed + 1] = msg end,
         Debug = function() end,
         On = function(ev, fn) handlers[ev] = handlers[ev] or {}; table.insert(handlers[ev], fn) end,

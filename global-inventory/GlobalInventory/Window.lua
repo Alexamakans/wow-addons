@@ -180,11 +180,21 @@ local function create()
     goldButton:SetPoint("RIGHT", boundToggle.label, "LEFT", -8, 0)
 end
 
+-- Names recorded without one (an item not loaded when it was seen) are asked for when
+-- shown; storing them redraws the window through the store's change listener.
+local function storeNames(itemIDs)
+    for _, id in ipairs(itemIDs) do ns.store:SetItemInfo(id, { name = C_Item.GetItemNameByID(id) }) end
+end
+
 function Window:Refresh()
     if not (frame and frame:IsShown()) then return end
     local query = searchBox:GetText()
     local opts = not ns.settings.showAltBound and { hideBoundOf = ns.guid } or nil
     local rows = ns.Search.Rows(ns.store, ns.group, query, expanded, ns.Now(), opts)
+    for _, row in ipairs(rows) do
+        local info = row.kind == "item" and ns.store:ItemInfo(row.itemID)
+        if info and not info.name then ns.ItemName(row.itemID, storeNames) end
+    end
     scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
     if #rows == 0 then
         frame.Empty:SetText(query == "" and "No items recorded yet." or "Nothing matches.")
