@@ -151,6 +151,11 @@ function step()
     end
     local last = Bank.last
     if last and last.bag == m.bag and last.slot == m.slot and last.count == m.count and last.total == bankTotal() then
+        -- One strike: the move may still be in flight (an unrelated bag update came first).
+        if not last.waited then
+            last.waited = true
+            return advance()
+        end
         local name = m.id and C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(m.id) or "the item"
         return fail("Couldn't move " .. name)
     end
