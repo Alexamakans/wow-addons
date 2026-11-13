@@ -21,6 +21,10 @@ The amount you navigated with is kept: while the recipe you clicked through to i
 
 A breadcrumb bar (`Name ×N › Name ×N`) appears at the top of the recipe pane once you have clicked through. Click a crumb to go back to it with its amount. The trail clears when you close the window or pick a recipe from the list.
 
+## Craft queue tracker
+
+A pinned "Craft Queue" tracker under the objective tracker (its own frame, so the objective tracker is not tainted), toggled in Options. It lists one block per queued recipe (`Item ×remaining`; left-click opens the recipe if this character knows it, right-click offers Change amount... and Remove) and the groups To craft, To collect, Requested, To buy (`have/need`), To send (by recipient) and To craft for others. Empty groups are hidden; the frame hides when nothing is listed. The arrow in the header collapses it.
+
 ## Options and commands
 
 `/cp` or Esc > Options > AddOns > CraftPlanner:
@@ -81,8 +85,9 @@ This has only been checked offline. Things to check in game:
 26. Restore works for recraft, salvage, linked/guild/NPC lists and the minimized form.
 27. Craft counting: finishing a craft of a queued recipe lowers its remaining count by one. This assumes the UNIT_SPELLCAST_SUCCEEDED spell ID equals the recipeID; if it doesn't, use TRADE_SKILL_ITEM_CRAFTED_RESULT's data instead.
 28. Options > "Characters whose items are used" opens a menu with a checkbox per character, and the choice changes what the queues use.
-29. Options > "Show the craft queue tracker" is saved (the tracker itself comes in a later step).
+29. Options > "Show the craft queue tracker" is saved (see 34).
 30. CraftPlannerAPI.Needed(guid) returns what a character's own queue takes from its bags, and CraftPlannerAPI.Sends(guid) returns its sends with the recipient's name.
 31. The "Add to queue" row (box, -/+ arrows, button) in the form's bottom-left: placement, no overlap with the track-recipe or best-quality checkboxes or the totals table (which is lifted above it), and hidden for recraft, NPC/guild/linked and the minimized window.
 32. Add to queue while Blizzard's craft box shows 0 (no reagents): the box defaults to the planned amount, takes 1-9999 with no bag limit, and the wheel steps by 1.
 33. Tree sub-rows read `have/need (+x) Name`: red when have is below need, white otherwise, cut with "…" rather than wrapped.
+34. Tracker (untested in game): position under the objective tracker (and its default spot when that is hidden), the module-header look, collapse, right-click menu (Change amount..., Remove), left-click opening the recipe, live count-down on buy/mail/craft, the alt view, item names filling in after loading, and the Options checkbox showing/hiding it.

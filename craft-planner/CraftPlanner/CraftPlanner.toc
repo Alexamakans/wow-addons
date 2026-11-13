@@ -20,5 +20,6 @@ Pane.lua
 Reagents.lua
 Nav.lua
 QueueUI.lua
+Tracker.lua
 Options.lua
 Commands.lua
