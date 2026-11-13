@@ -69,7 +69,10 @@ function API.Install()
         CostFor = function(k, count)
             local g = ns.Group()
             if not g or k == nil or not count or not (ns.settings and ns.settings.keepLadders) then return nil end
-            return ns.db:CostFor(g, key(k), count)
+            -- Ladder units from item searches are buyout / quantity: whole copper only.
+            local cost, available = ns.db:CostFor(g, key(k), count)
+            if cost then cost = math.floor(cost) end
+            return cost, available
         end,
 
         KeyFromLink = function(link) return ns.Key.FromLink(link) end,
