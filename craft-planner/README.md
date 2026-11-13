@@ -8,6 +8,8 @@ Prices, a buy/craft tree and "(+x)" counts in the profession window.
 - **Totals.** A small table fixed above the Create button, below the scrolling reagent pane: **Cost**, **Value** (after the 5% AH cut) and **Profit** (green, or red when negative) per crafted item and in total for the crafts in the amount box, plus what is still left to **buy** after your bags. A recipe that makes several items per craft is counted at its average yield, and the total header says how many items that is. With a single item the table has one column. `?` means a price is missing; hover the table for an explanation.
 - **Buy/craft toggle.** A reagent that some character of yours can craft has a small coin/hammer button. Set to craft, it shows the reagent's own reagents indented below it, priced the same way, and the cost of crafting replaces the buying price. The choice is remembered per item. Chains are followed a few levels deep and a recipe that needs itself is priced as buying.
 - **Scroll pane and folding.** The reagent slots, their sub-rows and the optional and finishing reagents sit in one scrolling column; the totals stay fixed above the Create button. A crafted reagent's own reagents are folded until you open them: click its fold arrow (or its `▸ N reagents` summary row, which also shows the cost). `Unfold all` / `Fold all` beside the "Reagents:" label opens or folds everything. What is open is remembered across recipes and sessions. Rows indent for 2 levels; deeper ones get one grey `›` per extra level.
+- **Queue.** The "Add to queue" row at the bottom of the recipe form queues N crafts (any amount, 1-9999) of the open recipe for this character.
+- **Have/need.** Tree sub-rows show `have/need` (red when short) and the "(+x)" held elsewhere.
 - **Flat list.** Options > Reagent display > Flat list shows only the slots, then a "To buy" list merged across every level (icon, name ×amount, cost; highest cost first, unknown last), or "Nothing to buy". Hovering a crafted slot's price lists its whole tree.
 - **(+x).** Next to a reagent: how many more copies your group owns in this character's bank and mail and in other characters' bags, bank and mail (equipped items are not counted). In the recipe list: how many more crafts your group's stock allows than this character can make. "Group" is the realm and faction.
 
@@ -77,7 +79,10 @@ This has only been checked offline. Things to check in game:
 24. The fold arrow textures point the right way (`▸` closed, `▾` open).
 25. The fixed totals line does not overlap the "best quality" checkbox or the track-recipe checkbox at the bottom of the form.
 26. Restore works for recraft, salvage, linked/guild/NPC lists and the minimized form.
-26. Craft counting: finishing a craft of a queued recipe lowers its remaining count by one. This assumes the UNIT_SPELLCAST_SUCCEEDED spell ID equals the recipeID; if it doesn't, use TRADE_SKILL_ITEM_CRAFTED_RESULT's data instead.
-27. Options > "Characters whose items are used" opens a menu with a checkbox per character, and the choice changes what the queues use.
-28. Options > "Show the craft queue tracker" is saved (the tracker itself comes in a later step).
-29. CraftPlannerAPI.Needed(guid) returns what a character's own queue takes from its bags, and CraftPlannerAPI.Sends(guid) returns its sends with the recipient's name.
+27. Craft counting: finishing a craft of a queued recipe lowers its remaining count by one. This assumes the UNIT_SPELLCAST_SUCCEEDED spell ID equals the recipeID; if it doesn't, use TRADE_SKILL_ITEM_CRAFTED_RESULT's data instead.
+28. Options > "Characters whose items are used" opens a menu with a checkbox per character, and the choice changes what the queues use.
+29. Options > "Show the craft queue tracker" is saved (the tracker itself comes in a later step).
+30. CraftPlannerAPI.Needed(guid) returns what a character's own queue takes from its bags, and CraftPlannerAPI.Sends(guid) returns its sends with the recipient's name.
+31. The "Add to queue" row (box, -/+ arrows, button) in the form's bottom-left: placement, no overlap with the track-recipe or best-quality checkboxes or the totals table (which is lifted above it), and hidden for recraft, NPC/guild/linked and the minimized window.
+32. Add to queue while Blizzard's craft box shows 0 (no reagents): the box defaults to the planned amount, takes 1-9999 with no bag limit, and the wheel steps by 1.
+33. Tree sub-rows read `have/need (+x) Name`: red when have is below need, white otherwise, cut with "…" rather than wrapped.

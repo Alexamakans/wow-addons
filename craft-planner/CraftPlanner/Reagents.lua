@@ -464,6 +464,14 @@ local function drawRow(e, prev, slotW, priceW)
     f.icon:SetTexture(node.itemID and C_Item.GetItemIconByID(node.itemID) or 134400) -- 134400: question mark
     f.name:SetWidth(math.max(20, slotW - indent - ARROW - 1 - ICON - 6))
     local name = itemName(node.itemID)
+    if node.itemID then
+        local need = math.ceil((node.amount or 0) * Reagents.Crafts())
+        local have = C_Item.GetItemCount(node.itemID) or 0
+        local more = GlobalInventoryAPI and GlobalInventoryAPI.Owned
+            and GlobalInventoryAPI.Owned(node.itemID, { excludeOwnBags = true })
+        name = (have < need and RED or "|cffffffff") .. have .. "/" .. need .. "|r"
+            .. ns.Extra.Suffix(more) .. " " .. name
+    end
     if e.extra > 0 then name = GREY .. ("›"):rep(e.extra) .. "|r " .. name end
     if node.crafter and not node.mine then name = name .. " " .. GREY .. node.crafter .. " crafts|r" end
     f.name:SetText(name)
@@ -633,12 +641,14 @@ local function drawTotals(form, width, plan, c, schematic)
     local track = form.TrackRecipeCheckbox
     totalsAnchor:ClearAllPoints()
     totalsAnchor:SetPoint("TOPLEFT", form.Reagents, "TOPLEFT", 1, 0)
+    -- QueueUI's row sits in the form's bottom-left; lift the table above it.
+    local lift = ns.QueueUI and ns.QueueUI.Height or 0
     if track and track:IsShown() then
-        totalsAnchor:SetPoint("BOTTOMRIGHT", track, "TOPRIGHT", 0, 2)
+        totalsAnchor:SetPoint("BOTTOMRIGHT", track, "TOPRIGHT", 0, 2 + lift)
     elseif p and p.CreateButton then
-        totalsAnchor:SetPoint("BOTTOMRIGHT", p.CreateButton, "TOPRIGHT", 0, TOTALS_GAP)
+        totalsAnchor:SetPoint("BOTTOMRIGHT", p.CreateButton, "TOPRIGHT", 0, TOTALS_GAP + lift)
     else
-        totalsAnchor:SetPoint("BOTTOMRIGHT", form, "BOTTOMRIGHT", 0, 40)
+        totalsAnchor:SetPoint("BOTTOMRIGHT", form, "BOTTOMRIGHT", 0, 40 + lift)
     end
     totals:SetPoint("BOTTOMLEFT", totalsAnchor, "BOTTOMLEFT", 0, 0)
     totals:Show()
@@ -672,7 +682,7 @@ local function restore(form)
     regrid(form)
 end
 
-local function shouldDraw(form)
+function Reagents.ShouldDraw(form)
     local info = form.currentRecipeInfo
     local schematic = form.recipeSchematic
     if not (ns.settings and ns.settings.prices and ns.recipes and info and schematic) then return false end
@@ -810,7 +820,7 @@ local function draw(form, schematic)
 end
 
 local function redraw(form)
-    local schematic = shouldDraw(form) and C_TradeSkillUI.GetRecipeSchematic(form.currentRecipeInfo.recipeID, false)
+    local schematic = Reagents.ShouldDraw(form) and C_TradeSkillUI.GetRecipeSchematic(form.currentRecipeInfo.recipeID, false)
     if schematic then draw(form, schematic) else restore(form) end
 end
 
@@ -828,6 +838,7 @@ local function install()
         -- With a recipe, Init has just put the slots back into Blizzard's grid.
         if self.currentRecipeInfo then anchored = false end
         redraw(self)
+        if ns.QueueUI then ns.QueueUI.Update() end
     end)
     if p.CreateMultipleInputBox then p.CreateMultipleInputBox:HookScript("OnTextChanged", ns.Refresh) end
     ns.OnRefresh(function()
