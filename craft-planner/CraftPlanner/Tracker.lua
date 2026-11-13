@@ -22,10 +22,17 @@ end
 
 -- Item names -----------------------------------------------------------------------------
 
+-- Each item is requested once; a redraw follows only the load result of a requested item.
+local requested, pendingItems = {}, {}
+
 local function itemName(itemID)
     local name = C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID)
     if name then return name end
-    if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(itemID) end
+    if not requested[itemID] and C_Item.RequestLoadItemDataByID then
+        requested[itemID] = true
+        pendingItems[itemID] = true
+        C_Item.RequestLoadItemDataByID(itemID)
+    end
     return "item:" .. itemID
 end
 
@@ -40,8 +47,12 @@ end
 
 -- Amount popup and menu --------------------------------------------------------------------
 
+local function editBoxOf(dialog)
+    return dialog.GetEditBox and dialog:GetEditBox() or dialog.editBox
+end
+
 local function amountOf(dialog)
-    local box = dialog.GetEditBox and dialog:GetEditBox() or dialog.editBox
+    local box = editBoxOf(dialog)
     return math.floor(tonumber(box:GetText()) or 0)
 end
 
@@ -61,7 +72,7 @@ local function registerPopup()
         hasEditBox = 1,
         maxLetters = 4,
         OnShow = function(dialog, data)
-            local box = dialog.GetEditBox and dialog:GetEditBox() or dialog.editBox
+            local box = editBoxOf(dialog)
             box:SetNumeric(true)
             box:SetText(tostring(data.remaining))
             box:HighlightText()
@@ -163,7 +174,7 @@ local function build()
         return a.itemID < b.itemID
     end)
     group("To send", sends, function(s)
-        return { kind = "line", text = itemName(s.itemID) .. " ×" .. s.count .. " -> " .. who(s.to) .. ((s.bank or 0) > 0 and " (bank)" or "") }
+        return { kind = "line", text = itemName(s.itemID) .. " ×" .. s.count .. " → " .. who(s.to) .. ((s.bank or 0) > 0 and " (bank)" or "") }
     end)
     group("To craft for others", others, function(c)
         return { kind = "line", text = itemName(c.itemID) .. " ×" .. c.crafts .. " for " .. who(c.forGuid) }
@@ -279,6 +290,11 @@ ns.OnRefresh(Tracker.Redraw)
 
 ns.OnLoaded(function()
     ns.State.OnChange(Tracker.Redraw)
-    ns.On("ITEM_DATA_LOAD_RESULT", function() Tracker.Redraw() end)
+    ns.On("ITEM_DATA_LOAD_RESULT", function(itemID)
+        if pendingItems[itemID] then
+            pendingItems[itemID] = nil
+            Tracker.Redraw()
+        end
+    end)
     Tracker.Redraw()
 end)
