@@ -94,7 +94,7 @@ local function initRow(row, buy)
     row.buy = buy
     row.icon:SetTexture(C_Item.GetItemIconByID and C_Item.GetItemIconByID(buy.itemID))
     row.name:SetText(ns.ItemName(buy.itemID, AHPanel.Redraw))
-    row.need:SetText("×" .. buy.count .. " still needed")
+    row.need:SetText("×" .. math.floor(buy.count) .. " still needed")
     row.cost:SetText(buy.cost and GetMoneyString(math.floor(buy.cost), true) or "?")
     local short = buy.available and buy.available < buy.count
     row.short:SetText(short and ("only " .. buy.available .. " listed") or "")
@@ -169,16 +169,22 @@ ns.On("ITEM_KEY_ITEM_INFO_RECEIVED", function(itemID)
     end
 end)
 
--- The first results of the opened commodity: fill in how many are needed.
-ns.On("COMMODITY_SEARCH_RESULTS_UPDATED", function(itemID)
+-- Fill in how many of the opened commodity are needed. Blizzard's buy list owns the selected
+-- quantity (and re-announces it on every refresh), so it is set through the same
+-- CommoditiesQuantitySelectionChanged event Blizzard uses, which also prices it. Done on
+-- the first update and again when the full results are received (that one ends the wait).
+local function fillQuantity(itemID, last)
     if not (awaiting and awaiting.itemID == itemID) then return end
-    local count = currentCount() or awaiting.count
-    awaiting = nil
-    local frameOf = AuctionHouseFrame and AuctionHouseFrame.CommoditiesBuyFrame
-    if frameOf and frameOf.BuyDisplay and count > 0 then
-        frameOf.BuyDisplay:SetQuantitySelected(count)
+    local count = math.floor(currentCount() or awaiting.count)
+    if last then awaiting = nil end
+    if count > 0 and AuctionHouseFrame and AuctionHouseFrame.TriggerEvent
+        and AuctionHouseFrameMixin and AuctionHouseFrameMixin.Event then
+        AuctionHouseFrame:TriggerEvent(AuctionHouseFrameMixin.Event.CommoditiesQuantitySelectionChanged, count)
     end
-end)
+end
+
+ns.On("COMMODITY_SEARCH_RESULTS_UPDATED", function(itemID) fillQuantity(itemID, false) end)
+ns.On("COMMODITY_SEARCH_RESULTS_RECEIVED", function(itemID) fillQuantity(itemID, true) end)
 
 -- The panel is built once the auction house UI exists (it loads on demand).
 ns.On("ADDON_LOADED", function(name)
