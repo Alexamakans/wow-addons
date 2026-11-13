@@ -427,7 +427,7 @@ local function needsFor(opts)
             return list
         end,
         usable = function(guid) return (opts.usable or {})[guid] ~= false end,
-        unit = function() return 10 end,
+        unit = opts.unit or function() return 10 end,
         costFor = opts.costFor,
         nameOf = function(guid) return guid end,
     })
@@ -543,6 +543,28 @@ test("needs: cost uses costFor when given", function()
     eq(buy.cost, 999); eq(buy.available, 5)
     eq(find(a.buys, { itemID = 30 }).cost, 300) -- no ladder: unit × count
     eq(a.buys[1].itemID, 20) -- highest cost first
+end)
+
+test("plan: to-buy list prices what the ladder lacks at the unit price", function()
+    local ns = load("Plan")
+    local ctx = ctxOf({}, {}, { [5] = 10 }, {})
+    ctx.costFor = function() return 20, 2 end
+    local plan = ns.Plan.Build(ctx, { { itemIDs = { 5 }, qty = 5 } })
+    local row = ns.Plan.ToBuyList(ctx, plan, 1)[1]
+    eq(row.cost, 50); eq(row.available, 2)
+    ctx = ctxOf({}, {}, {}, {})
+    ctx.costFor = function() return 20, 2 end
+    plan = ns.Plan.Build(ctx, { { itemIDs = { 5 }, qty = 5 } })
+    eq(ns.Plan.ToBuyList(ctx, plan, 1)[1].cost, nil)
+    eq(ns.Plan.ToBuy(ctx, plan, 1), nil)
+end)
+
+test("needs: a short ladder is topped up at the unit price", function()
+    local a = needsFor({ costFor = function(id, n) if id == 20 then return 20, 2 end end }).byChar[A]
+    local buy = find(a.buys, { itemID = 20 })
+    eq(buy.available, 2); eq(buy.cost, 20 + (buy.count - 2) * 10)
+    local b = needsFor({ costFor = function(id, n) if id == 30 then return 20, 2 end end, unit = function() return nil end }).byChar[A]
+    eq(find(b.buys, { itemID = 30 }).cost, nil)
 end)
 
 test("needs: unknown recipe is skipped", function()

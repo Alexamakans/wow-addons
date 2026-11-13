@@ -205,7 +205,14 @@ function Needs.Compute(input)
             local cost, available
             if input.costFor then cost, available = input.costFor(row.itemID, row.count) end
             if type(cost) == "number" then
-                row.cost, row.available = cost, available
+                row.available = available
+                -- The ladder may list fewer than needed: the rest at the unit price.
+                if type(available) == "number" and available < row.count then
+                    local u = input.unit(row.itemID)
+                    row.cost = u and cost + (row.count - available) * u
+                else
+                    row.cost = cost
+                end
             else
                 local unit = input.unit(row.itemID)
                 row.cost = unit and unit * row.count

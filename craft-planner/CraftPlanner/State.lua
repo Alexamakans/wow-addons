@@ -6,7 +6,9 @@ local State = {}
 ns.State = State
 
 local DEBOUNCE = 0.5
-local EMPTY = { entries = {}, crafts = {}, collect = {}, requests = {}, sends = {}, buys = {}, items = {}, fromBags = {} }
+local function newEmpty()
+    return { entries = {}, crafts = {}, collect = {}, requests = {}, sends = {}, buys = {}, items = {}, fromBags = {} }
+end
 
 local result
 local listeners = {}
@@ -74,7 +76,7 @@ end
 function State.Result() return result end
 
 function State.Mine()
-    return result and result.byChar[myGuid()] or EMPTY
+    return result and result.byChar[myGuid()] or newEmpty()
 end
 
 function State.OnChange(fn) listeners[#listeners + 1] = fn end
@@ -120,6 +122,7 @@ end
 -- (to verify in game; otherwise use TRADE_SKILL_ITEM_CRAFTED_RESULT's data).
 ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unitToken, _, spellID)
     if unitToken ~= "player" or not ns.queue then return end
+    if not spellID or ns.IsSecret(spellID) then return end
     local me = myGuid()
     for _, e in ipairs(ns.queue:Entries(me)) do
         if e.recipeID == spellID then

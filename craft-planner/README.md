@@ -27,6 +27,8 @@ A breadcrumb bar (`Name ×N › Name ×N`) appears at the top of the recipe pane
 - Show (+x) on profession reagents
 - Show (+x) in the recipe list
 - Reagent display: Tree (default) or Flat list
+- Show the craft queue tracker
+- Characters whose items are used: a menu with a checkbox per character (this one too)
 - Reagent price source (default current high) and crafted item price source (default current low), set separately: current low, median or high, or 7-day low, median or high. High is the quantity-weighted 75th percentile.
 
 ## Optional dependencies
@@ -75,3 +77,7 @@ This has only been checked offline. Things to check in game:
 24. The fold arrow textures point the right way (`▸` closed, `▾` open).
 25. The fixed totals line does not overlap the "best quality" checkbox or the track-recipe checkbox at the bottom of the form.
 26. Restore works for recraft, salvage, linked/guild/NPC lists and the minimized form.
+26. Craft counting: finishing a craft of a queued recipe lowers its remaining count by one. This assumes the UNIT_SPELLCAST_SUCCEEDED spell ID equals the recipeID; if it doesn't, use TRADE_SKILL_ITEM_CRAFTED_RESULT's data instead.
+27. Options > "Characters whose items are used" opens a menu with a checkbox per character, and the choice changes what the queues use.
+28. Options > "Show the craft queue tracker" is saved (the tracker itself comes in a later step).
+29. CraftPlannerAPI.Needed(guid) returns what a character's own queue takes from its bags, and CraftPlannerAPI.Sends(guid) returns its sends with the recipient's name.
