@@ -37,6 +37,27 @@ local function pickCharacter()
     end)
 end
 
+-- Which characters' items the queues may use: a checkbox per character, this one too.
+local function pickUsable()
+    local list = {}
+    if GlobalInventoryAPI and GlobalInventoryAPI.Characters then
+        for _, c in ipairs(GlobalInventoryAPI.Characters() or {}) do list[#list + 1] = c end
+    end
+    local me = UnitGUID("player")
+    local found = false
+    for _, c in ipairs(list) do if c.guid == me then found = true end end
+    if not found then list[#list + 1] = { guid = me, name = ns.PlayerFullName() or "?" } end
+    MenuUtil.CreateContextMenu(nil, function(_, root)
+        root:CreateTitle("Characters whose items are used")
+        for _, c in ipairs(list) do
+            root:CreateCheckbox(c.name or "?", function() return ns.queue:IsUsable(c.guid) end, function()
+                ns.queue:SetUsable(c.guid, not ns.queue:IsUsable(c.guid))
+                ns.Refresh()
+            end)
+        end
+    end)
+end
+
 ns.OnLoaded(function()
     StaticPopupDialogs["CRAFTPLANNER_FORGET"] = {
         text = "Forget the recipes CraftPlanner knows for %s?",
@@ -62,8 +83,12 @@ ns.OnLoaded(function()
         "Which auction price the reagents are bought at. High is the price three quarters of the listed quantity sells at or below.", ns.Refresh)
     o:Dropdown("outputSource", "Crafted item price source", SOURCES,
         "Which auction price the crafted item sells at, for its value and the profit. High is the price three quarters of the listed quantity sells at or below.", ns.Refresh)
-    o:Dropdown("display", "Reagent display", { { "tree", "Tree" }, { "list", "Shopping list" } },
-        "Tree shows each crafted reagent's own reagents under it, folded until opened. Shopping list shows only what you still need to buy, merged across every level.", ns.Refresh)
+    o:Dropdown("display", "Reagent display", { { "tree", "Tree" }, { "list", "Flat list" } },
+        "Tree shows each crafted reagent's own reagents under it, folded until opened. Flat list shows only what you still need to buy, merged across every level.", ns.Refresh)
+    o:Checkbox("tracker", "Show the craft queue tracker",
+        "Show the craft queue's tracker on screen.", ns.Refresh)
+    o:Button("Characters whose items are used", "Choose...", pickUsable,
+        "Choose which characters' bags, bank and mail the craft queues may use.")
     o:Button("Forget a character", "Forget...", pickCharacter,
         "Delete the recipes saved for one of your other characters, e.g. one you deleted.")
     o:End()

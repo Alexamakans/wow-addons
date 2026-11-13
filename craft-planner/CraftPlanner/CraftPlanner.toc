@@ -15,6 +15,7 @@ Needs.lua
 Tree.lua
 Extra.lua
 Capture.lua
+State.lua
 Pane.lua
 Reagents.lua
 Nav.lua

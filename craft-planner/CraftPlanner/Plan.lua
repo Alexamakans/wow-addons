@@ -139,14 +139,10 @@ local function walk(ctx, plan, crafts, visit, onBuy)
     return total
 end
 
--- Copper still to buy for `crafts` crafts of the top recipe after using bags; nil if unknown.
-function Plan.ToBuy(ctx, plan, crafts)
-    return walk(ctx, plan, crafts)
-end
-
 -- What to buy for `crafts` crafts after bags, one row per item merged across the plan:
--- { itemID, amount, cost|nil }, cost nil when any part has no price. Highest cost first,
--- unknown cost last, ties by itemID.
+-- { itemID, amount, cost|nil }, cost nil when unknown. A row costs ctx.costFor(itemID, amount)
+-- (the real ladder price) when ctx has it and it returns a number, else unit price x amount.
+-- Highest cost first, unknown cost last, ties by itemID.
 function Plan.ToBuyList(ctx, plan, crafts)
     local byItem, list = {}, {}
     walk(ctx, plan, crafts, nil, function(node, short)
@@ -160,12 +156,29 @@ function Plan.ToBuyList(ctx, plan, crafts)
         row.amount = row.amount + short
         row.cost = (row.cost and node.unit) and row.cost + short * node.unit or nil
     end)
+    if ctx.costFor then
+        for _, row in ipairs(list) do
+            local cost = ctx.costFor(row.itemID, row.amount)
+            if type(cost) == "number" then row.cost = cost end
+        end
+    end
     table.sort(list, function(a, b)
         if (a.cost == nil) ~= (b.cost == nil) then return a.cost ~= nil end
         if a.cost ~= b.cost then return a.cost > b.cost end
         return a.itemID < b.itemID
     end)
     return list
+end
+
+-- Copper still to buy for `crafts` crafts of the top recipe after using bags: the sum of
+-- ToBuyList's costs; nil if any is unknown.
+function Plan.ToBuy(ctx, plan, crafts)
+    local total = 0
+    for _, row in ipairs(Plan.ToBuyList(ctx, plan, crafts)) do
+        if row.cost == nil then return nil end
+        total = total + row.cost
+    end
+    return total
 end
 
 -- Whole crafts of the craftable `node` (a node of `plan`, set to craft or buy) that `crafts`

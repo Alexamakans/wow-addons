@@ -280,6 +280,19 @@ test("plan: to-buy list merges items across branches, bags once, sorted, sums to
     eq(#ns.Plan.ToBuyList(ctx, plan, 1), 0)
 end)
 
+test("plan: to-buy list uses costFor", function()
+    local ns = load("Plan")
+    local ctx = ctxOf({}, {}, { [5] = 50 }, {})
+    ctx.costFor = function(id, n) return 7 end
+    local plan = ns.Plan.Build(ctx, { { itemIDs = { 5 }, qty = 2 } })
+    local list = ns.Plan.ToBuyList(ctx, plan, 1)
+    eq(#list, 1); eq(list[1].cost, 7)
+    eq(ns.Plan.ToBuy(ctx, plan, 1), 7)
+    ctx.costFor = function() return nil end -- no ladder: unit x amount
+    eq(ns.Plan.ToBuyList(ctx, plan, 1)[1].cost, 100)
+    eq(ns.Plan.ToBuy(ctx, plan, 1), 100)
+end)
+
 test("recipes: fold state is per item and saved", function()
     local ns = load("Recipes")
     local data = {}

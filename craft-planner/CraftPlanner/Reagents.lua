@@ -143,6 +143,7 @@ end
 local function ctx(output)
     return {
         buy = function(id) return AuctionValueAPI and AuctionValueAPI.UnitCost(id, ns.settings.source) end,
+        costFor = function(id, n) return AuctionValueAPI and AuctionValueAPI.CostFor and AuctionValueAPI.CostFor(id, n) end,
         have = function(id) return C_Item.GetItemCount(id) end,
         recipeFor = function(id) return ns.recipes:For(id, ns.Group(), UnitGUID("player")) end,
         isCraft = function(id) return ns.recipes:IsCraft(id) end,

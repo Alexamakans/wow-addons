@@ -8,7 +8,7 @@ Prices, a buy/craft tree and "(+x)" counts in the profession window.
 - **Totals.** A small table fixed above the Create button, below the scrolling reagent pane: **Cost**, **Value** (after the 5% AH cut) and **Profit** (green, or red when negative) per crafted item and in total for the crafts in the amount box, plus what is still left to **buy** after your bags. A recipe that makes several items per craft is counted at its average yield, and the total header says how many items that is. With a single item the table has one column. `?` means a price is missing; hover the table for an explanation.
 - **Buy/craft toggle.** A reagent that some character of yours can craft has a small coin/hammer button. Set to craft, it shows the reagent's own reagents indented below it, priced the same way, and the cost of crafting replaces the buying price. The choice is remembered per item. Chains are followed a few levels deep and a recipe that needs itself is priced as buying.
 - **Scroll pane and folding.** The reagent slots, their sub-rows and the optional and finishing reagents sit in one scrolling column; the totals stay fixed above the Create button. A crafted reagent's own reagents are folded until you open them: click its fold arrow (or its `▸ N reagents` summary row, which also shows the cost). `Unfold all` / `Fold all` beside the "Reagents:" label opens or folds everything. What is open is remembered across recipes and sessions. Rows indent for 2 levels; deeper ones get one grey `›` per extra level.
-- **Shopping list.** Options > Reagent display > Shopping list shows only the slots, then a "To buy" list merged across every level (icon, name ×amount, cost; highest cost first, unknown last), or "Nothing to buy". Hovering a crafted slot's price lists its whole tree.
+- **Flat list.** Options > Reagent display > Flat list shows only the slots, then a "To buy" list merged across every level (icon, name ×amount, cost; highest cost first, unknown last), or "Nothing to buy". Hovering a crafted slot's price lists its whole tree.
 - **(+x).** Next to a reagent: how many more copies your group owns in this character's bank and mail and in other characters' bags, bank and mail (equipped items are not counted). In the recipe list: how many more crafts your group's stock allows than this character can make. "Group" is the realm and faction.
 
 ## Click-through and breadcrumbs
@@ -26,7 +26,7 @@ A breadcrumb bar (`Name ×N › Name ×N`) appears at the top of the recipe pane
 - Show reagent prices and the craft tree
 - Show (+x) on profession reagents
 - Show (+x) in the recipe list
-- Reagent display: Tree (default) or Shopping list
+- Reagent display: Tree (default) or Flat list
 - Reagent price source (default current high) and crafted item price source (default current low), set separately: current low, median or high, or 7-day low, median or high. High is the quantity-weighted 75th percentile.
 
 ## Optional dependencies
@@ -69,7 +69,7 @@ This has only been checked offline. Things to check in game:
 18. Wheel scrolling works, and the scrollbar appears only when the column is taller than the pane.
 19. The scroll position resets to the top on a new recipe and is kept when the same recipe refreshes.
 20. Fold arrows, summary rows and Fold all are remembered across recipes and after a /reload.
-21. Shopping list mode: the "To buy" rows, the tooltip on a crafted slot's price, and "Nothing to buy" when bags cover everything.
+21. Flat list mode: the "To buy" rows, the tooltip on a crafted slot's price, and "Nothing to buy" when bags cover everything.
 22. Prices off, then on again: Blizzard's layout comes back with the optional reagents in place, and our column returns.
 23. The scrollbar's look: it sits over the form's right border.
 24. The fold arrow textures point the right way (`▸` closed, `▾` open).
