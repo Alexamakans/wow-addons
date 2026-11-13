@@ -177,6 +177,23 @@ test("api: owned with and without my bags", function()
     eq(GlobalInventoryAPI.Owned(id, { excludeOwnBags = true }), 15)
 end)
 
+test("api: holdings per character and location", function()
+    local store = newStore()
+    local ns = load("API")
+    store:SetLocation(A, "bags", { [100] = 3 }, 100)
+    store:SetLocation(A, "bank", { [100] = 2 }, 100)
+    store:SetLocation(A, "equipped", { [100] = 1 }, 100)
+    store:SetLocation(B, "mail", { [100] = 5 }, 100)
+    store:SetLocation(X, "bags", { [100] = 9 }, 100)
+    local list = ns.API.HoldingsFrom(store, 100, G)
+    eq(#list, 2)
+    local by = {}
+    for _, e in ipairs(list) do by[e.guid] = e end
+    eq(by[A].bags, 3); eq(by[A].bank, 2); eq(by[A].mail, 0)
+    eq(by[B].mail, 5); eq(by[B].bags, 0)
+    eq(by[X], nil)
+end)
+
 -- Scanner ---------------------------------------------------------------------------
 -- A simulated client: containers, bank, equipment, gold and a queued C_Timer.
 local function newGame()
