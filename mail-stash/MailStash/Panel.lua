@@ -318,7 +318,7 @@ local function refreshButtons(plan, req)
     requestedButton.reason = reply
         or (not run.api.CanAttach() and "Open the Send Mail tab")
         or (busy and "Wait for the mail being sent")
-        or ((mails == 0 and not failedMail) and "Nothing requested is in the bags")
+        or ((mails == 0 and not (failedMail and run.mode == "requested")) and "Nothing requested is in the bags")
         or nil
     requestedButton:SetEnabled(requestedButton.reason == nil)
 end

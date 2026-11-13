@@ -802,5 +802,35 @@ test("requested: split needs a free slot", function()
     eq(ns.Run.state, "stuck"); eq(ns.Run.stuckReason:find("free bag slot") ~= nil, true)
 end)
 
+test("requested: a split's leftover serves the next recipient", function()
+    local P = load("Rules", "Split", "Plan").Plan
+    local plan = P.BuildRequested({ stack(30, 20), stack(30, 7) }, {
+        { itemID = 30, count = 9, toName = "Ana Smith" }, { itemID = 30, count = 3, toName = "Bo Jones" } })
+    eq(#plan.missing, 0); eq(plan.mailCount, 2); eq(#plan.splits, 2); eq(#plan.batches, 0)
+end)
+
+test("requested: split, split, then one mail per recipient, nothing twice", function()
+    UnitGUID = function() return "Player-1-1" end
+    CraftPlannerAPI = { Sends = function()
+        return { { itemID = 30, count = 9, toName = "Ana Smith" }, { itemID = 30, count = 3, toName = "Bo Jones" } }
+    end }
+    local function s30(slot, count) return { bag = 0, slot = slot, id = 30, count = count, classID = 7, subClassID = 9, name = "Thirty" } end
+    local ns, g = fakeRun({ s30(1, 20), s30(2, 7) })
+    g.freeSlot = true
+    ns.Run:StartRequested()
+    eq(ns.Run.state, "splitting"); eq(g.splits[1][3], 2)
+    g.bags[1].count = 18; table.insert(g.bags, s30(3, 2))
+    ns.Run.events.BAG_UPDATE_DELAYED()
+    eq(ns.Run.state, "splitting"); eq(g.splits[2][3], 3)
+    g.bags[1].count = 15; table.insert(g.bags, s30(4, 3))
+    ns.Run.events.BAG_UPDATE_DELAYED()
+    eq(g.name, "Ana Smith"); eq(g.subject, "Requested 1/1"); eq(#g.attachCalls, 2)
+    g.send(); ns.Run.events.BAG_UPDATE_DELAYED() -- the queue still lists both: the run's own list doesn't
+    eq(g.name, "Bo Jones"); eq(#g.attachCalls, 3)
+    g.send(); ns.Run.events.BAG_UPDATE_DELAYED()
+    CraftPlannerAPI = nil
+    eq(ns.Run.state, "done"); eq(#g.bags, 1); eq(g.bags[1].count, 15)
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

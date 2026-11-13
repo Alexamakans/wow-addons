@@ -165,6 +165,12 @@ function Plan.BuildRequested(stacks, sends)
         for _, s in ipairs(free[r.itemID] or {}) do
             if not used[s] then left[#left + 1] = s end
         end
+        if split and split.stack.count - split.count > 0 then
+            -- What stays of the split stack is there for later requests. It has no slot
+            -- of its own, but no batch is cut while a split is pending, and a split of it
+            -- (bag nil) always comes after the real one, which the run does first.
+            left[#left + 1] = { id = r.itemID, count = split.stack.count - split.count }
+        end
         free[r.itemID] = left
         if got < r.count then
             plan.missing[#plan.missing + 1] = { itemID = r.itemID, toName = r.toName, count = r.count - got }
