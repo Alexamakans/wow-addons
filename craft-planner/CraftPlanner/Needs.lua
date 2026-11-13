@@ -1,0 +1,218 @@
+-- Needs: what every character's craft queue still needs, across all queues, alts and the AH.
+-- Pure Lua: touches no WoW globals.
+local _, ns = ...
+
+local Plan = ns.Plan
+local Needs = {}
+ns.Needs = Needs
+
+local EPS = 1e-9
+
+local function newChar()
+    return { entries = {}, crafts = {}, collect = {}, requests = {}, sends = {}, buys = {}, items = {}, fromBags = {} }
+end
+
+-- One walk over every queue, oldest first, sharing one stock pool.
+-- ownOnly (pass 1): each owner uses only its own stock, and `reserved[owner][itemID]` records
+-- what it took. Otherwise (pass 2) a character offers to other owners only its stock beyond
+-- what its own queue reserved; its own queue still takes from all of its own stock first.
+local function walk(input, ownOnly, reserved)
+    local byChar, merged = {}, {}
+    local pool, held = {}, {}
+
+    local function char(guid)
+        local c = byChar[guid]
+        if not c then c = newChar(); byChar[guid] = c end
+        return c
+    end
+
+    -- Adds `n` to `field` (default "count") of the row of `list` keyed by `key`, creating it
+    -- from `fields` the first time.
+    local function merge(list, key, fields, n, field)
+        field = field or "count"
+        local row = merged[key]
+        if not row then
+            row = fields; row[field] = 0
+            merged[key] = row
+            list[#list + 1] = row
+        end
+        row[field] = row[field] + n
+        return row
+    end
+
+    -- pool[itemID][guid] = { bags, mail, bank, have }, usable characters only; have is the
+    -- untouched bag count.
+    local function stockOf(itemID)
+        local p = pool[itemID]
+        if p then return p end
+        p = {}
+        pool[itemID] = p
+        for _, h in ipairs(input.holdings(itemID) or {}) do
+            if h.guid and input.usable(h.guid) ~= false then
+                local bags = h.bags or 0
+                p[h.guid] = { bags = bags, mail = h.mail or 0, bank = h.bank or 0, have = bags }
+            end
+        end
+        return p
+    end
+
+    -- How much of `guid`'s `itemID` its own queue still holds back from other queues.
+    local function heldBack(guid, itemID)
+        if not held[guid] then
+            held[guid] = {}
+            for id, n in pairs(reserved[guid] or {}) do held[guid][id] = n end
+        end
+        return held[guid][itemID] or 0, held[guid]
+    end
+
+    local function request(owner, from, itemID, bags, bank, mail, crafted)
+        local function add(list, key, fields)
+            local row = merge(list, key, fields, bags + bank + mail + crafted)
+            row.bags, row.bank, row.mail = row.bags + bags, row.bank + bank, row.mail + mail
+            if crafted > 0 then row.crafted = true end
+        end
+        local key = owner .. "|" .. from .. "|" .. itemID
+        add(char(owner).requests, "req|" .. key,
+            { itemID = itemID, from = from, bags = 0, bank = 0, mail = 0, crafted = false })
+        add(char(from).sends, "send|" .. key,
+            { itemID = itemID, to = owner, bags = 0, bank = 0, mail = 0, crafted = false })
+    end
+
+    -- Uses up to `need` of `itemID` for `owner`'s queue; returns what's still short.
+    local function take(owner, itemID, need)
+        local p, c = stockOf(itemID), char(owner)
+        local mine = p[owner]
+        local item = c.items[itemID]
+        if not item then
+            item = { need = 0, have = mine and mine.have or 0 }
+            c.items[itemID] = item
+        end
+        item.need = item.need + need
+
+        if mine then
+            local function use(loc)
+                local n = math.min(mine[loc], need)
+                mine[loc], need = mine[loc] - n, need - n
+                return n
+            end
+            local bags, mail, bank = use("bags"), use("mail"), use("bank")
+            if bags > 0 then c.fromBags[itemID] = (c.fromBags[itemID] or 0) + bags end
+            if mail > 0 then
+                merge(c.collect, owner .. "|collect|" .. itemID .. "|mail", { itemID = itemID, where = "mail" }, mail)
+            end
+            if bank > 0 then
+                merge(c.collect, owner .. "|collect|" .. itemID .. "|bank", { itemID = itemID, where = "bank" }, bank)
+            end
+            local took = bags + mail + bank
+            if ownOnly then
+                reserved[owner] = reserved[owner] or {}
+                reserved[owner][itemID] = (reserved[owner][itemID] or 0) + took
+            else
+                local left, t = heldBack(owner, itemID)
+                t[itemID] = math.max(0, left - took)
+            end
+        end
+        if ownOnly or need <= EPS then return need end
+
+        -- Other characters' offers: what's left once their own queue's share (taken bags →
+        -- mail → bank, as that queue takes it) is held back.
+        local offers = {}
+        for guid, s in pairs(p) do
+            if guid ~= owner then
+                local r = heldBack(guid, itemID)
+                local rb = math.min(s.bags, r); r = r - rb
+                local rm = math.min(s.mail, r); r = r - rm
+                local rk = math.min(s.bank, r)
+                local o = { guid = guid, s = s, bags = s.bags - rb, bank = s.bank - rk, mail = s.mail - rm }
+                o.total = o.bags + o.bank + o.mail
+                if o.total > 0 then offers[#offers + 1] = o end
+            end
+        end
+        table.sort(offers, function(a, b)
+            if a.total ~= b.total then return a.total > b.total end
+            return a.guid < b.guid
+        end)
+        for _, o in ipairs(offers) do
+            if need <= EPS then break end
+            local function use(loc)
+                local n = math.min(o[loc], need)
+                o.s[loc], need = o.s[loc] - n, need - n
+                return n
+            end
+            local bags, bank, mail = use("bags"), use("bank"), use("mail")
+            request(owner, o.guid, itemID, bags, bank, mail, 0)
+        end
+        return need
+    end
+
+    local function craft(crafter, node, crafts, owner)
+        merge(char(crafter).crafts, crafter .. "|craft|" .. node.itemID .. "|" .. owner,
+            { itemID = node.itemID, recipeID = node.recipe.recipeID, ["for"] = owner }, crafts, "crafts")
+    end
+
+    -- Like Plan's shortfall: stock first, a crafted remainder in whole crafts.
+    local function visit(owner, node, scale)
+        local need = node.amount * scale
+        local short = node.itemID and take(owner, node.itemID, need) or need
+        if short <= EPS or not node.itemID then return end
+        if node.mode == "craft" then
+            local crafts = Plan.Ceil(short / Plan.MinYield(node.recipe.qmin))
+            local crafter = node.crafterGuid or owner
+            if crafter == owner then
+                craft(owner, node, crafts, owner)
+                local childScale = crafts * Plan.AvgYield(node.recipe) / node.amount
+                for _, child in ipairs(node.children) do visit(owner, child, childScale) end
+                return
+            elseif input.usable(crafter) ~= false then
+                -- Known limit: the alt's own reagents for this craft are not planned.
+                request(owner, crafter, node.itemID, 0, 0, 0, short)
+                craft(crafter, node, crafts, owner)
+                return
+            end
+        end
+        merge(char(owner).buys, owner .. "|buy|" .. node.itemID, { itemID = node.itemID }, short)
+    end
+
+    for _, q in ipairs(input.queues) do
+        local c = char(q.owner)
+        for _, entry in ipairs(q.entries) do
+            local recipe = input.recipe(entry.recipeID)
+            c.entries[#c.entries + 1] = { recipeID = entry.recipeID, remaining = entry.remaining, output = recipe and recipe.output }
+            if recipe then
+                local ctx = setmetatable({ output = recipe.output }, { __index = input.ctxFor(q.owner) })
+                local plan = Plan.Build(ctx, recipe.slots)
+                for _, row in ipairs(plan.rows) do visit(q.owner, row, entry.remaining) end
+            end
+        end
+    end
+    return byChar
+end
+
+-- input: queues (queue:All()), recipe(recipeID), ctxFor(ownerGuid) (a Plan ctx whose recipeFor
+-- returns the crafter GUID), holdings(itemID) (GlobalInventoryAPI.Holdings shape), usable(guid),
+-- unit(itemID) -> copper|nil, costFor(itemID, n) -> copper|nil, available (may be nil),
+-- nameOf(guid). Returns { byChar = { [guid] = { entries, crafts, collect, requests, sends,
+-- buys, items, fromBags } } }; see the craft queue plan, Task 4, for each row's fields.
+function Needs.Compute(input)
+    local reserved = {}
+    walk(input, true, reserved)
+    local byChar = walk(input, false, reserved)
+    for _, c in pairs(byChar) do
+        for _, row in ipairs(c.buys) do
+            local cost, available
+            if input.costFor then cost, available = input.costFor(row.itemID, row.count) end
+            if type(cost) == "number" then
+                row.cost, row.available = cost, available
+            else
+                local unit = input.unit(row.itemID)
+                row.cost = unit and unit * row.count
+            end
+        end
+        table.sort(c.buys, function(a, b)
+            if (a.cost == nil) ~= (b.cost == nil) then return a.cost ~= nil end
+            if a.cost ~= b.cost then return a.cost > b.cost end
+            return a.itemID < b.itemID
+        end)
+    end
+    return { byChar = byChar }
+end

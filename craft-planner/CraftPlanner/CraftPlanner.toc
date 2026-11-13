@@ -11,6 +11,7 @@ Core.lua
 Recipes.lua
 Queue.lua
 Plan.lua
+Needs.lua
 Tree.lua
 Extra.lua
 Capture.lua

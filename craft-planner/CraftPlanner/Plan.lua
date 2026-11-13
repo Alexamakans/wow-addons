@@ -7,20 +7,23 @@ ns.Plan = Plan
 local AH_CUT = 0.95
 local EPS = 1e-9 -- float noise allowed below a whole number before rounding up
 
-local function avgYield(recipe)
+-- The average items one craft of `recipe` makes; always positive, so dividing by it is safe.
+function Plan.AvgYield(recipe)
     local avg = ((recipe.qmin or 1) + (recipe.qmax or recipe.qmin or 1)) / 2
     return avg > 0 and avg or 1
 end
 
 -- The fewest items one craft makes; at least 1, so dividing by it is always safe.
-local function minYield(qmin)
+function Plan.MinYield(qmin)
     return math.max(1, qmin or 1)
 end
 
 -- Whole number of `x`, rounding up but ignoring float noise (9.000000000000002 is 9).
-local function ceil(x)
+function Plan.Ceil(x)
     return math.ceil(x - EPS)
 end
+
+local avgYield, minYield, ceil = Plan.AvgYield, Plan.MinYield, Plan.Ceil
 
 -- The slot's item: the first accepted item some recipe makes, else the first item.
 local function chooseItem(ctx, slot)
@@ -50,8 +53,9 @@ local function buildRows(ctx, slots, mult, depth, path)
         local amount = mult * slot.qty
         local node = { itemID = itemID, amount = amount, depth = depth, mode = "buy" }
         if itemID then
-            local recipe, mine, crafter = ctx.recipeFor(itemID)
+            local recipe, mine, crafter, crafterGuid = ctx.recipeFor(itemID)
             node.recipe, node.mine, node.crafter, node.canCraft = recipe, mine, crafter, recipe ~= nil
+            node.crafterGuid = crafterGuid
             if recipe and ctx.isCraft(itemID) and not path[itemID] and depth <= ctx.maxDepth then
                 node.mode = "craft"
                 path[itemID] = true
@@ -75,7 +79,7 @@ local function buildRows(ctx, slots, mult, depth, path)
     return rows
 end
 
--- ctx: recipeFor(itemID) -> recipe|nil, mine, crafterName; isCraft(itemID); buy(itemID) -> copper|nil;
+-- ctx: recipeFor(itemID) -> recipe|nil, mine, crafterName, crafterGuid; isCraft(itemID); buy(itemID) -> copper|nil;
 -- have(itemID) -> count; maxDepth (default 4); output: the top recipe's item, if known, so a
 -- reagent made from it is priced as buy. Amounts are per one craft of the top recipe.
 function Plan.Build(ctx, slots)

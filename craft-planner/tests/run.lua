@@ -375,5 +375,152 @@ test("queue: usable defaults on", function()
     eq(data.optOut[A], nil)
 end)
 
+-- Needs fixture: recipe 1 = gloves (900) from 2 leather (10, craftable by recipe 2) and 1
+-- elixir (20); recipe 2 = leather from 3 of item 30. Leather is set to craft.
+-- opts: queues = { {owner, created, entries} }, stock[guid][item] = {bags, mail, bank},
+-- usable[guid] = false, crafter[item] = guid (else the owner), costFor.
+local C = "Player-6951-0000000C"
+local function needsFor(opts)
+    local ns = load("Plan", "Needs")
+    local recipes = {
+        [1] = { recipeID = 1, output = 900, qmin = 1, qmax = 1, slots = { { itemIDs = { 10 }, qty = 2 }, { itemIDs = { 20 }, qty = 1 } } },
+        [2] = { recipeID = 2, output = 10, qmin = 1, qmax = 1, slots = { { itemIDs = { 30 }, qty = 3 } } },
+    }
+    local byOutput = { [900] = recipes[1], [10] = recipes[2] }
+    local stock = opts.stock or {}
+    return ns.Needs.Compute({
+        queues = opts.queues or { { owner = A, created = 1, entries = { { recipeID = 1, remaining = 5 } } } },
+        recipe = function(id) return recipes[id] end,
+        ctxFor = function(owner)
+            return {
+                recipeFor = function(id)
+                    local r = byOutput[id]
+                    if not r then return nil end
+                    local g = (opts.crafter or {})[id] or owner
+                    return r, g == owner, "Some One", g
+                end,
+                isCraft = function(id) return id == 10 end,
+                buy = function() return 10 end,
+                have = function() return 0 end,
+            }
+        end,
+        holdings = function(item)
+            local list = {}
+            for guid, items in pairs(stock) do
+                local s = items[item]
+                if s then list[#list + 1] = { guid = guid, name = guid, bags = s.bags or 0, bank = s.bank or 0, mail = s.mail or 0 } end
+            end
+            return list
+        end,
+        usable = function(guid) return (opts.usable or {})[guid] ~= false end,
+        unit = function() return 10 end,
+        costFor = opts.costFor,
+        nameOf = function(guid) return guid end,
+    })
+end
+
+local function find(list, pred)
+    for _, row in ipairs(list) do
+        local ok = true
+        for k, v in pairs(pred) do if row[k] ~= v then ok = false end end
+        if ok then return row end
+    end
+end
+
+local function count(list, itemID)
+    local n = 0
+    for _, row in ipairs(list) do if row.itemID == itemID then n = n + row.count end end
+    return n
+end
+
+test("needs: buys what nobody holds", function()
+    local a = needsFor({}).byChar[A]
+    eq(#a.entries, 1); eq(a.entries[1].output, 900); eq(a.entries[1].remaining, 5)
+    local craft = find(a.crafts, { itemID = 10 })
+    eq(craft.crafts, 10); eq(craft.recipeID, 2); eq(craft["for"], A)
+    eq(count(a.buys, 30), 30); eq(count(a.buys, 20), 5); eq(#a.buys, 2)
+    eq(a.items[30].need, 30); eq(a.items[30].have, 0); eq(a.items[10].need, 10)
+    eq(#a.requests, 0); eq(#a.collect, 0)
+end)
+
+test("needs: own bags, then mail/bank as collect", function()
+    local a = needsFor({ stock = { [A] = { [30] = { bags = 10, mail = 5, bank = 5 } } } }).byChar[A]
+    eq(find(a.collect, { itemID = 30, where = "mail" }).count, 5)
+    eq(find(a.collect, { itemID = 30, where = "bank" }).count, 5)
+    eq(count(a.buys, 30), 10); eq(a.fromBags[30], 10)
+    eq(a.items[30].have, 10); eq(a.items[30].need, 30)
+end)
+
+test("needs: alts largest first, bags before bank", function()
+    local r = needsFor({ stock = { [B] = { [30] = { bags = 4 } }, [C] = { [30] = { bank = 20 } } } })
+    local a = r.byChar[A]
+    eq(#a.requests, 2)
+    eq(a.requests[1].from, C); eq(a.requests[1].count, 20); eq(a.requests[1].bank, 20); eq(a.requests[1].bags, 0)
+    eq(a.requests[2].from, B); eq(a.requests[2].count, 4); eq(a.requests[2].bags, 4)
+    eq(count(a.buys, 30), 6)
+    local send = r.byChar[C].sends[1]
+    eq(send.itemID, 30); eq(send.count, 20); eq(send.to, A); eq(send.bank, 20)
+    eq(r.byChar[B].sends[1].count, 4)
+end)
+
+test("needs: opted-out owner", function()
+    local a = needsFor({ usable = { [A] = false }, stock = { [A] = { [30] = { bags = 30 } } } }).byChar[A]
+    eq(count(a.buys, 30), 30); eq(a.fromBags[30], nil); eq(#a.requests, 0)
+end)
+
+test("needs: two queues share one pool, an owner's own queue keeps its stock", function()
+    local r = needsFor({
+        queues = {
+            { owner = A, created = 1, entries = { { recipeID = 1, remaining = 5 } } },
+            { owner = B, created = 2, entries = { { recipeID = 2, remaining = 10 } } },
+        },
+        stock = { [B] = { [30] = { bags = 30 } } },
+    })
+    local a, b = r.byChar[A], r.byChar[B]
+    eq(#a.requests, 0); eq(count(a.buys, 30), 30)
+    eq(b.fromBags[30], 30); eq(count(b.buys, 30), 0); eq(#b.sends, 0)
+    eq(find(b.crafts, { itemID = 10 }), nil) -- recipe 2's own output is the entry, not a sub-craft
+end)
+
+test("needs: surplus beyond the other queue is requestable", function()
+    local r = needsFor({
+        queues = {
+            { owner = A, created = 1, entries = { { recipeID = 1, remaining = 5 } } },
+            { owner = B, created = 2, entries = { { recipeID = 2, remaining = 10 } } },
+        },
+        stock = { [B] = { [30] = { bags = 45 } } },
+    })
+    local a, b = r.byChar[A], r.byChar[B]
+    eq(#a.requests, 1); eq(a.requests[1].from, B); eq(a.requests[1].count, 15); eq(a.requests[1].bags, 15)
+    eq(count(a.buys, 30), 15)
+    eq(b.fromBags[30], 30); eq(count(b.buys, 30), 0)
+end)
+
+test("needs: alt-only intermediate", function()
+    local r = needsFor({ crafter = { [10] = B }, stock = { [B] = { [10] = { bags = 4 } } } })
+    local a, b = r.byChar[A], r.byChar[B]
+    eq(#a.requests, 1)
+    local req = a.requests[1]
+    eq(req.from, B); eq(req.itemID, 10); eq(req.count, 10); eq(req.bags, 4); eq(req.crafted, true)
+    local craft = find(b.crafts, { itemID = 10 })
+    eq(craft.crafts, 6); eq(craft["for"], A); eq(craft.recipeID, 2)
+    eq(#a.crafts, 0)
+    eq(count(a.buys, 30), 0); eq(count(b.buys, 30), 0); eq(a.items[30], nil)
+    eq(b.sends[1].count, 10); eq(b.sends[1].crafted, true)
+end)
+
+test("needs: cost uses costFor when given", function()
+    local a = needsFor({ costFor = function(id, n) if id == 20 and n == 5 then return 999, 5 end end }).byChar[A]
+    local buy = find(a.buys, { itemID = 20 })
+    eq(buy.cost, 999); eq(buy.available, 5)
+    eq(find(a.buys, { itemID = 30 }).cost, 300) -- no ladder: unit × count
+    eq(a.buys[1].itemID, 20) -- highest cost first
+end)
+
+test("needs: unknown recipe is skipped", function()
+    local a = needsFor({ queues = { { owner = A, created = 1, entries = { { recipeID = 404, remaining = 3 } } } } }).byChar[A]
+    eq(#a.crafts, 0); eq(#a.buys, 0); eq(#a.entries, 1); eq(a.entries[1].output, nil)
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)
