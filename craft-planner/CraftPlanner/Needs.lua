@@ -147,12 +147,12 @@ local function walk(input, ownOnly, reserved)
 
     local function craft(crafter, node, crafts, owner)
         merge(char(crafter).crafts, crafter .. "|craft|" .. node.itemID .. "|" .. owner,
-            { itemID = node.itemID, recipeID = node.recipe.recipeID, ["for"] = owner }, crafts, "crafts")
+            { itemID = node.itemID, recipeID = node.recipe.recipeID, forGuid = owner }, crafts, "crafts")
     end
 
     -- Like Plan's shortfall: stock first, a crafted remainder in whole crafts.
     local function visit(owner, node, scale)
-        local need = node.amount * scale
+        local need = Plan.Ceil(node.amount * scale) -- whole items
         local short = node.itemID and take(owner, node.itemID, need) or need
         if short <= EPS or not node.itemID then return end
         if node.mode == "craft" then
@@ -184,6 +184,9 @@ local function walk(input, ownOnly, reserved)
                 for _, row in ipairs(plan.rows) do visit(q.owner, row, entry.remaining) end
             end
         end
+        -- Its real takes are already out of the pool; whatever pass 1 reserved beyond them
+        -- (say, reagents for an intermediate alts ended up supplying) is free for later queues.
+        held[q.owner] = {}
     end
     return byChar
 end
