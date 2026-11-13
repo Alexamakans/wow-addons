@@ -16,7 +16,8 @@ end
 -- ownOnly (pass 1): each owner uses only its own stock, and `reserved[owner][itemID]` records
 -- what it took. Otherwise (pass 2) a character offers to other owners only its stock beyond
 -- what its own queue reserved; its own queue still takes from all of its own stock first.
-local function walk(input, ownOnly, reserved)
+-- actual (pass 2, optional): records what each owner really took from its own stock.
+local function walk(input, ownOnly, reserved, actual)
     local byChar, merged = {}, {}
     local pool, held = {}, {}
 
@@ -110,6 +111,10 @@ local function walk(input, ownOnly, reserved)
             else
                 local left, t = heldBack(owner, itemID)
                 t[itemID] = math.max(0, left - took)
+                if actual and took > 0 then
+                    actual[owner] = actual[owner] or {}
+                    actual[owner][itemID] = (actual[owner][itemID] or 0) + took
+                end
             end
         end
         if ownOnly or need <= EPS then return need end
@@ -199,9 +204,13 @@ end
 -- nameOf(guid). Returns { byChar = { [guid] = { entries, crafts, collect, requests, sends,
 -- buys, items, fromBags } } }; see the craft queue plan, Task 4, for each row's fields.
 function Needs.Compute(input)
-    local reserved = {}
+    -- Pass 1 guesses each owner's share from its own stock alone; a first pass 2 shows what
+    -- it really takes once alts supply some of it (say, an intermediate), and the final walk
+    -- holds back only that, so older queues are offered the rest instead of buying it.
+    local reserved, actual = {}, {}
     walk(input, true, reserved)
-    local byChar = walk(input, false, reserved)
+    walk(input, false, reserved, actual)
+    local byChar = walk(input, false, actual)
     for _, c in pairs(byChar) do
         for _, row in ipairs(c.buys) do
             local cost, available

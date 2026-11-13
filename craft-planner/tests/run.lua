@@ -534,6 +534,23 @@ test("needs: a finished queue releases what it reserved but didn't use", functio
     eq(count(b.buys, 30), 0)
 end)
 
+test("needs: a newer queue's stock it won't use is offered to an older queue", function()
+    -- Alone, B would craft its leather from its own 30 of item 30; with C's leather it needs
+    -- none of them, so A (older) gets them instead of buying.
+    local r = needsFor({
+        queues = {
+            { owner = A, created = 1, entries = { { recipeID = 3, remaining = 30 } } },
+            { owner = B, created = 2, entries = { { recipeID = 1, remaining = 5 } } },
+        },
+        stock = { [B] = { [30] = { bags = 30 } }, [C] = { [10] = { bags = 10 } } },
+    })
+    local a, b = r.byChar[A], r.byChar[B]
+    eq(count(a.buys, 30), 0)
+    local req = find(a.requests, { itemID = 30 })
+    eq(req.from, B); eq(req.count, 30); eq(req.bags, 30)
+    eq(find(b.requests, { itemID = 10 }).from, C); eq(b.fromBags[30], nil)
+end)
+
 test("needs: alt-only intermediate, the alt's reagents planned on the alt", function()
     local r = needsFor({ crafter = { [10] = B }, stock = { [B] = { [10] = { bags = 4 }, [30] = { bags = 5 } },
         [C] = { [30] = { bank = 20 } } } })
