@@ -188,9 +188,12 @@ end
 
 -- What the craft queue asks this character to send. A requested run works from the
 -- list as it was when it started, less what it has sent since: the queue only catches
--- up with a sent mail a moment later, and must not get the same items twice.
+-- up with a sent mail a moment later, and must not get the same items twice. A finished
+-- run keeps that list until the queue's next change.
 function Run:Sends()
-    if self.active and self.mode == "requested" and self.requested then return self.requested end
+    if self.mode == "requested" and self.requested and (self.active or self.state == "done") then
+        return self.requested
+    end
     local api = CraftPlannerAPI
     if not (api and api.Sends) then return {} end
     return api.Sends(UnitGUID and UnitGUID("player")) or {}
@@ -586,6 +589,15 @@ local lastReserved = ""
 ns.OnLoaded(function()
     if CraftPlannerAPI and CraftPlannerAPI.OnChange then
         CraftPlannerAPI.OnChange(function()
+            if not Run.active and Run.state == "done" and Run.mode == "requested" and Run.requested then
+                -- The queue has caught up with what the finished run sent: use its list again.
+                Run.requested = nil
+                if SendMailFrame and SendMailFrame:IsVisible() then
+                    lastReserved = signature(Run.Reserved())
+                    Run:Refresh()
+                end
+                return
+            end
             if Run.active or not (SendMailFrame and SendMailFrame:IsVisible()) then return end
             local sig = signature(Run.Reserved())
             if sig == lastReserved then return end

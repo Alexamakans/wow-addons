@@ -6,6 +6,7 @@ local _, ns = ...
 local Bank = { button = nil, running = false, done = false, gen = 0 }
 
 local FALLBACK_DELAY = 1 -- seconds to wait for a bag update before taking the next step anyway
+local place -- anchors the button; defined with the button below
 ns.Bank = Bank
 
 Bank.api = {
@@ -100,6 +101,7 @@ function Bank.Refresh()
         return
     end
     Bank.reason = Bank.failure or reason
+    place(b)
     b:SetText(("Withdraw requested (%d)"):format(total(moves)))
     b:SetEnabled(#moves > 0)
     b.reasonText:SetText(Bank.reason or "")
@@ -192,18 +194,25 @@ function Bank.OnBagUpdate()
 end
 
 -- Sits in the bank's bottom bar, left of Blizzard's Deposit button
--- (BankPanel.AutoDepositFrame); falls back to the frame's bottom edge.
-local function create()
-    if Bank.button or not BankFrame then return Bank.button end
-    local bar = BankFrame.BankPanel and BankFrame.BankPanel.AutoDepositFrame
-    local b = CreateFrame("Button", "MailStashWithdrawButton", bar or BankFrame, "UIPanelButtonTemplate")
-    b:SetSize(170, 22)
+-- (BankPanel.AutoDepositFrame) when that is shown; Blizzard hides it where auto-deposit
+-- isn't supported, so the button belongs to BankFrame and falls back to its bottom edge.
+function place(b)
+    local panel = BankFrame.BankPanel
+    local bar = panel and panel.AutoDepositFrame
     local deposit = bar and bar.DepositButton
-    if deposit then
+    b:ClearAllPoints()
+    if deposit and deposit:IsVisible() then
         b:SetPoint("RIGHT", deposit, "LEFT", -6, 0)
     else
         b:SetPoint("BOTTOM", BankFrame, "BOTTOM", 0, 10)
     end
+    b:SetFrameLevel(((bar and bar:IsVisible() and bar) or panel or BankFrame):GetFrameLevel() + 5)
+end
+
+local function create()
+    if Bank.button or not BankFrame then return Bank.button end
+    local b = CreateFrame("Button", "MailStashWithdrawButton", BankFrame, "UIPanelButtonTemplate")
+    b:SetSize(170, 22)
     b.reasonText = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     b.reasonText:SetPoint("TOP", b, "BOTTOM", 0, -2)
     b.reasonText:SetTextColor(1, 0.2, 0.2)
