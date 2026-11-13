@@ -66,11 +66,16 @@ function Queue:Entries(guid)
     return q and q.entries or {}
 end
 
--- { { owner = guid, created = t, entries = ... }, ... }, oldest first, ties by guid.
-function Queue:All()
+-- { { owner = guid, created = t, entries = ... }, ... }, oldest first, ties by guid. With a
+-- group, only the queues of characters whose chars[guid].group is that group (the saved
+-- data is account-wide: other realms and factions can't share stock).
+function Queue:All(group, chars)
     local list = {}
     for guid, q in pairs(self.data.queues) do
-        list[#list + 1] = { owner = guid, created = q.created, entries = q.entries }
+        local c = chars and chars[guid]
+        if not group or (c and c.group == group) then
+            list[#list + 1] = { owner = guid, created = q.created, entries = q.entries }
+        end
     end
     table.sort(list, function(a, b)
         if a.created ~= b.created then return a.created < b.created end

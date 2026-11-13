@@ -62,7 +62,7 @@ State.NameOf = nameOf
 
 local function compute()
     return ns.Needs.Compute({
-        queues = ns.queue:All(),
+        queues = ns.queue:All(ns.Group() or "", ns.recipes:Chars()), -- no group yet: nothing
         recipe = function(recipeID) return ns.recipes.data.recipes[recipeID] end,
         ctxFor = ctxFor,
         holdings = holdings,

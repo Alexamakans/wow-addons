@@ -377,6 +377,16 @@ test("queue: All is oldest first", function()
     eq(all[1].owner, B); eq(all[2].owner, A)
 end)
 
+test("queue: All keeps only queues of characters in the group", function()
+    local ns = load("Queue")
+    local q = ns.Queue.New({})
+    q:Add(A, 10, 1, 1); q:Add(X, 10, 1, 2); q:Add("Player-6951-0000000E", 10, 1, 3) -- E: unknown
+    local chars = { [A] = { group = G }, [X] = { group = "7000-Alliance" } }
+    local all = q:All(G, chars)
+    eq(#all, 1); eq(all[1].owner, A)
+    eq(#q:All(), 3)
+end)
+
 test("queue: usable defaults on", function()
     local ns = load("Queue")
     local data = {}
