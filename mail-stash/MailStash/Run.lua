@@ -4,7 +4,8 @@
 local _, ns = ...
 
 local Run = {
-    state = "idle",   -- idle | loading | loaded | sending | waiting | failed | stuck | done
+    state = "idle",   -- idle | loading | loaded | splitting | sending | waiting | failed | stuck | done
+    mode = "stash",   -- stash: Mail items; requested: Send requested (what the craft queue asked for)
     active = false,
     loading = false,  -- true while we change the mail ourselves
     skipped = {},     -- itemID → true: unticked for this mailbox visit
@@ -15,7 +16,8 @@ local Run = {
 }
 ns.Run = Run
 
-local OURS = "^Stash %d+/%d+$"
+local OURS = { "^Stash %d+/%d+$", "^Requested %d+/%d+$" }
+local SUBJECT = { stash = "Stash %d/%d", requested = "Requested %d/%d" }
 local CHECK_DELAY = 0.5   -- seconds between checks of what really got attached
 local MAX_CHECKS = 6      -- give up waiting on in-flight attachments after this many
 local SEND_TIMEOUT = 15   -- seconds without MAIL_SEND_SUCCESS/MAIL_FAILED before a send counts as failed
@@ -100,6 +102,18 @@ Run.api = {
         end
         return false
     end,
+    -- Splits count off the stack onto the cursor.
+    Split = function(bag, slot, count) C_Container.SplitContainerItem(bag, slot, count) end,
+    -- Drops the cursor's item into a free bag slot; with none, puts it back and returns false.
+    PickupTo = function()
+        local bag, slot = ns.Bags.FreeSlot()
+        if not bag then
+            ClearCursor()
+            return false
+        end
+        C_Container.PickupContainerItem(bag, slot)
+        return true
+    end,
 }
 
 function Run.OnChange(fn) Run.listeners[#Run.listeners + 1] = fn end
@@ -120,6 +134,17 @@ local function quietly(fn)
     local ok, err = pcall(fn)
     Run.loading = false
     if not ok then error(err, 0) end
+end
+
+-- The wait after one particular send or split; timers from earlier ones do nothing.
+-- After a split the run carries on as it was (before or after its first mail).
+local function settle(token)
+    if Run.waitToken ~= token then return end
+    if Run.state == "waiting" then
+        Run:LoadNext(true)
+    elseif Run.state == "splitting" then
+        Run:LoadNext(Run.splitFromWaiting)
+    end
 end
 
 -- What the craft queue wants kept: this character's own crafting needs, and what
@@ -156,15 +181,42 @@ function Run.Reserved()
     return reserved
 end
 
--- The plan for the current bags, lists and choices.
-function Run:Plan()
-    self.plan = ns.Plan.Build(self.api.ReadBags(), ns.data, ns.settings, ns.IsSelf, self.skipped, self.unmailable,
+-- What the craft queue asks this character to send. A requested run works from the
+-- list as it was when it started, less what it has sent since: the queue only catches
+-- up with a sent mail a moment later, and must not get the same items twice.
+function Run:Sends()
+    if self.active and self.mode == "requested" and self.requested then return self.requested end
+    local api = CraftPlannerAPI
+    if not (api and api.Sends) then return {} end
+    return api.Sends(UnitGUID and UnitGUID("player")) or {}
+end
+
+-- A fresh plan of the given mode ("stash" or "requested") for the current bags.
+function Run:BuildPlan(mode)
+    if mode == "requested" then
+        local sends = self:Sends()
+        if #sends == 0 then return ns.Plan.BuildRequested({}, {}) end
+        local stacks = {}
+        for _, s in ipairs(self.api.ReadBags()) do
+            if not self.unmailable[s.id] then stacks[#stacks + 1] = s end
+        end
+        return ns.Plan.BuildRequested(stacks, sends)
+    end
+    return ns.Plan.Build(self.api.ReadBags(), ns.data, ns.settings, ns.IsSelf, self.skipped, self.unmailable,
         Run.Reserved())
+end
+
+-- The plan for the run's mode, the current bags, lists and choices.
+function Run:Plan()
+    self.plan = self:BuildPlan(self.mode)
     return self.plan
 end
 
--- The plan to show: fresh from the bags unless a run is under way.
-function Run:CurrentPlan()
+-- The plan to show for a mode (default stash): the run's own while it is under way,
+-- else fresh from the bags.
+function Run:CurrentPlan(mode)
+    mode = mode or "stash"
+    if mode ~= self.mode then return self:BuildPlan(mode) end
     if not self.active or not self.plan then return self:Plan() end
     return self.plan
 end
@@ -225,6 +277,10 @@ function Run:LoadNext(fromWaiting)
         return
     end
     local plan = self:Plan()
+    if plan.splits and plan.splits[1] then
+        self:SplitNext(plan.splits[1], fromWaiting)
+        return
+    end
     local batch = plan.batches[1]
     if not batch then
         setState(fromWaiting and "done" or "idle")
@@ -235,8 +291,8 @@ function Run:LoadNext(fromWaiting)
     quietly(function()
         self.api.SetName(batch.dest)
         local subject = self.api.GetSubject() or ""
-        if subject == "" or subject:match(OURS) then
-            self.api.SetSubject(("Stash %d/%d"):format(self.number, self.total))
+        if subject == "" or subject:match(OURS[1]) or subject:match(OURS[2]) then
+            self.api.SetSubject(SUBJECT[self.mode]:format(self.number, self.total))
         end
         for i, s in ipairs(batch.stacks) do self.api.Attach(s.bag, s.slot, i) end
     end)
@@ -245,6 +301,27 @@ function Run:LoadNext(fromWaiting)
     self.sentBefore = self.sentBefore or fromWaiting
     setState("loaded")
     self:ScheduleCheck(fromWaiting, 1)
+end
+
+-- Splits the exact count off a stack into a free bag slot, then plans again once the
+-- bags have settled. One split per settle.
+function Run:SplitNext(split, fromWaiting)
+    local placed
+    quietly(function()
+        self.api.Split(split.bag, split.slot, split.count)
+        placed = self.api.PickupTo()
+    end)
+    self.batch = nil
+    if not placed then
+        self.stuckReason = "Needs a free bag slot to split a stack"
+        setState("stuck")
+        return
+    end
+    local token = {}
+    self.waitToken = token
+    self.splitFromWaiting = fromWaiting
+    setState("splitting")
+    self.api.After(SETTLE_FALLBACK, function() settle(token) end)
 end
 
 function Run:ScheduleCheck(fromWaiting, attempt)
@@ -308,6 +385,20 @@ function Run:CheckAttached(fromWaiting, attempt)
     if self.sentBefore and ns.settings.autoSend then self.api.Send() end
 end
 
+-- A requested mail went out: what it held is no longer asked for in this run.
+function Run:TakeOffRequested(batch)
+    for _, s in ipairs(batch.stacks) do
+        local left = s.count or 1
+        for _, r in ipairs(self.requested or {}) do
+            if left <= 0 then break end
+            if r.itemID == s.id and ns.SameName(r.toName, batch.dest) and r.count > 0 then
+                local n = math.min(left, r.count)
+                r.count, left = r.count - n, left - n
+            end
+        end
+    end
+end
+
 -- Marks the run as sending and fails it if no answer comes in time. final: this was
 -- already the extra wait, so a late answer is no longer expected.
 function Run:AwaitAnswer(seconds, final)
@@ -322,11 +413,12 @@ function Run:AwaitAnswer(seconds, final)
     end)
 end
 
--- What the Mail items button does.
-function Run:Start()
+-- Starts a run of the given mode, or picks up an unanswered send's wait.
+function Run:Begin(mode)
     if self.api.IsReply() then return end
     -- A mail on its way (or just sent): its answer decides what comes next.
-    if self.active and (self.state == "sending" or self.state == "waiting" or self.state == "loading") then return end
+    if self.active and (self.state == "sending" or self.state == "waiting" or self.state == "loading"
+        or self.state == "splitting") then return end
     if self.timedOut and self.state == "failed" then
         -- The last send may still be on its way: wait for its answer rather than
         -- clear a mail that is being sent.
@@ -335,6 +427,16 @@ function Run:Start()
         self:Plan()
         self:AwaitAnswer(EXTRA_WAIT, true)
         return
+    end
+    self.mode = mode
+    self.requested = nil
+    if mode == "requested" then
+        -- A copy: sent mails are taken off it as the run goes.
+        local list = {}
+        for _, r in ipairs(self:Sends()) do
+            list[#list + 1] = { itemID = r.itemID, count = r.count, toName = r.toName, bank = r.bank }
+        end
+        self.requested = list
     end
     self.active = true
     self.timedOut = false
@@ -348,6 +450,12 @@ function Run:Start()
     self:Plan()
     self:LoadNext(false)
 end
+
+-- What the Mail items button does.
+function Run:Start() self:Begin("stash") end
+
+-- What the Send requested button does: mail exactly what the craft queue asked for.
+function Run:StartRequested() self:Begin("requested") end
 
 -- Re-plans after a list edit or an untick; a loaded batch is reloaded.
 function Run:Refresh()
@@ -371,6 +479,8 @@ function Run:Cancel()
     self.pendingLoad = nil
     self.paused = false
     self.active = false
+    self.mode = "stash"
+    self.requested = nil
     self:Plan()
     setState("idle")
 end
@@ -401,11 +511,6 @@ function Run:OnSendMail()
     self:AwaitAnswer(SEND_TIMEOUT, false)
 end
 
--- The wait after one particular send; timers from earlier sends do nothing.
-local function settle(token)
-    if Run.state == "waiting" and Run.waitToken == token then Run:LoadNext(true) end
-end
-
 function Run.events.MAIL_SEND_SUCCESS()
     local late = Run.state == "failed" and Run.timedOut
     if not ((Run.active and Run.state == "sending") or late) then return end
@@ -413,7 +518,10 @@ function Run.events.MAIL_SEND_SUCCESS()
     Run.active = true
     Run.timedOut = false
     Run.sendToken = nil
-    if Run.batch then Run.sentTo[Run.batch.dest] = (Run.sentTo[Run.batch.dest] or 0) + 1 end
+    if Run.batch then
+        Run.sentTo[Run.batch.dest] = (Run.sentTo[Run.batch.dest] or 0) + 1
+        if Run.mode == "requested" then Run:TakeOffRequested(Run.batch) end
+    end
     local token = {}
     Run.waitToken = token
     setState("waiting")

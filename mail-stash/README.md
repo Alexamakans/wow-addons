@@ -31,6 +31,12 @@ Bound, locked, quest and conjured items are never touched. Items still refundabl
 
 With CraftPlanner installed, reagents this character's craft queue uses, and items it has been asked to send to another character, stay in the bags (largest stacks first, enough to cover the amount) and are listed under Kept as "queued for crafting" or "requested by First Last". This beats the always-send list and routing rules.
 
+## Send requested
+
+With CraftPlanner installed, a **Requested** section sits at the top of the panel when other characters' craft queues have asked this one for items. It is grouped by recipient, one row per item with the amount. What can't go from the bags is greyed: "×n in bank — withdraw first" for the part in the bank, "×n not in bags" for the rest.
+
+**Send requested (N mails)**, next to Mail items, mails exactly those amounts: subject `Requested 1/2`, up to 12 stacks per mail, one recipient after another (by name). Whole stacks are used where they add up; otherwise the remainder is split off the smallest larger stack into a free bag slot first, one split at a time, and the run carries on once the bags settle. With no free slot in a plain bag the run stops with "Needs a free bag slot to split a stack". The run works from the requests as they were when you pressed the button, less what it has sent since, so nothing goes twice. It is disabled when nothing requested is in the bags, from a Reply, and while a mail is being sent.
+
 Pressing Mail items in combat starts the run as soon as combat ends.
 
 ## Options
@@ -58,6 +64,7 @@ Esc → Options → AddOns → MailStash:
 11. The keep categories and tool item IDs catch what they should (class reagents are Miscellaneous → Reagent on Forever).
 12. All 12 attachments land when attached in one go. Items still locked in the bag are waited for, up to about 3 seconds; a reload waits for locked bag slots, up to about 3 seconds. A refused item shows a red error and ends up under Kept as "can't be mailed". If a stack neither attaches nor stays in its slot, or never arrives, the run stops and never retries.
 13. Whether the game fires `MAIL_FAILED` for a refused attachment. Either way the run should carry on, because only a failure while sending ends it.
+14. Send requested: the split (`C_Container.SplitContainerItem`, then `C_Container.PickupContainerItem` on a free slot) puts exactly n in a free slot; each mail holds the exact requested counts; the request disappears from both characters' trackers after sending; one recipient's mails follow another's.
 
 ## Install
 

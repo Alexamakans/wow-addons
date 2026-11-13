@@ -54,6 +54,17 @@ local function reserve(stacks, reserved, unmailable)
     return held
 end
 
+-- Cuts one destination's stacks into mails of PER_MAIL and adds them to plan.batches.
+local function cut(plan, dest, all)
+    local total = math.ceil(#all / PER_MAIL)
+    for i = 1, total do
+        local b = { dest = dest, index = i, total = total, stacks = {} }
+        for j = (i - 1) * PER_MAIL + 1, math.min(i * PER_MAIL, #all) do b.stacks[#b.stacks + 1] = all[j] end
+        plan.batches[#plan.batches + 1] = b
+    end
+    plan.stackCount = plan.stackCount + #all
+end
+
 -- reserved: { [itemID] = {count, reason} }, kept back ahead of the rules.
 function Plan.Build(stacks, lists, settings, isSelf, skipped, unmailable, reserved)
     skipped, unmailable = skipped or {}, unmailable or {}
@@ -109,14 +120,72 @@ function Plan.Build(stacks, lists, settings, isSelf, skipped, unmailable, reserv
         for _, line in ipairs(d.lines) do
             for _, s in ipairs(line.stacks) do all[#all + 1] = s end
         end
-        local total = math.ceil(#all / PER_MAIL)
-        for i = 1, total do
-            local b = { dest = d.name, index = i, total = total, stacks = {} }
-            for j = (i - 1) * PER_MAIL + 1, math.min(i * PER_MAIL, #all) do b.stacks[#b.stacks + 1] = all[j] end
-            plan.batches[#plan.batches + 1] = b
-        end
-        plan.stackCount = plan.stackCount + #all
+        cut(plan, d.name, all)
     end
     plan.mailCount = #plan.batches
+    return plan
+end
+
+-- What the craft queue asked this character to send: exact counts, from whole stacks.
+-- sends: CraftPlannerAPI.Sends(me). Returns { batches, splits = { {bag, slot, count} },
+-- missing = { {itemID, toName, count} } }. While a stack must be split first there are
+-- no batches: split, then plan again. mailCount counts the mails once split.
+function Plan.BuildRequested(stacks, sends)
+    local plan = { batches = {}, splits = {}, missing = {}, stackCount = 0, mailCount = 0 }
+    local free = {} -- itemID → stacks no request has taken yet
+    for _, s in ipairs(stacks) do
+        if not s.refundable then
+            free[s.id] = free[s.id] or {}
+            table.insert(free[s.id], s)
+        end
+    end
+    local rows = {}
+    for _, r in ipairs(sends or {}) do
+        if (r.count or 0) > 0 and r.toName then rows[#rows + 1] = r end
+    end
+    table.sort(rows, function(a, b)
+        if a.toName:lower() ~= b.toName:lower() then return a.toName:lower() < b.toName:lower() end
+        return a.itemID < b.itemID
+    end)
+
+    local dests, byName = {}, {}
+    for _, r in ipairs(rows) do
+        local picked, split = ns.Split.Pick(free[r.itemID] or {}, r.count)
+        local used, got = {}, 0
+        for _, s in ipairs(picked) do
+            used[s] = true
+            got = got + (s.count or 1)
+        end
+        if split then
+            used[split.stack] = true
+            got = got + split.count
+            plan.splits[#plan.splits + 1] = { bag = split.stack.bag, slot = split.stack.slot, count = split.count }
+        end
+        local left = {}
+        for _, s in ipairs(free[r.itemID] or {}) do
+            if not used[s] then left[#left + 1] = s end
+        end
+        free[r.itemID] = left
+        if got < r.count then
+            plan.missing[#plan.missing + 1] = { itemID = r.itemID, toName = r.toName, count = r.count - got }
+        end
+        if #picked > 0 or split then
+            local d = byName[r.toName:lower()]
+            if not d then
+                d = { name = r.toName, stacks = {}, splits = 0 }
+                byName[r.toName:lower()] = d
+                dests[#dests + 1] = d
+            end
+            for _, s in ipairs(picked) do d.stacks[#d.stacks + 1] = s end
+            if split then d.splits = d.splits + 1 end
+        end
+    end
+
+    for _, d in ipairs(dests) do
+        plan.mailCount = plan.mailCount + math.ceil((#d.stacks + d.splits) / PER_MAIL)
+    end
+    if #plan.splits == 0 then
+        for _, d in ipairs(dests) do cut(plan, d.name, d.stacks) end
+    end
     return plan
 end

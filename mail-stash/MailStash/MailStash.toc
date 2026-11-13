@@ -9,6 +9,7 @@
 Common.lua
 Core.lua
 Rules.lua
+Split.lua
 Plan.lua
 Bags.lua
 Run.lua

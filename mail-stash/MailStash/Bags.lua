@@ -67,3 +67,15 @@ function Bags.Read()
     end
     return stacks
 end
+
+-- An empty slot in a plain bag (0–4; not the reagent bag or a profession bag), or nil.
+function Bags.FreeSlot()
+    for bag = 0, NUM_BAG_SLOTS or 4 do
+        local free, family = C_Container.GetContainerNumFreeSlots(bag)
+        if (free or 0) > 0 and (family or 0) == 0 then
+            for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+                if not C_Container.GetContainerItemInfo(bag, slot) then return bag, slot end
+            end
+        end
+    end
+end

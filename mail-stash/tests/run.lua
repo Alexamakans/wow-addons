@@ -175,7 +175,7 @@ end)
 -- A fake game: bags, the Send Mail boxes and attachments, and a timer queue.
 local function fakeRun(bagStacks, refuse)
     UnitName = function() return "Me", "Self" end
-    local ns = load("Core", "Rules", "Plan", "Run")
+    local ns = load("Core", "Rules", "Split", "Plan", "Run")
     ns.settings = settings()
     ns.data = { keep = {}, send = {}, routes = {}, chars = {} }
     local g = { bags = bagStacks, attached = {}, pending = {}, attachCalls = {}, name = "", subject = "", timers = {}, refuse = refuse or {} }
@@ -244,6 +244,8 @@ local function fakeRun(bagStacks, refuse)
         IsReply = function() return g.reply end,
         ResetMoney = function() g.moneyReset = true end,
         AnyLocked = function() return g.locked end,
+        Split = function(bag, slot, count) g.splits = g.splits or {}; table.insert(g.splits, { bag, slot, count }) end,
+        PickupTo = function() return g.freeSlot or false end,
     }
     -- Simulates a sent mail: attached stacks leave the bags.
     function g.send()
@@ -751,6 +753,53 @@ test("run: a declined send confirmation fails the mail at once", function()
     ns.Run:OnSendMail()
     ns.Run.events.SECURE_TRANSFER_CANCEL()
     eq(ns.Run.state, "failed"); eq(ns.Run.timedOut, false)
+end)
+
+-- Send requested -----------------------------------------------------------------
+
+local function counts(list)
+    local out = {}
+    for i, s in ipairs(list) do out[i] = s.count end
+    return table.concat(out, ",")
+end
+
+test("split: exact from whole stacks", function()
+    local S = load("Split").Split
+    local picked, split = S.Pick({ stack(30, 10), stack(30, 5), stack(30, 3) }, 8)
+    eq(counts(picked), "5,3"); eq(split, nil)
+end)
+
+test("split: remainder from the smallest larger stack", function()
+    local S = load("Split").Split
+    local big = stack(30, 20)
+    local picked, split = S.Pick({ big, stack(30, 7) }, 9)
+    eq(counts(picked), "7"); eq(split.stack, big); eq(split.count, 2)
+end)
+
+test("split: not enough", function()
+    local S = load("Split").Split
+    local picked, split = S.Pick({ stack(30, 3) }, 5)
+    eq(counts(picked), "3"); eq(split, nil)
+end)
+
+test("requested: plan batches exact stacks per recipient", function()
+    local P = load("Rules", "Split", "Plan").Plan
+    local plan = P.BuildRequested({ stack(30, 5), stack(30, 3), stack(765, 20) },
+        { { itemID = 30, count = 8, toName = "Ana Smith", bags = 8, bank = 0, mail = 0, crafted = 0 } })
+    eq(#plan.batches, 1); eq(plan.batches[1].dest, "Ana Smith"); eq(#plan.batches[1].stacks, 2)
+    eq(#plan.splits, 0); eq(#plan.missing, 0)
+end)
+
+test("requested: split needs a free slot", function()
+    UnitGUID = function() return "Player-1-1" end
+    CraftPlannerAPI = { Sends = function()
+        return { { itemID = 30, count = 9, toName = "Ana Smith", to = "Player-1-2", bags = 9, bank = 0, mail = 0, crafted = 0 } }
+    end }
+    local ns, g = fakeRun({ { bag = 0, slot = 1, id = 30, count = 20, classID = 7, subClassID = 9, name = "Thirty" } })
+    ns.Run:StartRequested()
+    CraftPlannerAPI = nil
+    eq(#g.splits, 1); eq(#g.attachCalls, 0)
+    eq(ns.Run.state, "stuck"); eq(ns.Run.stuckReason:find("free bag slot") ~= nil, true)
 end)
 
 print(("%d passed, %d failed"):format(passed, failures))

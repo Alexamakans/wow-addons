@@ -6,7 +6,7 @@ local Panel = {}
 ns.Panel = Panel
 
 local ROW_HEIGHT = 20
-local frame, scrollBox, status, button
+local frame, scrollBox, status, button, requestedButton
 local hiddenThisVisit = false -- closed with its X: stays closed until the mailbox closes
 local keptOpen = false
 
@@ -137,7 +137,7 @@ local function initRow(row, data)
             if not d then return end
             if d.kind == "keptHeader" then
                 keptOpen = not keptOpen
-                Panel:Refresh(ns.Run.plan)
+                Panel:Refresh()
             elseif button == "RightButton" and d.kind == "send" then
                 sendLineMenu(d.line)
             elseif button == "RightButton" and d.kind == "kept" then
@@ -146,7 +146,7 @@ local function initRow(row, data)
         end)
     end
     row.data = data
-    local isLine = data.kind == "send" or data.kind == "kept"
+    local isLine = data.kind == "send" or data.kind == "kept" or data.kind == "requested" or data.kind == "short"
     row.check:SetShown(data.kind == "send")
     row.check:SetChecked(data.checked)
     row.icon:SetShown(isLine)
@@ -156,15 +156,73 @@ local function initRow(row, data)
     else
         row.label:SetPoint("LEFT", row, "LEFT", 4, 0)
     end
-    local grey = data.kind == "kept" or (data.kind == "send" and not data.checked)
+    local grey = data.kind == "kept" or data.kind == "short" or (data.kind == "send" and not data.checked)
     row.label:SetFontObject((data.kind == "header" or data.kind == "keptHeader") and "GameFontNormal"
+        or (data.kind == "recipient" and "GameFontNormalSmall")
         or (grey and "GameFontDisableSmall" or "GameFontHighlightSmall"))
     row.label:SetText(data.text)
     row.count:SetText(data.right or "")
 end
 
-local function rows(plan)
+-- Item names that weren't loaded at the last draw: the panel redraws when one arrives.
+local waitingNames = {}
+
+local function itemName(id)
+    local name = C_Item.GetItemNameByID(id)
+    if name then return name end
+    waitingNames[id] = true
+    if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+    return "item " .. id
+end
+
+-- The Requested section: what the craft queue asked this character to send, by
+-- recipient. What can't go from the bags is greyed: the bank part needs withdrawing.
+local function requestedRows(out, sends, req)
+    if #sends == 0 then return end
+    local missing = {}
+    for _, m in ipairs(req.missing) do
+        local key = m.itemID .. ":" .. m.toName:lower()
+        missing[key] = (missing[key] or 0) + m.count
+    end
+    local list = {}
+    for _, r in ipairs(sends) do
+        if (r.count or 0) > 0 and r.toName then list[#list + 1] = r end
+    end
+    if #list == 0 then return end
+    local names = {}
+    for _, r in ipairs(list) do names[r.itemID] = names[r.itemID] or itemName(r.itemID) end
+    table.sort(list, function(a, b)
+        if a.toName:lower() ~= b.toName:lower() then return a.toName:lower() < b.toName:lower() end
+        return names[a.itemID] < names[b.itemID]
+    end)
+    out[#out + 1] = { kind = "header", text = "Requested" }
+    local current
+    for _, r in ipairs(list) do
+        if not ns.SameName(current, r.toName) then
+            current = r.toName
+            out[#out + 1] = { kind = "recipient", text = r.toName }
+        end
+        local line = { id = r.itemID, icon = C_Item.GetItemIconByID and C_Item.GetItemIconByID(r.itemID) }
+        local key = r.itemID .. ":" .. r.toName:lower()
+        local short = math.min(missing[key] or 0, r.count)
+        missing[key] = (missing[key] or 0) - short
+        local inBank = math.min(short, r.bank or 0)
+        local ready, name = r.count - short, names[r.itemID]
+        if ready > 0 then
+            out[#out + 1] = { kind = "requested", line = line, text = name, right = "×" .. ready }
+        end
+        if inBank > 0 then
+            out[#out + 1] = { kind = "short", line = line, text = name, right = "×" .. inBank .. " in bank — withdraw first" }
+        end
+        if short - inBank > 0 then
+            out[#out + 1] = { kind = "short", line = line, text = name, right = "×" .. (short - inBank) .. " not in bags" }
+        end
+    end
+end
+
+local function rows(plan, sends, req)
     local out = {}
+    requestedRows(out, sends, req)
     -- Destinations in plan order; unticked lines stay under their destination.
     local byDest, order = {}, {}
     local function dest(name)
@@ -208,6 +266,7 @@ local STATUS = {
             or "Waiting for combat to end…"
     end,
     loading = function() return "Loading the mail…" end,
+    splitting = function() return "Splitting a stack…" end,
     loaded = function(run)
         return run.batch and ("Mail %d/%d to %s is ready: press Send"):format(run.number, run.total, run.batch.dest)
     end,
@@ -216,8 +275,14 @@ local STATUS = {
         return run.paused and "Sent. The next mail waits for combat or the targeting cursor to end…"
             or "Sent. Loading the next mail…"
     end,
-    failed = function() return "|cffff5555Sending failed: press Mail items to try again|r" end,
+    failed = function(run)
+        return ("|cffff5555Sending failed: press %s to try again|r"):format(
+            run.mode == "requested" and "Send requested" or "Mail items")
+    end,
     stuck = function(run)
+        if run.stuckReason and run.stuckReason ~= "locked" then
+            return "|cffff5555Stopped: " .. run.stuckReason .. ".|r"
+        end
         if run.stuckReason == "locked" then
             return "|cffff5555Stopped: attachments or bag items stayed locked. Check the mail before you send it.|r"
         end
@@ -228,21 +293,34 @@ local STATUS = {
 
 -- Frame -----------------------------------------------------------------------
 
--- The Mail items button, in the panel's button bar like Open Mail's Reply/Delete/Close.
-local function refreshButton(plan)
+-- The Mail items and Send requested buttons, in the panel's button bar like Open
+-- Mail's Reply/Delete/Close.
+local function refreshButtons(plan, req)
     if not button then return end
     local run = ns.Run
     local blocked = ns.Plan.Blocked(ns.settings, ns.IsSelf)
-    local busy = run.active and (run.state == "sending" or run.state == "waiting" or run.state == "loading")
+    local busy = run.active and (run.state == "sending" or run.state == "waiting" or run.state == "loading"
+        or run.state == "splitting")
     local failedMail = (run.state == "failed" or run.state == "stuck") and run.api.AttachedCount() > 0
+    local reply = run.api.IsReply() and "Not from a reply: open the Send Mail tab itself"
     button:SetText(("Mail items (%d)"):format(plan.stackCount))
-    button.reason = (run.api.IsReply() and "Not from a reply: open the Send Mail tab itself")
+    button.reason = reply
         or (blocked == "no destination" and "Set a default destination with the arrow next to To:")
         or (blocked == "self" and "This character is the default destination")
         or (busy and "Wait for the mail being sent")
         or ((plan.stackCount == 0 and not failedMail) and "Nothing to send")
         or nil
     button:SetEnabled(button.reason == nil)
+
+    requestedButton:SetShown(CraftPlannerAPI ~= nil)
+    local mails = req.mailCount
+    requestedButton:SetText(("Send requested (%d mail%s)"):format(mails, mails == 1 and "" or "s"))
+    requestedButton.reason = reply
+        or (not run.api.CanAttach() and "Open the Send Mail tab")
+        or (busy and "Wait for the mail being sent")
+        or ((mails == 0 and not failedMail) and "Nothing requested is in the bags")
+        or nil
+    requestedButton:SetEnabled(requestedButton.reason == nil)
 end
 
 local function build()
@@ -260,7 +338,7 @@ local function build()
     end
 
     button = CreateFrame("Button", "MailStashButton", frame, "UIPanelButtonTemplate")
-    button:SetSize(130, 22)
+    button:SetSize(104, 22)
     button:SetPoint("BOTTOMRIGHT", -6, 4)
     button:SetMotionScriptsWhileDisabled(true)
     button:SetScript("OnClick", function() ns.Run:Start() end)
@@ -272,6 +350,20 @@ local function build()
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    requestedButton = CreateFrame("Button", "MailStashRequestedButton", frame, "UIPanelButtonTemplate")
+    requestedButton:SetSize(142, 22)
+    requestedButton:SetPoint("RIGHT", button, "LEFT", -2, 0)
+    requestedButton:SetMotionScriptsWhileDisabled(true)
+    requestedButton:SetScript("OnClick", function() ns.Run:StartRequested() end)
+    requestedButton:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Send requested")
+        GameTooltip:AddLine(self.reason or "Mail exactly what your other characters' craft queues asked this one for, "
+            .. "splitting stacks where needed. You press Send for each.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    requestedButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- The run's status: the last lines of the list area.
     status = frame.Inset:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -293,15 +385,18 @@ local function build()
     ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, view)
 end
 
-function Panel:Refresh(plan)
-    if not frame or not frame:IsShown() or not plan then return end
-    refreshButton(plan)
+function Panel:Refresh()
+    if not frame or not frame:IsShown() then return end
+    local plan = ns.Run:CurrentPlan()
+    local req = ns.Run:CurrentPlan("requested")
+    waitingNames = {}
+    refreshButtons(plan, req)
     local items = 0
     for _, d in ipairs(plan.dests) do
         for _, line in ipairs(d.lines) do items = items + line.count end
     end
     frame:SetTitle(("To send — %d items, %d mail%s"):format(items, plan.mailCount, plan.mailCount == 1 and "" or "s"))
-    scrollBox:SetDataProvider(CreateDataProvider(rows(plan)), ScrollBoxConstants.RetainScrollPosition)
+    scrollBox:SetDataProvider(CreateDataProvider(rows(plan, ns.Run:Sends(), req)), ScrollBoxConstants.RetainScrollPosition)
     local fn = STATUS[ns.Run.state]
     status:SetText(fn and fn(ns.Run) or "")
 end
@@ -310,7 +405,7 @@ function Panel:Show()
     if not frame then build() end
     hiddenThisVisit = false
     frame:Show()
-    self:Refresh(ns.Run:CurrentPlan())
+    self:Refresh()
 end
 
 function Panel:IsShown()
@@ -321,10 +416,22 @@ function Panel:Hide()
     if frame then frame:Hide() end
 end
 
-ns.Run.OnChange(function(run) Panel:Refresh(run.plan) end)
+ns.Run.OnChange(function() Panel:Refresh() end)
 -- Bags change while no run is under way: show the fresh plan.
 ns.On("BAG_UPDATE_DELAYED", function()
-    if frame and frame:IsShown() and not ns.Run.active then Panel:Refresh(ns.Run:CurrentPlan()) end
+    if frame and frame:IsShown() and not ns.Run.active then Panel:Refresh() end
+end)
+-- A name the Requested section was waiting for has loaded.
+ns.On("ITEM_DATA_LOAD_RESULT", function(itemID)
+    if waitingNames[itemID] and frame and frame:IsShown() then Panel:Refresh() end
+end)
+-- The craft queue changed: redraw the Requested section (the run's own re-plan is in Run.lua).
+ns.OnLoaded(function()
+    if CraftPlannerAPI and CraftPlannerAPI.OnChange then
+        CraftPlannerAPI.OnChange(function()
+            if frame and frame:IsShown() then Panel:Refresh() end
+        end)
+    end
 end)
 ns.On("MAIL_CLOSED", function()
     hiddenThisVisit = false
