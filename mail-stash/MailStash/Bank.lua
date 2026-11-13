@@ -3,7 +3,9 @@
 -- Every game call goes through Bank.api.
 local _, ns = ...
 
-local Bank = { queue = nil, button = nil, running = false }
+local Bank = { button = nil, running = false, done = false, gen = 0 }
+
+local FALLBACK_DELAY = 1 -- seconds to wait for a bag update before taking the next step anyway
 ns.Bank = Bank
 
 Bank.api = {
@@ -37,12 +39,13 @@ Bank.api = {
     -- Free slots in plain bags (the ones Bags.FreeSlot hands out).
     FreeSlots = function()
         local n = 0
-        for bag = 0, NUM_BAG_SLOTS or 4 do
+        for _, bag in ipairs(ns.Bags.IDs()) do
             local free, family = C_Container.GetContainerNumFreeSlots(bag)
             if (family or 0) == 0 then n = n + (free or 0) end
         end
         return n
     end,
+    After = function(seconds, fn) C_Timer.After(seconds, fn) end,
     Sends = function()
         local api = CraftPlannerAPI
         return api and api.Sends and api.Sends(UnitGUID and UnitGUID("player")) or {}
@@ -81,46 +84,91 @@ local function total(moves)
     return n
 end
 
--- Updates the button's label, reason text and tooltip from the current plan.
+-- Updates the button's label, reason text and tooltip from the current plan. A failed
+-- run's reason stays until the next attempt; "Withdrawn" stays until the bank closes.
 function Bank.Refresh()
     local b = Bank.button
-    if not b or Bank.running then return end
+    if not b or Bank.running or Bank.done then return end
     local moves, reason, inBank = Bank.Plan()
     if not inBank then
         b:Hide()
         return
     end
-    Bank.reason = reason
+    Bank.reason = Bank.failure or reason
     b:SetText(("Withdraw requested (%d)"):format(total(moves)))
     b:SetEnabled(#moves > 0)
-    b.reasonText:SetText(reason or "")
+    b.reasonText:SetText(Bank.reason or "")
     b:Show()
 end
 
+local function reset()
+    Bank.running, Bank.done, Bank.failure, Bank.last = false, false, nil, nil
+    Bank.gen = Bank.gen + 1
+end
+
 local function finish()
-    Bank.running, Bank.queue = false, nil
+    Bank.running, Bank.done = false, true
+    Bank.gen = Bank.gen + 1
     if Bank.button then
         Bank.button:SetText("Withdrawn")
         Bank.button:Disable()
+        Bank.button.reasonText:SetText("")
     end
+    Bank.reason = nil
 end
 
-local function step()
-    local m = table.remove(Bank.queue, 1)
-    if not m then return finish() end
+-- Stops the run with a reason; pressing the button again retries.
+local function fail(reason)
+    Bank.running, Bank.failure = false, reason
+    Bank.gen = Bank.gen + 1
+    Bank.Refresh()
+end
+
+-- What's in the bank, as one number: unchanged after a move means the move did nothing.
+local function bankTotal()
+    local n = 0
+    for _, s in ipairs(Bank.api.BankStacks()) do n = n + s.count + 1000000 end
+    return n
+end
+
+local step
+local function advance()
+    Bank.gen = Bank.gen + 1
+    local token = Bank.gen
+    Bank.api.After(FALLBACK_DELAY, function()
+        if token == Bank.gen and Bank.running then step() end
+    end)
+end
+
+-- Plans again from the real bags and bank, takes the first move and waits for the bags
+-- to answer (or the timer).
+function step()
+    local moves, reason = Bank.Plan()
+    local m = moves[1]
+    if not m then
+        if reason then return fail(reason) end
+        return finish()
+    end
+    local last = Bank.last
+    if last and last.bag == m.bag and last.slot == m.slot and last.count == m.count and last.total == bankTotal() then
+        local name = m.id and C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(m.id) or "the item"
+        return fail("Couldn't move " .. name)
+    end
+    Bank.last = { bag = m.bag, slot = m.slot, count = m.count, total = bankTotal() }
     if m.split then
         Bank.api.Split(m.bag, m.slot, m.count)
-        if not Bank.api.PickupTo() then finish() end
+        if not Bank.api.PickupTo() then return fail(ns.Withdraw.NO_SPACE) end
     else
         Bank.api.Use(m.bag, m.slot)
     end
+    advance()
 end
 
 function Bank.Start()
     if Bank.running then return end
     local moves = Bank.Plan()
     if #moves == 0 then return end
-    Bank.queue, Bank.running = moves, true
+    Bank.failure, Bank.last, Bank.running = nil, nil, true
     if Bank.button then Bank.button:Disable() end
     step()
 end
@@ -163,11 +211,11 @@ local function create()
 end
 
 ns.On("BANKFRAME_OPENED", function()
-    Bank.running, Bank.queue = false, nil
+    reset()
     if create() then Bank.Refresh() end
 end)
 ns.On("BANKFRAME_CLOSED", function()
-    Bank.running, Bank.queue = false, nil
+    reset()
     if Bank.button then Bank.button:Hide() end
 end)
 ns.On("BAG_UPDATE_DELAYED", function()
