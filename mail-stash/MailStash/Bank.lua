@@ -201,12 +201,12 @@ function place(b)
     local bar = panel and panel.AutoDepositFrame
     local deposit = bar and bar.DepositButton
     b:ClearAllPoints()
-    if deposit and deposit:IsVisible() then
+    if deposit and bar:IsShown() and deposit:IsShown() then
         b:SetPoint("RIGHT", deposit, "LEFT", -6, 0)
     else
         b:SetPoint("BOTTOM", BankFrame, "BOTTOM", 0, 10)
     end
-    b:SetFrameLevel(((bar and bar:IsVisible() and bar) or panel or BankFrame):GetFrameLevel() + 5)
+    b:SetFrameLevel(((bar and bar:IsShown() and bar) or panel or BankFrame):GetFrameLevel() + 5)
 end
 
 local function create()
