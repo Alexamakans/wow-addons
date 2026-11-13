@@ -29,6 +29,8 @@ An item is decided in this order:
 
 Bound, locked, quest and conjured items are never touched. Items still refundable from a vendor stay under Kept as "refundable" (mailing them would give up the refund). Item rules beat category rules. An item that the game refuses to attach is listed under Kept as "can't be mailed" until `/reload`.
 
+With CraftPlanner installed, reagents this character's craft queue uses, and items it has been asked to send to another character, stay in the bags (largest stacks first, enough to cover the amount) and are listed under Kept as "queued for crafting" or "requested by First Last". This beats the always-send list and routing rules.
+
 Pressing Mail items in combat starts the run as soon as combat ends.
 
 ## Options

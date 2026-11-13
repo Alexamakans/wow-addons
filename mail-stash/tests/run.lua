@@ -155,6 +155,21 @@ test("plan: no destination / self destination sends nothing", function()
     eq(P.Blocked(settings(), isSelf), nil)
 end)
 
+test("plan: reserved keeps enough stacks", function()
+    local P = load("Rules", "Plan").Plan
+    local plan = P.Build({ stack(765, 5), stack(765, 20), stack(765, 10) }, lists(), settings(), isSelf, nil, nil,
+        { [765] = { count = 12, reason = "queued for crafting" } })
+    eq(#plan.kept, 1); eq(plan.kept[1].reason, "queued for crafting"); eq(plan.kept[1].count, 20)
+    eq(plan.stackCount, 2); eq(plan.dests[1].lines[1].count, 15)
+end)
+
+test("plan: reserved beats always-send", function()
+    local P = load("Rules", "Plan").Plan
+    local plan = P.Build({ stack(765, 20), stack(765, 20) }, lists({ send = { [765] = true } }), settings(), isSelf, nil, nil,
+        { [765] = { count = 1, reason = "queued for crafting" } })
+    eq(#plan.kept, 1); eq(#plan.kept[1].stacks, 1); eq(plan.stackCount, 1)
+end)
+
 -- Run --------------------------------------------------------------------------
 
 -- A fake game: bags, the Send Mail boxes and attachments, and a timer queue.

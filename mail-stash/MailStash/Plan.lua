@@ -32,8 +32,32 @@ local function addTo(list, index, s, extra)
     line.stacks[#line.stacks + 1] = s
 end
 
-function Plan.Build(stacks, lists, settings, isSelf, skipped, unmailable)
+-- The stacks to hold back for each reserved item: largest first, until the kept
+-- total reaches the reserved count. Returns { [stack] = reason }.
+local function reserve(stacks, reserved, unmailable)
+    local held, byItem = {}, {}
+    for _, s in ipairs(stacks) do
+        if reserved[s.id] and not unmailable[s.id] and not s.refundable then
+            byItem[s.id] = byItem[s.id] or {}
+            table.insert(byItem[s.id], s)
+        end
+    end
+    for id, list in pairs(byItem) do
+        table.sort(list, function(a, b) return (a.count or 1) > (b.count or 1) end)
+        local total = 0
+        for _, s in ipairs(list) do
+            if total >= reserved[id].count then break end
+            held[s] = reserved[id].reason
+            total = total + (s.count or 1)
+        end
+    end
+    return held
+end
+
+-- reserved: { [itemID] = {count, reason} }, kept back ahead of the rules.
+function Plan.Build(stacks, lists, settings, isSelf, skipped, unmailable, reserved)
     skipped, unmailable = skipped or {}, unmailable or {}
+    local held = reserve(stacks, reserved or {}, unmailable)
     local blocked = Plan.Blocked(settings, isSelf)
     local plan = { dests = {}, kept = {}, skippedLines = {}, batches = {}, stackCount = 0, mailCount = 0 }
     local destByName, keptIndex, skippedIndex = {}, {}, {}
@@ -44,6 +68,8 @@ function Plan.Build(stacks, lists, settings, isSelf, skipped, unmailable)
         elseif s.refundable then
             -- Attaching it would ask to give up the refund, and lock the mail meanwhile.
             addTo(plan.kept, keptIndex, s, { reason = "refundable" })
+        elseif held[s] then
+            addTo(plan.kept, keptIndex, s, { reason = held[s] })
         else
             local action, detail = ns.Rules.Decide(s, lists, settings, isSelf)
             if action == "send" and (detail == nil or detail == "" or isSelf(detail)) then

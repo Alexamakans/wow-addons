@@ -122,9 +122,44 @@ local function quietly(fn)
     if not ok then error(err, 0) end
 end
 
+-- What the craft queue wants kept: this character's own crafting needs, and what
+-- it has been asked to send to others. { [itemID] = {count, reason} }.
+function Run.Reserved()
+    local reserved = {}
+    local api = CraftPlannerAPI
+    if not api then return reserved end
+    local me = UnitGUID and UnitGUID("player")
+    if api.Needed then
+        for id, count in pairs(api.Needed(me) or {}) do
+            if count > 0 then reserved[id] = { count = count, reason = "queued for crafting" } end
+        end
+    end
+    if api.Sends then
+        local asked = {}
+        for _, row in ipairs(api.Sends(me) or {}) do
+            local a = asked[row.itemID]
+            if not a then
+                a = { count = 0, name = row.toName }
+                asked[row.itemID] = a
+            end
+            a.count = a.count + (row.count or 0)
+        end
+        for id, a in pairs(asked) do
+            local r = reserved[id]
+            if r then
+                r.count = r.count + a.count
+            else
+                reserved[id] = { count = a.count, reason = "requested by " .. (a.name or "another character") }
+            end
+        end
+    end
+    return reserved
+end
+
 -- The plan for the current bags, lists and choices.
 function Run:Plan()
-    self.plan = ns.Plan.Build(self.api.ReadBags(), ns.data, ns.settings, ns.IsSelf, self.skipped, self.unmailable)
+    self.plan = ns.Plan.Build(self.api.ReadBags(), ns.data, ns.settings, ns.IsSelf, self.skipped, self.unmailable,
+        Run.Reserved())
     return self.plan
 end
 
@@ -420,6 +455,15 @@ ns.OnLoaded(function()
     end
     if SendMailNameEditBox and SendMailNameEditBox.HookScript then
         SendMailNameEditBox:HookScript("OnTextChanged", function(_, userInput) Run:OnNameChanged(userInput) end)
+    end
+end)
+
+-- The craft queue changed: re-plan like a list edit (Refresh does not call back into it).
+ns.OnLoaded(function()
+    if CraftPlannerAPI and CraftPlannerAPI.OnChange then
+        CraftPlannerAPI.OnChange(function()
+            if SendMailFrame and SendMailFrame:IsVisible() then Run:Refresh() end
+        end)
     end
 end)
 
