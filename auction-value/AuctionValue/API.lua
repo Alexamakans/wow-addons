@@ -64,6 +64,14 @@ function API.Install()
             return ns.Price.Unit(ns.db, g, tonumber(itemID), source, ns.Now())
         end,
 
+        -- Copper to buy the cheapest count units of the latest scan, and how many
+        -- units are listed. nil without a ladder or when keepLadders is off.
+        CostFor = function(k, count)
+            local g = ns.Group()
+            if not g or k == nil or not count or not (ns.settings and ns.settings.keepLadders) then return nil end
+            return ns.db:CostFor(g, key(k), count)
+        end,
+
         KeyFromLink = function(link) return ns.Key.FromLink(link) end,
 
         OnChange = function(fn) listeners[#listeners + 1] = fn end,

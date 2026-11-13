@@ -6,6 +6,7 @@ A World of Warcraft: Forever addon (interface 16001) that records auction house 
 
 - Full scans. A **Scan** button sits in the auction house title bar, next to the close button. It is disabled during the cooldown, which is assumed to be 15 minutes, and shows the time left. A scan can also start with `/av scan`, or automatically when the auction house opens (the **autoScan** option). Auctions without a buyout price are ignored. Each item gets the cheapest unit price, the quantity-weighted median and the quantity-weighted 75th percentile. A full scan also keeps one summary per day: the last scan of each day.
 - Browse results. Prices you see while searching are recorded too, as the current low only.
+- Price ladders (the **keepLadders** option, on by default). Each item also keeps every price level of the latest scan: how many units are listed at each unit price. A complete full scan replaces all ladders, so an item the scan didn't list has none. Searching for one item at the auction house also records its ladder, but only when the client has the full result list (commodities, and items by buyout price). Ladders older than 7 days are removed. Turning the option off clears them.
 - Vendor buy prices. Opening a merchant records the gold price of items with unlimited stock. Items with limited stock or an extended cost (tokens, honor and so on) are skipped.
 
 Prices are grouped by realm ID plus faction, so each realm and faction has its own data. Auction data older than 7 days is removed; vendor prices are kept indefinitely.
@@ -42,6 +43,7 @@ A global table for other addons. Everything answers for the current realm and fa
 | `LastScan()` | Time of the latest complete scan |
 | `VendorBuy(itemID)` | The recorded vendor buy price |
 | `UnitCost(itemID, source)` | The lower of the vendor price and the auction price from `source` |
+| `CostFor(key, count)` | Copper to buy the cheapest `count` units from the latest ladder, and how many units are listed. When fewer are listed the cost covers all of them. nil without a ladder, or when **keepLadders** is off |
 | `KeyFromLink(link)` | The item key of an item link |
 | `AH_CUT` | `0.95` |
 | `OnChange(fn)` | Calls `fn()` after new prices are recorded (a scan, browsing, a merchant), at most once per half second |
@@ -55,6 +57,7 @@ Link or copy the `AuctionValue` folder into `_forever_/Interface/AddOns/` and re
 Esc → Options → AddOns → **AuctionValue**.
 
 - Scan automatically when the auction house opens.
+- Keep price ladders (see above).
 
 ## Commands
 
@@ -71,3 +74,5 @@ Esc → Options → AddOns → **AuctionValue**.
 luajit tests/run.lua          # from auction-value/
 luajit shared/tests/run.lua   # from the repository root
 ```
+
+Not covered by tests: a ladder recorded after a full scan and after a commodity search, and `CostFor` matching the auction house's quoted total for a commodity. Check those in game.

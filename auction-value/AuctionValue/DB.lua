@@ -3,7 +3,7 @@
 --
 --   data.version, data.vendor[itemID] = copper, data.names[key] = item name (any group),
 --   data.groups[group] = { lastScan, lastScanRequest, items = {
---       [key] = { cur = {l,m,h,q,t}, seen = {l,q,t}, days = { [day] = {l,m,h,q} } } } }
+--       [key] = { cur = {l,m,h,q,t}, seen = {l,q,t}, ladder = {t, levels = {{unit,qty}}}, days = { [day] = {l,m,h,q} } } } }
 local _, ns = ...
 
 local DB = {}
@@ -65,6 +65,55 @@ function DB:RecordSeen(name, key, low, qty, t)
         g.items[key] = item
     end
     item.seen = { l = low, q = qty, t = t }
+end
+
+-- The price ladder of the latest scan: every listed price level, cheapest first.
+-- levels is { {unit=, qty=}, ... } in any order; equal units are merged.
+function DB:RecordLadder(name, key, levels, t)
+    local g = group(self, name)
+    local item = g.items[key]
+    if not item then
+        item = { days = {} }
+        g.items[key] = item
+    end
+    local byUnit, merged = {}, {}
+    for _, l in ipairs(levels) do
+        local m = byUnit[l.unit]
+        if m then
+            m.qty = m.qty + l.qty
+        else
+            m = { unit = l.unit, qty = l.qty }
+            byUnit[l.unit] = m
+            merged[#merged + 1] = m
+        end
+    end
+    table.sort(merged, function(a, b) return a.unit < b.unit end)
+    item.ladder = { t = t, levels = merged }
+end
+
+function DB:ClearLadders(name)
+    local g = self.data.groups[name]
+    if not g then return end
+    for _, item in pairs(g.items) do item.ladder = nil end
+end
+
+-- Cost in copper of the cheapest count units, and how many units are listed in
+-- all. When fewer are listed the cost covers all of them. nil without a ladder.
+function DB:CostFor(name, key, count)
+    local g = self.data.groups[name]
+    local item = g and g.items[key]
+    local ladder = item and item.ladder
+    if not ladder then return nil end
+    local cost, left, available = 0, count, 0
+    for _, l in ipairs(ladder.levels) do
+        available = available + l.qty
+        local take = math.min(left, l.qty)
+        if take > 0 then
+            cost = cost + take * l.unit
+            left = left - take
+        end
+    end
+    return cost, available
 end
 
 function DB:SetName(key, name)
@@ -130,7 +179,8 @@ function DB:Prune(now)
             pruneDays(item, today)
             if item.cur and item.cur.t < cutoff then item.cur = nil end
             if item.seen and item.seen.t < cutoff then item.seen = nil end
-            if not item.cur and not item.seen and next(item.days) == nil then
+            if item.ladder and item.ladder.t < cutoff then item.ladder = nil end
+            if not item.cur and not item.seen and not item.ladder and next(item.days) == nil then
                 g.items[key] = nil
             else
                 kept[key] = true

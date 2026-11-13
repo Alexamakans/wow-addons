@@ -129,5 +129,46 @@ test("search: ranked rows with prices; unknown names fall back to the item ID", 
     eq(#all, 3); eq(all[3].name, "item:3"); eq(all[3].unnamed, true)
 end)
 
+local function ladderDB()
+    local ns = loadModules("DB")
+    local db = ns.DB.New({})
+    db:RecordLadder("g", "7", { { unit = 5, qty = 2 }, { unit = 3, qty = 4 }, { unit = 5, qty = 1 } }, NOW)
+    return db
+end
+
+test("db: ladder merges and sorts", function()
+    local db = ladderDB()
+    eq(db:CostFor("g", "7", 4), 12)
+    local cost, avail = db:CostFor("g", "7", 6)
+    eq(cost, 22); eq(avail, 7)
+end)
+
+test("db: cost beyond listed", function()
+    local cost, avail = ladderDB():CostFor("g", "7", 10)
+    eq(cost, 27); eq(avail, 7)
+end)
+
+test("db: no ladder", function()
+    local db = ladderDB()
+    eq(db:CostFor("g", "8", 1), nil)
+    eq(db:CostFor("other", "7", 1), nil)
+end)
+
+test("db: prune drops old ladders, and a ladder alone keeps its item and name", function()
+    local db = ladderDB()
+    db:SetName("7", "Linen Cloth")
+    db:Prune(NOW)
+    eq(db:CostFor("g", "7", 1), 3); eq(db:Name("7"), "Linen Cloth")
+    db:RecordLadder("g", "7", { { unit = 1, qty = 1 } }, NOW - 8 * DAY)
+    db:Prune(NOW)
+    eq(db:CostFor("g", "7", 1), nil)
+end)
+
+test("db: clear ladders", function()
+    local db = ladderDB()
+    db:ClearLadders("g")
+    eq(db:CostFor("g", "7", 1), nil)
+end)
+
 print(("%d passed, %d failures"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

@@ -91,7 +91,13 @@ local function summarize(s, cutShort)
         if stats then byKey[key] = stats; any = true end
     end, function()
         if any then
-            ns.db:RecordScan(ns.Group(), byKey, ns.Now(), partial)
+            local group, now = ns.Group(), ns.Now()
+            ns.db:RecordScan(group, byKey, now, partial)
+            -- Items the scan did not list have no ladder: "none listed".
+            if not partial and ns.settings and ns.settings.keepLadders then
+                ns.db:ClearLadders(group)
+                for key in pairs(byKey) do ns.db:RecordLadder(group, key, s.lists[key], now) end
+            end
             ns.API.Changed()
         end
         finish()
@@ -260,4 +266,37 @@ ns.On("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function()
 end)
 ns.On("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", function(added)
     seen(added or C_AuctionHouse.GetBrowseResults())
+end)
+
+-- Ladders from a search for one item: only when the client has the whole result
+-- list, since a partial list would understate what is for sale.
+local function keepLadder(key, levels)
+    local group = ns.Group()
+    if not group or not ns.db or not ns.settings or not ns.settings.keepLadders or #levels == 0 then return end
+    ns.db:RecordLadder(group, key, levels, ns.Now())
+    ns.API.Changed()
+end
+
+ns.On("COMMODITY_SEARCH_RESULTS_UPDATED", function(itemID)
+    if not itemID or not C_AuctionHouse.HasFullCommoditySearchResults(itemID) then return end
+    local levels = {}
+    for i = 1, C_AuctionHouse.GetNumCommoditySearchResults(itemID) do
+        local r = C_AuctionHouse.GetCommoditySearchResultInfo(itemID, i)
+        if r and r.unitPrice and r.quantity and r.quantity > 0 then
+            levels[#levels + 1] = { unit = r.unitPrice, qty = r.quantity }
+        end
+    end
+    keepLadder(ns.Key.Make(itemID), levels)
+end)
+
+ns.On("ITEM_SEARCH_RESULTS_UPDATED", function(itemKey)
+    if type(itemKey) ~= "table" or not C_AuctionHouse.HasFullItemSearchResults(itemKey) then return end
+    local levels = {}
+    for i = 1, C_AuctionHouse.GetNumItemSearchResults(itemKey) do
+        local r = C_AuctionHouse.GetItemSearchResultInfo(itemKey, i)
+        if r and r.buyoutAmount and r.buyoutAmount > 0 and r.quantity and r.quantity > 0 then
+            levels[#levels + 1] = { unit = r.buyoutAmount / r.quantity, qty = r.quantity }
+        end
+    end
+    keepLadder(ns.Key.Make(itemKey.itemID, itemKey.itemSuffix), levels)
 end)
