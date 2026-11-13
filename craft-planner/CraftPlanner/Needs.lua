@@ -158,15 +158,17 @@ local function walk(input, ownOnly, reserved)
         if node.mode == "craft" then
             local crafts = Plan.Ceil(short / Plan.MinYield(node.recipe.qmin))
             local crafter = node.crafterGuid or owner
+            local childScale = crafts * Plan.AvgYield(node.recipe) / node.amount
             if crafter == owner then
                 craft(owner, node, crafts, owner)
-                local childScale = crafts * Plan.AvgYield(node.recipe) / node.amount
                 for _, child in ipairs(node.children) do visit(owner, child, childScale) end
                 return
             elseif input.usable(crafter) ~= false then
-                -- Known limit: the alt's own reagents for this craft are not planned.
+                -- The alt crafts it: its reagents are the alt's to gather (its own stock,
+                -- then requests to others, then buys).
                 request(owner, crafter, node.itemID, 0, 0, 0, short)
                 craft(crafter, node, crafts, owner)
+                for _, child in ipairs(node.children) do visit(crafter, child, childScale) end
                 return
             end
         end

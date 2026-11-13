@@ -534,8 +534,9 @@ test("needs: a finished queue releases what it reserved but didn't use", functio
     eq(count(b.buys, 30), 0)
 end)
 
-test("needs: alt-only intermediate", function()
-    local r = needsFor({ crafter = { [10] = B }, stock = { [B] = { [10] = { bags = 4 } } } })
+test("needs: alt-only intermediate, the alt's reagents planned on the alt", function()
+    local r = needsFor({ crafter = { [10] = B }, stock = { [B] = { [10] = { bags = 4 }, [30] = { bags = 5 } },
+        [C] = { [30] = { bank = 20 } } } })
     local a, b = r.byChar[A], r.byChar[B]
     eq(#a.requests, 1)
     local req = a.requests[1]
@@ -543,8 +544,13 @@ test("needs: alt-only intermediate", function()
     local craft = find(b.crafts, { itemID = 10 })
     eq(craft.crafts, 6); eq(craft.forGuid, A); eq(craft.recipeID, 2)
     eq(#a.crafts, 0)
-    eq(count(a.buys, 30), 0); eq(count(b.buys, 30), 0); eq(a.items[30], nil)
-    eq(b.sends[1].count, 10); eq(b.sends[1].crafted, true)
+    eq(count(a.buys, 30), 0); eq(a.items[30], nil)
+    eq(find(b.sends, { to = A }).count, 10); eq(find(b.sends, { to = A }).crafted, true)
+    -- B's 6 crafts take 18 of item 30: 5 from its bags, 13 from C's bank.
+    eq(b.items[30].need, 18); eq(b.fromBags[30], 5)
+    local req = find(b.requests, { itemID = 30 })
+    eq(req.from, C); eq(req.count, 13); eq(req.bank, 13)
+    eq(count(b.buys, 30), 0)
 end)
 
 test("needs: cost uses costFor when given", function()
