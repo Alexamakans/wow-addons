@@ -22,6 +22,7 @@ end
 ns.OnLoaded(function()
     CraftPlannerData = CraftPlannerData or {}
     ns.recipes = ns.Recipes.New(CraftPlannerData)
+    ns.queue = ns.Queue.New(CraftPlannerData)
 end)
 
 -- Redraws: every UI file registers its redraw with ns.OnRefresh; ns.Refresh runs them all,

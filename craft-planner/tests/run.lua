@@ -332,5 +332,48 @@ test("tree: folded summary, open children, indent cap, rest rows, fold state", f
 end)
 
 
+test("recipes: For returns the crafter guid", function()
+    local ns = load("Recipes")
+    local store = ns.Recipes.New({})
+    store:SetChar(A, { name = "Alice", realm = "Realm", group = G })
+    store:SetChar(B, { name = "Bob", realm = "Realm", group = G })
+    store:Record(B, 20, { output = 5, qmin = 1, qmax = 1, slots = {}, skillLine = 1 })
+    local _, mine, name, guid = store:For(5, G, A)
+    eq(mine, false); eq(name, "Bob"); eq(guid, B)
+    store:Record(A, 30, { output = 5, qmin = 1, qmax = 1, slots = {}, skillLine = 1 })
+    _, mine, _, guid = store:For(5, G, A)
+    eq(mine, true); eq(guid, A)
+end)
+
+test("queue: add accumulates, crafted counts down and removes", function()
+    local ns = load("Queue")
+    local data = {}
+    local q = ns.Queue.New(data)
+    q:Add(A, 10, 10, 1); q:Add(A, 10, 5, 2)
+    eq(q:Entries(A)[1].remaining, 15)
+    eq(data.queues[A].created, 1)
+    q:Crafted(A, 10, 15)
+    eq(#q:Entries(A), 0); eq(data.queues[A], nil)
+end)
+
+test("queue: All is oldest first", function()
+    local ns = load("Queue")
+    local q = ns.Queue.New({})
+    q:Add(A, 10, 1, 2); q:Add(B, 10, 1, 1)
+    local all = q:All()
+    eq(all[1].owner, B); eq(all[2].owner, A)
+end)
+
+test("queue: usable defaults on", function()
+    local ns = load("Queue")
+    local data = {}
+    local q = ns.Queue.New(data)
+    eq(q:IsUsable(A), true)
+    q:SetUsable(A, false)
+    eq(data.optOut[A], true); eq(q:IsUsable(A), false)
+    q:ForgetChar(A)
+    eq(data.optOut[A], nil)
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

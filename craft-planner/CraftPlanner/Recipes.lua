@@ -106,30 +106,39 @@ function Recipes:Chars()
     return self.data.chars
 end
 
--- Names (sorted) of characters in `group` who know the recipe, and whether myGuid is one.
+-- Characters (sorted by name) in `group` who know the recipe, as parallel lists of names and
+-- guids, and whether myGuid is one.
 local function knowers(self, recipeID, group, myGuid)
-    local names, mine = {}, false
+    local list, mine = {}, false
     for guid in pairs(self.data.known[recipeID] or {}) do
         local char = self.data.chars[guid]
         if guid == myGuid then mine = true end
-        if char and char.group == group then names[#names + 1] = char.name or "?" end
+        if char and char.group == group then list[#list + 1] = { name = char.name or "?", guid = guid } end
     end
-    table.sort(names)
-    return names, mine
+    table.sort(list, function(a, b)
+        if a.name ~= b.name then return a.name < b.name end
+        return a.guid < b.guid
+    end)
+    local names, guids = {}, {}
+    for i, k in ipairs(list) do names[i], guids[i] = k.name, k.guid end
+    return names, mine, guids
 end
 
--- recipe|nil, mine, crafterName|nil. Prefers a recipe myGuid knows, then the lowest recipeID
--- known by any character in `group`. crafterName is only set when mine is false.
+-- recipe|nil, mine, crafterName|nil, crafterGuid|nil. Prefers a recipe myGuid knows, then the
+-- lowest recipeID known by any character in `group`. crafterName is only set when mine is
+-- false; crafterGuid is myGuid when mine.
 function Recipes:For(itemID, group, myGuid)
-    local bestMine, bestAny, anyNames
+    local bestMine, bestAny, anyNames, anyGuids
     for _, recipeID in ipairs(self.byOutput[itemID] or {}) do
-        local names, mine = knowers(self, recipeID, group, myGuid)
+        local names, mine, guids = knowers(self, recipeID, group, myGuid)
         if mine and (not bestMine or recipeID < bestMine) then bestMine = recipeID end
-        if #names > 0 and (not bestAny or recipeID < bestAny) then bestAny, anyNames = recipeID, names end
+        if #names > 0 and (not bestAny or recipeID < bestAny) then
+            bestAny, anyNames, anyGuids = recipeID, names, guids
+        end
     end
-    if bestMine then return self.data.recipes[bestMine], true, nil end
-    if bestAny then return self.data.recipes[bestAny], false, anyNames[1] end
-    return nil, false, nil
+    if bestMine then return self.data.recipes[bestMine], true, nil, myGuid end
+    if bestAny then return self.data.recipes[bestAny], false, anyNames[1], anyGuids[1] end
+    return nil, false, nil, nil
 end
 
 function Recipes:IsCraft(itemID)

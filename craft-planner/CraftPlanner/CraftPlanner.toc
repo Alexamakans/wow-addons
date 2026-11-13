@@ -9,6 +9,7 @@
 Common.lua
 Core.lua
 Recipes.lua
+Queue.lua
 Plan.lua
 Tree.lua
 Extra.lua

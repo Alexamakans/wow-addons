@@ -13,6 +13,7 @@ local SOURCES = {
 
 local function forget(guid)
     ns.recipes:ForgetChar(guid)
+    ns.queue:ForgetChar(guid)
     ns.Refresh()
 end
 
