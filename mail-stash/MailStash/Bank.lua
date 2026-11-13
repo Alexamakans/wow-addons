@@ -50,6 +50,11 @@ Bank.api = {
         local api = CraftPlannerAPI
         return api and api.Sends and api.Sends(UnitGUID and UnitGUID("player")) or {}
     end,
+    -- What this character's own queue keeps in its bags.
+    Needed = function()
+        local api = CraftPlannerAPI
+        return api and api.Needed and api.Needed(UnitGUID and UnitGUID("player")) or {}
+    end,
     -- With the bank open, using a bank stack moves it to the bags.
     Use = function(bag, slot) C_Container.UseContainerItem(bag, slot) end,
     Split = function(bag, slot, count) C_Container.SplitContainerItem(bag, slot, count) end,
@@ -74,7 +79,7 @@ function Bank.Plan()
         if (s.bank or 0) > 0 then inBank = true end
     end
     if not inBank then return {}, nil, false end
-    local moves, reason = ns.Withdraw.Plan(api.BankStacks(), api.BagCounts(), sends, api.FreeSlots())
+    local moves, reason = ns.Withdraw.Plan(api.BankStacks(), api.BagCounts(), sends, api.FreeSlots(), api.Needed())
     return moves, reason, true
 end
 

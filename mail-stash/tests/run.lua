@@ -857,5 +857,26 @@ test("withdraw: no free slot stops with reason", function()
     eq(#moves, 0); eq(reason, "Not enough free bag space")
 end)
 
+test("requested: the character's own queued reagents are never withdrawn short or mailed", function()
+    -- Own queue needs 10 of item 30; 10 in bags, 30 in the bank are asked for by Ana.
+    local ns = load("Rules", "Split", "Plan", "Withdraw")
+    local sends = { { itemID = 30, count = 30, toName = "Ana Smith", bags = 0, bank = 30, mail = 0 } }
+    local moves = ns.Withdraw.Plan({ { bag = 6, slot = 1, id = 30, count = 20 }, { bag = 6, slot = 2, id = 30, count = 10 } },
+        { [30] = 10 }, sends, 5, { [30] = 10 })
+    local moved = 0
+    for _, m in ipairs(moves) do moved = moved + m.count end
+    eq(moved, 30)
+    -- Withdrawn: 40 in bags, 30 go.
+    local plan = ns.Plan.BuildRequested({ stack(30, 10), stack(30, 20), stack(30, 10) }, sends, { [30] = 10 })
+    local sent = 0
+    for _, b in ipairs(plan.batches) do
+        for _, s in ipairs(b.stacks) do sent = sent + s.count end
+    end
+    eq(sent, 30); eq(#plan.missing, 0)
+    -- Not withdrawn: only the own 10 in bags, so nothing goes.
+    plan = ns.Plan.BuildRequested({ stack(30, 10) }, sends, { [30] = 10 })
+    eq(#plan.batches, 0); eq(#plan.splits, 0); eq(plan.missing[1].count, 30)
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

@@ -147,6 +147,13 @@ local function settle(token)
     end
 end
 
+-- What this character's own craft queue takes from its bags: { [itemID] = count }.
+function Run.Needed()
+    local api = CraftPlannerAPI
+    if not (api and api.Needed) then return {} end
+    return api.Needed(UnitGUID and UnitGUID("player")) or {}
+end
+
 -- What the craft queue wants kept: this character's own crafting needs, and what
 -- it has been asked to send to others. { [itemID] = {count, reason} }.
 function Run.Reserved()
@@ -154,10 +161,8 @@ function Run.Reserved()
     local api = CraftPlannerAPI
     if not api then return reserved end
     local me = UnitGUID and UnitGUID("player")
-    if api.Needed then
-        for id, count in pairs(api.Needed(me) or {}) do
-            if count > 0 then reserved[id] = { count = count, reason = "queued for crafting" } end
-        end
+    for id, count in pairs(Run.Needed()) do
+        if count > 0 then reserved[id] = { count = count, reason = "queued for crafting" } end
     end
     if api.Sends then
         local asked = {}
@@ -200,7 +205,7 @@ function Run:BuildPlan(mode)
         for _, s in ipairs(self.api.ReadBags()) do
             if not self.unmailable[s.id] then stacks[#stacks + 1] = s end
         end
-        return ns.Plan.BuildRequested(stacks, sends)
+        return ns.Plan.BuildRequested(stacks, sends, Run.Needed())
     end
     return ns.Plan.Build(self.api.ReadBags(), ns.data, ns.settings, ns.IsSelf, self.skipped, self.unmailable,
         Run.Reserved())

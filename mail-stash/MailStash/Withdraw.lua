@@ -20,7 +20,8 @@ end
 -- bags; sends: CraftPlannerAPI.Sends(me); freeSlots: free bag slots.
 -- Returns moves = { {bag, slot, id, count, split} }, whole stacks first, and a reason when
 -- the free slots ran out. Every move is counted as needing one free slot.
-function Withdraw.Plan(bankStacks, bagCounts, sends, freeSlots)
+function Withdraw.Plan(bankStacks, bagCounts, sends, freeSlots, needed)
+    needed = needed or {}
     local ids, byItem = {}, {}
     for id in pairs(Withdraw.Wanted(sends)) do ids[#ids + 1] = id end
     table.sort(ids)
@@ -31,7 +32,7 @@ function Withdraw.Plan(bankStacks, bagCounts, sends, freeSlots)
     local wanted = Withdraw.Wanted(sends)
     local whole, splits = {}, {}
     for _, id in ipairs(ids) do
-        local want = wanted[id] - (bagCounts[id] or 0)
+        local want = wanted[id] - math.max(0, (bagCounts[id] or 0) - (needed[id] or 0))
         if want > 0 and byItem[id] then
             local picked, split = ns.Split.Pick(byItem[id], want)
             for _, s in ipairs(picked) do

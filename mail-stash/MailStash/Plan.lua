@@ -127,18 +127,24 @@ function Plan.Build(stacks, lists, settings, isSelf, skipped, unmailable, reserv
 end
 
 -- What the craft queue asked this character to send: exact counts, from whole stacks.
--- sends: CraftPlannerAPI.Sends(me). Returns { batches, splits = { {bag, slot, count} },
--- missing = { {itemID, toName, count} } }. While a stack must be split first there are
--- no batches: split, then plan again. mailCount counts the mails once split.
-function Plan.BuildRequested(stacks, sends)
+-- sends: CraftPlannerAPI.Sends(me); needed: CraftPlannerAPI.Needed(me), what this
+-- character's own queue keeps in its bags: only the bags beyond it can go. Returns
+-- { batches, splits = { {bag, slot, count} }, missing = { {itemID, toName, count} } }.
+-- While a stack must be split first there are no batches: split, then plan again.
+-- mailCount counts the mails once split.
+function Plan.BuildRequested(stacks, sends, needed)
+    needed = needed or {}
     local plan = { batches = {}, splits = {}, missing = {}, stackCount = 0, mailCount = 0 }
     local free = {} -- itemID → stacks no request has taken yet
+    local spare = {} -- itemID → how many may still go: bag total − own need
     for _, s in ipairs(stacks) do
         if not s.refundable then
             free[s.id] = free[s.id] or {}
             table.insert(free[s.id], s)
+            spare[s.id] = (spare[s.id] or 0) + (s.count or 1)
         end
     end
+    for id, n in pairs(spare) do spare[id] = math.max(0, n - (needed[id] or 0)) end
     local rows = {}
     for _, r in ipairs(sends or {}) do
         if (r.count or 0) > 0 and r.toName then rows[#rows + 1] = r end
@@ -150,7 +156,10 @@ function Plan.BuildRequested(stacks, sends)
 
     local dests, byName = {}, {}
     for _, r in ipairs(rows) do
-        local picked, split = ns.Split.Pick(free[r.itemID] or {}, r.count)
+        -- Never more than the spare: whatever stacks go, the own need stays in the bags.
+        local want = math.min(r.count, spare[r.itemID] or 0)
+        local picked, split = {}, nil
+        if want > 0 then picked, split = ns.Split.Pick(free[r.itemID] or {}, want) end
         local used, got = {}, 0
         for _, s in ipairs(picked) do
             used[s] = true
@@ -172,6 +181,7 @@ function Plan.BuildRequested(stacks, sends)
             left[#left + 1] = { id = r.itemID, count = split.stack.count - split.count }
         end
         free[r.itemID] = left
+        if spare[r.itemID] then spare[r.itemID] = spare[r.itemID] - got end
         if got < r.count then
             plan.missing[#plan.missing + 1] = { itemID = r.itemID, toName = r.toName, count = r.count - got }
         end
