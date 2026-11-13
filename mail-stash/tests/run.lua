@@ -832,5 +832,30 @@ test("requested: split, split, then one mail per recipient, nothing twice", func
     eq(ns.Run.state, "done"); eq(#g.bags, 1); eq(g.bags[1].count, 15)
 end)
 
+-- Withdraw ---------------------------------------------------------------------
+
+local function ask(count, bags, bank) return { { itemID = 30, count = count, bags = bags or 0, bank = bank or count } } end
+
+test("withdraw: exact amounts, splitting one stack", function()
+    local ns = load("Split", "Withdraw")
+    local moves, reason = ns.Withdraw.Plan({ { bag = 6, slot = 1, id = 30, count = 20 }, { bag = 6, slot = 2, id = 30, count = 5 } },
+        { [30] = 2 }, ask(12), 5)
+    eq(reason, nil); eq(#moves, 2)
+    eq(moves[1].slot, 2); eq(moves[1].count, 5); eq(moves[1].split, false)
+    eq(moves[2].slot, 1); eq(moves[2].count, 5); eq(moves[2].split, true)
+end)
+
+test("withdraw: nothing when bags cover it", function()
+    local ns = load("Split", "Withdraw")
+    local moves, reason = ns.Withdraw.Plan({ { bag = 6, slot = 1, id = 30, count = 20 } }, { [30] = 12 }, ask(12), 5)
+    eq(#moves, 0); eq(reason, nil)
+end)
+
+test("withdraw: no free slot stops with reason", function()
+    local ns = load("Split", "Withdraw")
+    local moves, reason = ns.Withdraw.Plan({ { bag = 6, slot = 1, id = 30, count = 20 } }, {}, ask(12), 0)
+    eq(#moves, 0); eq(reason, "Not enough free bag space")
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

@@ -39,6 +39,10 @@ With CraftPlanner installed, a **Requested** section sits at the top of the pane
 
 Pressing Mail items in combat starts the run as soon as combat ends.
 
+## Withdraw requested
+
+With CraftPlanner installed, the bank frame gets a **Withdraw requested (N)** button next to Deposit whenever your other characters' craft queues asked this one for items that sit in its bank. It takes out exactly what is still missing from the bags (the part of the requests that bags and bank cover, less what the bags hold), splitting a stack when needed, one move per bag update. Then use Send requested at the mailbox. When the bags run out of free slots it moves what fits and shows "Not enough free bag space" under the button and in its tooltip.
+
 ## Options
 
 Esc → Options → AddOns → MailStash:
@@ -65,6 +69,7 @@ Esc → Options → AddOns → MailStash:
 12. All 12 attachments land when attached in one go. Items still locked in the bag are waited for, up to about 3 seconds; a reload waits for locked bag slots, up to about 3 seconds. A refused item shows a red error and ends up under Kept as "can't be mailed". If a stack neither attaches nor stays in its slot, or never arrives, the run stops and never retries.
 13. Whether the game fires `MAIL_FAILED` for a refused attachment. Either way the run should carry on, because only a failure while sending ends it.
 14. Send requested: the split (`C_Container.SplitContainerItem`, then `C_Container.PickupContainerItem` on a free slot) puts exactly n in a free slot; each mail holds the exact requested counts; the request disappears from both characters' trackers after sending; one recipient's mails follow another's.
+15. Withdraw requested: the button sits left of Deposit in the Forever bank frame's bottom bar; `C_Container.UseContainerItem` moves a bank stack to the bags; a split lands in a free bag slot; no taint.
 
 ## Install
 

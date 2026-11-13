@@ -13,6 +13,8 @@ Split.lua
 Plan.lua
 Bags.lua
 Run.lua
+Withdraw.lua
+Bank.lua
 Panel.lua
 MailUI.lua
 Options.lua
