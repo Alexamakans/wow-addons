@@ -1,0 +1,377 @@
+-- Helpers shared by every addon in this repository. Each addon embeds its own
+-- copy as Common.lua, loaded first in its .toc. Edit shared/Common.lua and run
+-- scripts/sync-shared.sh; never edit the copies.
+--
+-- The addon's Core.lua sets:
+--   ns.DEFAULTS  every setting and its default, saved in <AddonName>Settings
+--   ns.COLOR     the chat prefix colour as "rrggbb" (optional)
+local ADDON, ns = ...
+ns.ADDON = ADDON
+
+function ns.IsSecret(v)
+    return issecretvalue ~= nil and issecretvalue(v)
+end
+
+-- The realm number from a "Player-<realm>-<hex>" GUID; nil for anything else.
+function ns.RealmID(guid)
+    local id = type(guid) == "string" and guid:match("^Player%-(%d+)%-")
+    return id and tonumber(id) or nil
+end
+
+-- Names -------------------------------------------------------------------------
+
+-- A character's display name: "first<sep>surname", or just the first name when the
+-- surname is missing or empty.
+function ns.FullName(first, surname)
+    if first and first ~= "" and surname and surname ~= "" then
+        local sep = Constants and Constants.CharacterNameSeparatorConsts
+            and Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR or " "
+        return first .. sep .. surname
+    end
+    return first
+end
+
+-- On Forever every character has a first name and a surname, and the game only finds a
+-- character by both (whispers, mail, /invite). Never name a character by UnitName alone.
+
+-- A unit's full name ("First Last"), or nil when there is none or it is secret.
+function ns.UnitFullName(unit)
+    local first, surname = (UnitNameUnmodified or UnitName)(unit)
+    if type(first) ~= "string" or ns.IsSecret(first) or first == "" then return nil end
+    if ns.IsSecret(surname) then return nil end
+    return ns.FullName(first, type(surname) == "string" and surname or nil)
+end
+
+-- The logged-in character's full name.
+function ns.PlayerFullName()
+    return ns.UnitFullName("player")
+end
+
+-- The full name of the player a unit menu (Menu.ModifyMenu "MENU_UNIT_*") was opened
+-- on: from its unit, else its name and surname (a chat name may hold both in name).
+function ns.MenuFullName(context)
+    if type(context) ~= "table" then return nil end
+    local unit = context.unit
+    if type(unit) == "string" and not ns.IsSecret(unit) then
+        local name = ns.UnitFullName(unit)
+        if name then return name end
+    end
+    local first, surname = context.name, context.surname
+    if type(first) ~= "string" or ns.IsSecret(first) or first == "" or ns.IsSecret(surname) then return nil end
+    return ns.FullName(first, type(surname) == "string" and surname or nil)
+end
+
+-- Whether two full names are the same character (case-insensitive).
+function ns.SameName(a, b)
+    return type(a) == "string" and type(b) == "string" and a:lower() == b:lower()
+end
+
+-- Splits typed text that starts with a full name ("Ana Smith rest of it") into the name
+-- and the rest; nil when it doesn't start with two words.
+function ns.SplitLeadingName(text)
+    local first, surname, rest = (text or ""):match("^%s*(%S+)%s+(%S+)%s*(.-)%s*$")
+    if not first then return nil end
+    return ns.FullName(first, surname), rest
+end
+
+-- Tooltips ---------------------------------------------------------------------
+
+local function validTooltip(tooltip)
+    return tooltip == GameTooltip or tooltip == ItemRefTooltip
+        or tooltip == ShoppingTooltip1 or tooltip == ShoppingTooltip2
+        or tooltip == ItemRefShoppingTooltip1 or tooltip == ItemRefShoppingTooltip2
+end
+
+-- The item link of an item tooltip being post-processed, or nil when the tooltip is
+-- not one to add lines to (forbidden, not a standard item tooltip, or without
+-- processing info). Some getters hand over a link without the real item (recipes
+-- shown via a hyperlink, merchant items), so the link is looked up again as
+-- Syndicator does. The second result is the displayed item's ID, a fallback when
+-- the link is missing. The data argument is unused; the tooltip's own info is read.
+function ns.TooltipItemLink(tooltip, data)
+    if tooltip:IsForbidden() or not validTooltip(tooltip) then return nil end
+    local info = tooltip.processingInfo
+    -- Some tooltips (old-style addon scans) have no processing info.
+    if not info or info.excludeLines then return nil end
+    local _, link, displayedID = TooltipUtil.GetDisplayedItem(tooltip)
+    local getter = info.getterName
+    if getter == "GetHyperlink" then
+        local _, newLink = C_Item.GetItemInfo(info.getterArgs[1])
+        link = newLink or link
+    elseif getter == "GetMerchantItem" then
+        link = GetMerchantItemLink(info.getterArgs[1]) or link
+    end
+    return link, displayedID
+end
+
+-- Recipes ---------------------------------------------------------------------
+
+-- Required, non-zero reagent slots of a C_TradeSkillUI.GetRecipeSchematic result, as
+-- { {itemIDs = {...}, qty = n}, ... }. Slots without any item ID are kept (itemIDs = {}).
+function ns.RecipeSlots(schematic)
+    local slots = {}
+    for _, slot in ipairs(schematic and schematic.reagentSlotSchematics or {}) do
+        if slot.required and slot.quantityRequired > 0 then
+            local itemIDs = {}
+            for _, reagent in ipairs(slot.reagents) do
+                if reagent.itemID then itemIDs[#itemIDs + 1] = reagent.itemID end
+            end
+            -- Kept even with no item IDs (e.g. a currency reagent), so callers treat it as
+            -- unowned and unpriced rather than silently dropping a requirement.
+            slots[#slots + 1] = { itemIDs = itemIDs, qty = slot.quantityRequired }
+        end
+    end
+    return slots
+end
+
+-- Search ----------------------------------------------------------------------
+
+-- Tiers, best first. Within-tier refinement stays below 1 so it never crosses a tier.
+local EXACT, PREFIX, WORD_START, SUBSTRING, SUBSEQUENCE = 5, 4, 3, 2, 1
+
+local function trim(s)
+    return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+-- Position of the first match of q at the start of a word after the first, or nil.
+local function wordStart(name, q)
+    local from = 2
+    while true do
+        local i = name:find(q, from, true)
+        if not i then return nil end
+        if i > 1 and not name:sub(i - 1, i - 1):match("%w") then return i end
+        from = i + 1
+    end
+end
+
+-- How well query matches name: higher is better, nil means no match. Case-insensitive.
+-- Tiers: exact > prefix > word start > substring > subsequence (tighter span first).
+function ns.FuzzyScore(query, name)
+    local q, n = trim(query):lower(), name:lower()
+    if q == "" then return nil end
+    if n == q then return EXACT end
+    if n:sub(1, #q) == q then return PREFIX end
+    if wordStart(n, q) then return WORD_START end
+    if n:find(q, 1, true) then return SUBSTRING end
+    local pos, first = 0, nil
+    for i = 1, #q do
+        pos = n:find(q:sub(i, i), pos + 1, true)
+        if not pos then return nil end
+        first = first or pos
+    end
+    return SUBSEQUENCE + 0.5 / (pos - first + 1)
+end
+
+-- Chat ------------------------------------------------------------------------
+
+function ns.Print(msg)
+    print(("|cff%s%s:|r %s"):format(ns.COLOR or "7fbfff", ADDON, msg))
+end
+
+-- Printed only while the addon's `debug` setting is on.
+function ns.Debug(msg)
+    if ns.settings and ns.settings.debug then ns.Print("|cff999999" .. msg .. "|r") end
+end
+
+function ns.OnOff(v)
+    return v and "|cff7fd47fon|r" or "|cffff5050off|r"
+end
+
+-- The slash command help: a heading, then one indented line per command.
+function ns.PrintHelp(lines)
+    ns.Print("commands:")
+    for _, line in ipairs(lines) do print("  " .. line) end
+end
+
+-- Events ----------------------------------------------------------------------
+
+-- Tiny event bus: modules call ns.On(event, fn); fn gets the event's arguments.
+local handlers = {}
+local frame = CreateFrame("Frame")
+
+function ns.On(event, fn)
+    if not handlers[event] then
+        handlers[event] = {}
+        frame:RegisterEvent(event)
+    end
+    table.insert(handlers[event], fn)
+end
+
+-- Each handler runs on its own: one that errors is reported (as the game reports any
+-- error) and the rest still run.
+frame:SetScript("OnEvent", function(_, event, ...)
+    local report = geterrorhandler and geterrorhandler() or print
+    for _, fn in ipairs(handlers[event]) do xpcall(fn, report, ...) end
+end)
+
+-- Item names ------------------------------------------------------------------
+
+-- On Forever most item names aren't in the client's files: they load from the server
+-- when asked for. An item with a base record but no name record (unreleased items,
+-- e.g. Season of Discovery recipe outputs) is answered with a failure every time, and
+-- an ID with no record at all is never answered.
+--
+-- ns.ItemName(itemID, onLoaded): the item's name, or nil while it isn't loaded. A
+-- missing name is requested (again only after ITEM_RETRY seconds without an answer, or
+-- once loaded data was evicted). When it arrives, onLoaded(itemIDs) is called on the
+-- next frame, once per function however many arrived: itemIDs lists them. An item
+-- the client can't name is not asked for again this session and never calls back.
+local ITEM_RETRY = 10
+local itemAsked = {}   -- itemID -> GetTime() of the last request still unanswered
+local itemDead = {}    -- itemID -> true: the client can't name it
+local itemWaiting = {} -- itemID -> { [fn] = true }
+local itemReady = {}   -- fn -> { itemID, ... } to call back on the next frame
+local itemFlushing, itemListening = false, false
+
+local function itemFlush()
+    itemFlushing = false
+    local ready = itemReady
+    itemReady = {}
+    local report = geterrorhandler and geterrorhandler() or print
+    for fn, ids in pairs(ready) do xpcall(fn, report, ids) end
+end
+
+local function knownName(itemID)
+    local name = C_Item.GetItemNameByID(itemID)
+    if name and name ~= "" then return name end
+end
+
+local function itemArrived(itemID, success)
+    if ns.IsSecret(itemID) or ns.IsSecret(success) then return end
+    if not (itemAsked[itemID] or itemWaiting[itemID]) then return end
+    if knownName(itemID) then
+        for fn in pairs(itemWaiting[itemID] or {}) do
+            local ids = itemReady[fn] or {}
+            itemReady[fn] = ids
+            ids[#ids + 1] = itemID
+        end
+        itemAsked[itemID], itemWaiting[itemID] = nil, nil
+        if not itemFlushing and next(itemReady) then
+            itemFlushing = true
+            C_Timer.After(0, itemFlush)
+        end
+    elseif success == false then
+        itemDead[itemID], itemAsked[itemID], itemWaiting[itemID] = true, nil, nil
+    end
+end
+
+function ns.ItemName(itemID, onLoaded)
+    if not itemID then return nil end
+    local name = knownName(itemID)
+    if name or itemDead[itemID] then return name end
+    if not C_Item.GetItemInfoInstant(itemID) then -- no such item on this client
+        itemDead[itemID] = true
+        return nil
+    end
+    if not itemListening then
+        itemListening = true
+        ns.On("ITEM_DATA_LOAD_RESULT", itemArrived)
+        ns.On("GET_ITEM_INFO_RECEIVED", itemArrived)
+    end
+    if onLoaded then
+        itemWaiting[itemID] = itemWaiting[itemID] or {}
+        itemWaiting[itemID][onLoaded] = true
+    end
+    local now = GetTime()
+    if not itemAsked[itemID] or now - itemAsked[itemID] >= ITEM_RETRY then
+        itemAsked[itemID] = now
+        C_Item.RequestLoadItemDataByID(itemID)
+    end
+    return nil
+end
+
+-- Settings --------------------------------------------------------------------
+
+local onLoaded = {}
+
+-- fn runs once the addon's saved variables are loaded and ns.settings is
+-- ready, in the order registered (Core.lua's first).
+function ns.OnLoaded(fn)
+    table.insert(onLoaded, fn)
+end
+
+-- Settings from older versions are dropped; missing ones get their default.
+function ns.MergeSettings(saved, defaults)
+    for k in pairs(saved) do
+        if defaults[k] == nil then saved[k] = nil end
+    end
+    for k, v in pairs(defaults) do
+        if saved[k] == nil then saved[k] = v end
+    end
+    return saved
+end
+
+ns.On("ADDON_LOADED", function(name)
+    if name ~= ADDON then return end
+    local global = ADDON .. "Settings"
+    _G[global] = ns.MergeSettings(_G[global] or {}, ns.DEFAULTS or {})
+    ns.settings = _G[global]
+    for _, fn in ipairs(onLoaded) do fn() end
+end)
+
+-- Options window --------------------------------------------------------------
+
+-- Builds Esc > Options > AddOns > <AddonName>. Controls read and write
+-- ns.settings directly, so slash commands and the window always agree. Call
+-- Begin, add controls, then End, from an ns.OnLoaded callback. Button is a row
+-- with no setting: onClick runs when its button is pressed.
+local Options = {}
+ns.Options = Options
+
+local VAR_TYPES = { boolean = "Boolean", number = "Number", string = "String" }
+
+-- The registered setting for a key in ns.DEFAULTS; its type follows the default.
+local function register(key, label, onChange)
+    local default = ns.DEFAULTS[key]
+    local setting = Settings.RegisterAddOnSetting(Options.category, (ADDON .. "_" .. key):upper(), key,
+        ns.settings, Settings.VarType[VAR_TYPES[type(default)]], label, default)
+    if onChange then setting:SetValueChangedCallback(function() onChange() end) end
+    return setting
+end
+
+function Options:Begin()
+    self.category, self.layout = Settings.RegisterVerticalLayoutCategory(ADDON)
+end
+
+function Options:End()
+    Settings.RegisterAddOnCategory(self.category)
+end
+
+function Options:Header(text)
+    self.layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(text))
+end
+
+function Options:Checkbox(key, label, tooltip, onChange)
+    Settings.CreateCheckbox(self.category, register(key, label, onChange), tooltip)
+end
+
+-- format(value) -> the label shown right of the slider.
+function Options:Slider(key, label, tooltip, min, max, step, format, onChange)
+    local options = Settings.CreateSliderOptions(min, max, step)
+    options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, format)
+    Settings.CreateSlider(self.category, register(key, label, onChange), options, tooltip)
+end
+
+-- choices: list of { value, label }, or a function returning one (read each time
+-- the list opens).
+function Options:Dropdown(key, label, choices, tooltip, onChange)
+    Settings.CreateDropdown(self.category, register(key, label, onChange), function()
+        local container = Settings.CreateControlTextContainer()
+        local list = type(choices) == "function" and choices() or choices
+        for _, c in ipairs(list) do container:Add(c[1], c[2]) end
+        return container:GetData()
+    end, tooltip)
+end
+
+-- The colour is stored as an "AARRGGBB" hex string.
+function Options:ColorSwatch(key, label, tooltip, onChange)
+    Settings.CreateColorSwatch(self.category, register(key, label, onChange), tooltip)
+end
+
+function Options:Button(label, buttonText, onClick, tooltip)
+    self.layout:AddInitializer(CreateSettingsButtonInitializer(label, buttonText, onClick, tooltip, true))
+end
+
+function Options:Open()
+    if self.category then Settings.OpenToCategory(self.category:GetID()) end
+end
