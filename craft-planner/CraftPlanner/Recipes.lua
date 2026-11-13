@@ -107,13 +107,15 @@ function Recipes:Chars()
 end
 
 -- Characters (sorted by name) in `group` who know the recipe, as parallel lists of names and
--- guids, and whether myGuid is one.
-local function knowers(self, recipeID, group, myGuid)
+-- guids, and whether myGuid is one. usable(guid) == false leaves a character out.
+local function knowers(self, recipeID, group, myGuid, usable)
     local list, mine = {}, false
     for guid in pairs(self.data.known[recipeID] or {}) do
         local char = self.data.chars[guid]
         if guid == myGuid then mine = true end
-        if char and char.group == group then list[#list + 1] = { name = char.name or "?", guid = guid } end
+        if char and char.group == group and not (usable and usable(guid) == false) then
+            list[#list + 1] = { name = char.name or "?", guid = guid }
+        end
     end
     table.sort(list, function(a, b)
         if a.name ~= b.name then return a.name < b.name end
@@ -126,11 +128,12 @@ end
 
 -- recipe|nil, mine, crafterName|nil, crafterGuid|nil. Prefers a recipe myGuid knows, then the
 -- lowest recipeID known by any character in `group`. crafterName is only set when mine is
--- false; crafterGuid is myGuid when mine.
-function Recipes:For(itemID, group, myGuid)
+-- false; crafterGuid is myGuid when mine. With usable, other characters for which
+-- usable(guid) is false are never picked.
+function Recipes:For(itemID, group, myGuid, usable)
     local bestMine, bestAny, anyNames, anyGuids
     for _, recipeID in ipairs(self.byOutput[itemID] or {}) do
-        local names, mine, guids = knowers(self, recipeID, group, myGuid)
+        local names, mine, guids = knowers(self, recipeID, group, myGuid, usable)
         if mine and (not bestMine or recipeID < bestMine) then bestMine = recipeID end
         if #names > 0 and (not bestAny or recipeID < bestAny) then
             bestAny, anyNames, anyGuids = recipeID, names, guids

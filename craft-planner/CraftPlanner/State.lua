@@ -43,7 +43,9 @@ local function ctxFor(owner)
             end
             return 0
         end,
-        recipeFor = function(id) return ns.recipes:For(id, ns.Group(), owner) end,
+        recipeFor = function(id)
+            return ns.recipes:For(id, ns.Group(), owner, function(g) return ns.queue:IsUsable(g) end)
+        end,
         isCraft = function(id) return ns.recipes:IsCraft(id) end,
     }
 end

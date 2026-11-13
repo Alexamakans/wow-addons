@@ -91,8 +91,10 @@ This has only been checked offline. Things to check in game:
 28. Options > "Characters whose items are used" opens a menu with a checkbox per character, and the choice changes what the queues use.
 29. Options > "Show the craft queue tracker" is saved (see 34).
 30. CraftPlannerAPI.Needed(guid) returns what a character's own queue takes from its bags, and CraftPlannerAPI.Sends(guid) returns its sends with the recipient's name.
-31. The "Add to queue" row (box, -/+ arrows, button) in the form's bottom-left: placement, no overlap with the track-recipe or best-quality checkboxes or the totals table (which is lifted above it), and hidden for recraft, NPC/guild/linked and the minimized window.
+31. The "Add to queue" row (box, -/+ arrows, button) in the form's bottom-left: placement, no overlap with the track-recipe or best-quality checkboxes or the totals table (which is lifted above it), hidden for recraft, NPC/guild/linked and the minimized window, and still shown (without overlapping Blizzard's own layout) with "Show reagent prices" off.
 32. Add to queue while Blizzard's craft box shows 0 (no reagents): the box defaults to the planned amount, takes 1-9999 with no bag limit, and the wheel steps by 1.
 33. Tree sub-rows read `have/need (+x) Name`: red when have is below need, white otherwise, cut with "…" rather than wrapped.
 34. Tracker (untested in game): position under the objective tracker (and its default spot when that is hidden), the module-header look, collapse, right-click menu (Change amount..., Remove), left-click opening the recipe, live count-down on buy/mail/craft, the alt view, item names filling in after loading, and the Options checkbox showing/hiding it.
 35. AH buy panel (untested in game): the docking and look beside the auction house, `SelectBrowseResult` with a hand-made `{itemKey, minPrice = 0}` result, the quantity fill for commodities (via `CommoditiesQuantitySelectionChanged`, on the commodity search results), the item list for non-commodities, the Next order, and the count-down after Buy Now once the mail arrives.
+36. The tracker sits right under the quest tracker. ObjectiveTrackerFrame may be sized by Edit Mode rather than by its content, which would leave a gap or an overlap.
+37. No taint or "action blocked" on Buy Now after pressing Next or clicking a row in the AH buy panel.

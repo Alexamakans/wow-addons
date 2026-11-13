@@ -29,6 +29,16 @@ local function who(guid)
     return ns.State.NameOf(guid) or "?"
 end
 
+-- " (+x on alts)": what other usable characters hold (bags, bank, mail), or "".
+local function onAlts(itemID, me)
+    if not (GlobalInventoryAPI and GlobalInventoryAPI.Holdings) then return "" end
+    local n = 0
+    for _, h in ipairs(GlobalInventoryAPI.Holdings(itemID) or {}) do
+        if h.guid ~= me and ns.queue:IsUsable(h.guid) then n = n + (h.bags or 0) + (h.bank or 0) + (h.mail or 0) end
+    end
+    return n > 0 and (" |cff7fd47f(+" .. n .. " on alts)|r") or ""
+end
+
 -- Amount popup and menu --------------------------------------------------------------------
 
 local function editBoxOf(dialog)
@@ -137,7 +147,12 @@ local function build()
     for _, c in ipairs(mine.crafts) do
         if c.forGuid == me or c.forGuid == nil then own[#own + 1] = c else others[#others + 1] = c end
     end
-    group("To craft", own, function(c) return { kind = "line", text = ns.ItemName(c.itemID, Tracker.Redraw) .. " ×" .. c.crafts } end)
+    group("To craft", own, function(c)
+        local it = mine.items[c.itemID] or {}
+        local have, need = it.have or 0, it.need or 0
+        return { kind = "line", text = ns.ItemName(c.itemID, Tracker.Redraw) .. " " .. have .. "/" .. need .. onAlts(c.itemID, me),
+                 done = have >= need }
+    end)
     group("To collect", mine.collect, function(c)
         return { kind = "line", text = ns.ItemName(c.itemID, Tracker.Redraw) .. " ×" .. c.count .. " (" .. (c.where == "bank" and "bank" or "mailbox") .. ")" }
     end)
@@ -146,7 +161,8 @@ local function build()
     end)
     group("To buy", mine.buys, function(b)
         local it = mine.items[b.itemID] or {}
-        local have, need = it.have or 0, it.need or b.count
+        local need = it.need or b.count
+        local have = math.max(0, need - b.count)
         return { kind = "line", text = ns.ItemName(b.itemID, Tracker.Redraw) .. " " .. have .. "/" .. need, done = have >= need }
     end)
 
@@ -158,7 +174,11 @@ local function build()
         return a.itemID < b.itemID
     end)
     group("To send", sends, function(s)
-        return { kind = "line", text = ns.ItemName(s.itemID, Tracker.Redraw) .. " ×" .. s.count .. " → " .. who(s.to) .. ((s.bank or 0) > 0 and " (bank)" or "") }
+        local where = {}
+        if (s.bank or 0) > 0 then where[#where + 1] = "bank" end
+        if (s.mail or 0) > 0 then where[#where + 1] = "mailbox" end
+        local suffix = #where > 0 and (" (" .. table.concat(where, ", ") .. ")") or ""
+        return { kind = "line", text = ns.ItemName(s.itemID, Tracker.Redraw) .. " ×" .. s.count .. " → " .. who(s.to) .. suffix }
     end)
     group("To craft for others", others, function(c)
         return { kind = "line", text = ns.ItemName(c.itemID, Tracker.Redraw) .. " ×" .. c.crafts .. " for " .. who(c.forGuid) }

@@ -682,16 +682,23 @@ local function restore(form)
     regrid(form)
 end
 
-function Reagents.ShouldDraw(form)
+-- Whether the form shows a recipe of this character's own that can be queued: not a
+-- recraft, salvage, linked/guild/NPC list or the minimized window. Ignores the price option.
+function Reagents.CanQueue(form)
     local info = form.currentRecipeInfo
     local schematic = form.recipeSchematic
-    if not (ns.settings and ns.settings.prices and ns.recipes and info and schematic) then return false end
+    if not (ns.settings and ns.recipes and info and schematic) then return false end
     if form.isRecraft or info.isRecraft then return false end
     if schematic.recipeType == Enum.TradeskillRecipeType.Salvage then return false end
     if not (Professions.InLocalCraftingMode and Professions.InLocalCraftingMode()) then return false end
     if ProfessionsUtil and ProfessionsUtil.IsCraftingMinimized and ProfessionsUtil.IsCraftingMinimized() then
         return false
     end
+    return true
+end
+
+function Reagents.ShouldDraw(form)
+    if not (ns.settings and ns.settings.prices and Reagents.CanQueue(form)) then return false end
     return #basicSlots(form) > 0 and form.Reagents ~= nil
 end
 

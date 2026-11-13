@@ -1,7 +1,7 @@
 -- QueueUI: an "Add to queue" row in the bottom-left of the profession window's schematic form:
 -- a crafts box with -/+ arrows (Blizzard's CreateMultipleInputBox textures) and a button that
--- queues that many crafts of the open recipe for this character. Hidden whenever Reagents
--- restores Blizzard's layout.
+-- queues that many crafts of the open recipe for this character. Hidden for recraft, salvage,
+-- linked/guild/NPC lists and the minimized window; shown with reagent prices off too.
 local _, ns = ...
 
 local QueueUI = {}
@@ -95,7 +95,8 @@ function QueueUI.Update()
     local page = ProfessionsFrame and ProfessionsFrame.CraftingPage
     local form = page and page.SchematicForm
     if not form then return end
-    local show = form:IsVisible() and ns.Reagents and ns.Reagents.ShouldDraw(form)
+    -- Recipe and form state only: the queue works with "Show reagent prices" off too.
+    local show = form:IsVisible() and ns.Reagents and ns.Reagents.CanQueue(form)
     if not show then
         if row then row:Hide() end
         shownRecipe = nil
