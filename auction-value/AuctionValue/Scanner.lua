@@ -246,16 +246,16 @@ local function createButton()
     if button or not AuctionHouseFrame then return end
     button = CreateFrame("Button", "AuctionValueScanButton", AuctionHouseFrame, "UIPanelButtonTemplate")
     button:SetSize(100, 22)
-    -- In the title bar, just left of the close button.
-    button:SetPoint("TOPRIGHT", AuctionHouseFrame, "TOPRIGHT", -32, -3)
+    -- Below the window on the right, in line with the Buy/Sell/Auctions tabs.
+    button:SetPoint("BOTTOMRIGHT", AuctionHouseFrame, "BOTTOMRIGHT", -20, -26)
     button:SetScript("OnClick", function() Scanner:Start() end)
-    -- The window's border (NineSlice, frame level 500) covers the title bar;
-    -- sit above it or the button is hidden.
+    -- Stay above the window's border (NineSlice, frame level 500), which covers
+    -- anything drawn near the window's edges.
     local border = AuctionHouseFrame.NineSlice
     local level = (border and border:GetFrameLevel() or 500) + 10
     button:SetFrameLevel(level)
 
-    -- Progress of a running scan, in the title bar left of the button.
+    -- Progress of a running scan, left of the button.
     bar = CreateFrame("StatusBar", nil, AuctionHouseFrame)
     bar:SetSize(220, 14)
     bar:SetPoint("RIGHT", button, "LEFT", -8, 0)
