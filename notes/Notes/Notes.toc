@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: Notes
+## Notes: A single free-text notepad, saved for your whole account. /notes opens it.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: NotesSettings, NotesData
+
+Common.lua
+Core.lua
+Window.lua
+Options.lua
+Commands.lua

@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="NOTES_TOGGLE" header="NOTES" category="ADDONS">
+        Notes_Toggle()
+    </Binding>
+</Bindings>
