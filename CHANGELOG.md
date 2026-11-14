@@ -4,7 +4,7 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top: the package takes its
 version from the first one.
 
-## Version 3 (unreleased)
+## Version 3 (2026-11-14)
 
 **MouseTooltip**
 - New option, **Default position in combat** (off by default): while you are in combat, tooltips appear in the game's usual place instead of at the cursor. Also `/mtt combat`.
