@@ -1,0 +1,29 @@
+-- Settings, the saved timings and Frequent Flier. Shared helpers, events and settings
+-- loading are in Common.lua.
+local _, ns = ...
+ns.COLOR = "80c0ff"
+
+ns.DEFAULTS = {
+    showBar = true,     -- countdown bar while flying
+    mapTooltips = true, -- ETA line in the flight map's tooltips
+    barPoint = "TOP",
+    barX = 0,
+    barY = -120,
+}
+
+-- Frequent Flier, a legacy talent: flight paths cost 50% less and the flight path
+-- mount flies 20% faster.
+local FREQUENT_FLIER = 1225490
+
+-- Account-wide: every character on the account flies the same paths.
+ns.OnLoaded(function()
+    FlightETAData = ns.Timings.Init(FlightETAData or {})
+    ns.data = FlightETAData
+end)
+
+function ns.HasFrequentFlier()
+    if IsPlayerSpell and IsPlayerSpell(FREQUENT_FLIER) then return true end
+    local aura = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
+        and C_UnitAuras.GetPlayerAuraBySpellID(FREQUENT_FLIER)
+    return aura ~= nil
+end

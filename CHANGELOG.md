@@ -6,6 +6,10 @@ version from the first one.
 
 ## Version 4 (unreleased)
 
+**FlightETA** (new)
+- Shows how long a flight path takes: on the flight map's destination tooltips, and as a countdown bar while flying.
+- Learns from your own flights, leg by leg, so a trip with stops is known once each leg has been flown. Accounts for Frequent Flier (20% faster), and picks up a flight where it left off after logging out.
+
 **AuctionTooltip** and **GlobalInventory**
 - New option to show their tooltip lines only while Alt, Ctrl or Shift is held (**Show prices** / **Show counts**; the default is still Always). Without the key, the tooltip says "Hold Alt for details", once even when both addons use the same key. Pressing the key while hovering shows the lines straight away.
 

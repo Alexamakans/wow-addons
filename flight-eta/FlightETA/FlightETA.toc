@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: FlightETA
+## Notes: Flight path ETAs learned from your own flights, with Frequent Flier taken into account.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: FlightETASettings, FlightETAData
+
+Common.lua
+Nodes.lua
+Timings.lua
+Tracker.lua
+Core.lua
+Flight.lua
+Bar.lua
+MapTooltip.lua
+Options.lua
