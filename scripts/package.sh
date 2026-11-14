@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Builds dist/wow-addons.zip: every addon (the folder next to each .toc) under AddOns/,
-# and INSTALL.txt with Windows install steps and the addon list (from each .toc).
+# Builds dist/wow-addons-v<N>.zip: every addon (the folder next to each .toc) under
+# AddOns/, INSTALL.txt with Windows install steps and the addon list (from each .toc),
+# and CHANGELOG.txt. N is the first "## Version N" in CHANGELOG.md.
 #   scripts/package.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,12 +23,17 @@ for toc in */*/*.toc; do
     list+=$'\n'
 done
 
-version=$(git rev-parse --short HEAD)
-[[ -n "$(git status --porcelain)" ]] && version+=" (with uncommitted changes)"
+number=$(sed -n 's/^## Version \([0-9]\+\).*/\1/p' CHANGELOG.md | head -1)
+[[ -n "$number" ]] || { echo "CHANGELOG.md has no '## Version N' section" >&2; exit 1; }
+version="Version ${number} (build $(git rev-parse --short HEAD)"
+[[ -n "$(git status --porcelain)" ]] && version+=", with uncommitted changes"
+version+=")"
+zipname="wow-addons-v${number}.zip"
 
 cat > "$stage/INSTALL.txt" <<TXT
 WoW Forever addons
-Build ${version}, $(date +%Y-%m-%d)
+${version}, $(date +%Y-%m-%d)
+See CHANGELOG.txt for what changed.
 
 INSTALLING ON WINDOWS
 =====================
@@ -84,8 +90,9 @@ Most have options under Esc > Options > AddOns.
 ${list}
 QuestieQuiet only does something if you also use the Questie addon.
 TXT
-sed -i 's/$/\r/' "$stage/INSTALL.txt" # Windows line endings for Notepad
+cp CHANGELOG.md "$stage/CHANGELOG.txt"
+sed -i 's/$/\r/' "$stage/INSTALL.txt" "$stage/CHANGELOG.txt" # Windows line endings for Notepad
 
-rm -f dist/wow-addons.zip
-(cd "$stage" && zip -qr -X "$OLDPWD/dist/wow-addons.zip" INSTALL.txt AddOns)
-echo "dist/wow-addons.zip ($version)"
+rm -f dist/wow-addons*.zip
+(cd "$stage" && zip -qr -X "$OLDPWD/dist/$zipname" INSTALL.txt CHANGELOG.txt AddOns)
+echo "dist/$zipname ($version)"

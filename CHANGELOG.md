@@ -1,0 +1,29 @@
+# Changelog
+
+Changes to the packaged addons (`scripts/package.sh`), newest first. Before packaging
+a new version, add a `## Version N (date)` section at the top: the package takes its
+version from the first one.
+
+## Version 2 (2026-11-14)
+
+**AuctionValue**
+- Full scans no longer try to load thousands of items at once. Most items are now priced straight from the auction data. Only weapons and armor are loaded, since only they can have a random suffix ("of the Bear"), and they load 100 at a time.
+  - Fixes the "Loading items" count bouncing up and down near 2,000 and only ending after a 60-second timeout.
+  - Fixes scans saved as incomplete because of that timeout.
+  - Fixes item tooltips flashing "Retrieving item information" during and after a scan.
+
+## Version 1 (2026-11-14)
+
+First packaged version, with these addons: AuctionTooltip, AuctionValue, BuffGlow,
+CraftPlanner, Fishing, Gathering, GlobalInventory, MailStash, MouseTooltip, Notes,
+PartyPlates, QuestieQuiet, RankCheck, ThreatPercent, TrackedQuestMap, TrainerPlan and
+VendorFinder.
+
+**AuctionValue**
+- The Scan button is visible. It was hidden behind the window's border, and now sits under the auction house window, in line with the Buy/Sell/Auctions tabs.
+- A progress bar next to the button shows what a scan is doing: waiting for the server, reading auctions, loading items, saving.
+- If the server never answers a scan, or the window closes before it does, the next scan is possible after 10 seconds instead of 15 minutes.
+
+**Notes** (new)
+- A notepad window, opened with `/notes`, a key binding, or Esc > Options > AddOns > Notes.
+- An Account note shared by all your characters, and a note for each character. The Character tab can show and edit any of your characters' notes.
