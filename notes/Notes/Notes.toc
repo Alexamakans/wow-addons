@@ -7,6 +7,7 @@
 ## SavedVariablesPerCharacter: NotesCharacterData
 
 Common.lua
+Store.lua
 Core.lua
 Window.lua
 Options.lua

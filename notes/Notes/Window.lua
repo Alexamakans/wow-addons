@@ -1,5 +1,6 @@
 -- The notes window: one multi-line text field filling a movable, resizable window,
--- with tabs below it for the account-wide note and this character's note.
+-- with tabs below it for the account-wide note and the character notes. The Character
+-- tab opens on this character's note; a dropdown above the text picks another's.
 -- Every change is kept as you type; the game writes it to disk on logout or /reload.
 -- Click anywhere in the field to type; Esc stops typing, a second Esc closes the window.
 local _, ns = ...
@@ -9,15 +10,31 @@ ns.Window = Window
 local MIN_WIDTH, MIN_HEIGHT = 200, 150
 local TABS = { { key = "account", label = "Account" }, { key = "character", label = "Character" } }
 
-local frame, editor
+local frame, editor, picker
+local viewing -- the character whose note the Character tab shows (a Store key)
 
--- Shows the note of the tab (1 or 2) in the field, and remembers the choice.
+local function showNote()
+    local data = ns.data
+    if ns.settings.tab == "account" then
+        picker:Hide()
+        editor:SetPoint("TOPLEFT", 8, -6)
+        editor:SetText(data.text)
+        frame:SetTitle("Notes")
+    else
+        viewing = viewing or ns.Me()
+        picker:Show()
+        picker:GenerateMenu()
+        editor:SetPoint("TOPLEFT", 8, -36)
+        editor:SetText(ns.Store.Character(data, viewing))
+        frame:SetTitle("Notes: " .. (ns.Store.Split(viewing)))
+    end
+end
+
+-- Shows the note of the tab (1 or 2), and remembers the choice.
 local function selectTab(id)
-    local key = TABS[id].key
-    ns.settings.tab = key
+    ns.settings.tab = TABS[id].key
     PanelTemplates_SetTab(frame, id)
-    editor:SetText(ns.notes[key].text)
-    frame:SetTitle(key == "account" and "Notes" or ("Notes: " .. (ns.PlayerFullName() or "character")))
+    showNote()
 end
 
 local function saveLayout()
@@ -61,8 +78,27 @@ local function create()
     editor:SetPoint("BOTTOMRIGHT", -24, 6)
     -- Switching tabs sets the text too, but not as typing, so it isn't saved back.
     editor:RegisterCallback("OnTextChanged", function(_, editBox, userChanged)
-        if userChanged then ns.notes[ns.settings.tab].text = editBox:GetText() end
+        if not userChanged then return end
+        if ns.settings.tab == "account" then
+            ns.data.text = editBox:GetText()
+        else
+            ns.Store.SetCharacter(ns.data, viewing, editBox:GetText())
+        end
     end, frame)
+
+    -- Whose character note to show: this character first, then everyone with a note.
+    picker = CreateFrame("DropdownButton", nil, frame.Inset, "WowStyle1DropdownTemplate")
+    picker:SetPoint("TOPLEFT", 6, -6)
+    picker:SetWidth(200)
+    picker:SetupMenu(function(_, root)
+        for _, c in ipairs(ns.Store.List(ns.data, ns.Me())) do
+            root:CreateRadio(c.label, function(key) return key == viewing end, function(key)
+                viewing = key
+                showNote()
+                editor:SetFocus()
+            end, c.key)
+        end
+    end)
 
     local scrollBar = CreateFrame("EventFrame", nil, frame.Inset, "MinimalScrollBar")
     scrollBar:SetPoint("TOPLEFT", editor, "TOPRIGHT", 6, 0)
@@ -101,9 +137,10 @@ function Window:Toggle()
     end
 end
 
--- Opens the window on a note ("account" or "character").
+-- Opens the window on a note: "account", or "character" for this character's.
 function Window:Open(key)
     if not frame then create() end
+    if key == "character" then viewing = ns.Me() end
     for id, t in ipairs(TABS) do
         if t.key == key then selectTab(id) end
     end

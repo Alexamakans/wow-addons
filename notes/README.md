@@ -3,9 +3,9 @@
 A World of Warcraft: Forever addon (interface 16001): free-text notepads, like RuneLite's Notes plugin for Old School RuneScape. There are two notes:
 
 - **Account:** the same on every character on your account.
-- **Character:** this character's own note. Each character has its own.
+- **Character:** each character has its own. The tab opens on the character you're playing; the dropdown above the text shows and edits any other character's note. It lists every character with a note (the realm is added for characters on another realm). Emptying a note removes that character from the list.
 
-Tabs under the window switch between them. The window opens on whichever you had open last.
+Tabs under the window switch between them. The window opens on whichever tab you had open last.
 
 - `/notes` opens or closes the window. `/notes account` and `/notes character` open it on that note. You can also bind a key to it (Key Bindings → AddOns → Notes), or use the button in Esc → Options → AddOns → **Notes**.
 - Each note is a single text field. Type anything; Enter starts a new line. It scrolls when the text gets long.
@@ -17,6 +17,12 @@ Tabs under the window switch between them. The window opens on whichever you had
 
 Link or copy the `Notes` folder into `_forever_/Interface/AddOns/` and restart the client.
 
+All notes are saved for the whole account, which is what lets one character read another's. A character's note from the first version (kept only on that character) moves in the first time you log in on it.
+
 ## Tests
 
-There is no logic of its own to test. `luajit shared/tests/run.lua` (from the repository root) checks that it loads, builds its options and runs `/notes`.
+```sh
+luajit tests/run.lua   # from notes/: saving, listing and moving character notes
+```
+
+`luajit shared/tests/run.lua` (from the repository root) checks that it loads, builds its options and runs `/notes`.

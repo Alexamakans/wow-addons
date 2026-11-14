@@ -1,5 +1,5 @@
--- Settings and the saved note. Shared helpers, events and settings loading are in
--- Common.lua.
+-- Settings and the saved notes (Store.lua). Shared helpers, events and settings loading
+-- are in Common.lua.
 local _, ns = ...
 ns.COLOR = "f0d080"
 
@@ -12,12 +12,19 @@ ns.DEFAULTS = {
     tab = "account", -- the note shown: "account" or "character"
 }
 
--- Two notes: one shared by the whole account, one for this character only.
--- ns.notes[tab].text is the note's text.
 ns.OnLoaded(function()
-    NotesData = NotesData or {}
-    NotesData.text = NotesData.text or ""
-    NotesCharacterData = NotesCharacterData or {}
-    NotesCharacterData.text = NotesCharacterData.text or ""
-    ns.notes = { account = NotesData, character = NotesCharacterData }
+    NotesData = ns.Store.Init(NotesData or {})
+    ns.data = NotesData
+end)
+
+-- This character's key: its full name is only known once logged in.
+function ns.Me()
+    local name = ns.PlayerFullName() or UnitName("player") or "?"
+    return ns.Store.Key(name, GetRealmName() or "?")
+end
+
+ns.On("PLAYER_LOGIN", function()
+    if not ns.data then return end
+    ns.Store.Migrate(ns.data, ns.Me(), NotesCharacterData)
+    NotesCharacterData = nil -- moved into NotesData; no longer saved
 end)
