@@ -9,10 +9,15 @@ ns.DEFAULTS = {
     windowY = 0,
     windowWidth = 320,
     windowHeight = 400,
+    tab = "account", -- the note shown: "account" or "character"
 }
 
--- One note for the whole account, like RuneLite's Notes panel.
+-- Two notes: one shared by the whole account, one for this character only.
+-- ns.notes[tab].text is the note's text.
 ns.OnLoaded(function()
     NotesData = NotesData or {}
     NotesData.text = NotesData.text or ""
+    NotesCharacterData = NotesCharacterData or {}
+    NotesCharacterData.text = NotesCharacterData.text or ""
+    ns.notes = { account = NotesData, character = NotesCharacterData }
 end)
