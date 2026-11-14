@@ -12,6 +12,7 @@ local COOLDOWN = 900 -- seconds between full scans
 local CHUNK = 500    -- auctions read per frame
 local SAVE_CHUNK = 200 -- items summarised per frame
 local TIMEOUT = 60   -- seconds a scan may wait on the client
+local RETRY = 10     -- cooldown left after a scan the server never answered
 
 local button, bar, ticker
 local ahOpen = false
@@ -225,11 +226,18 @@ local function read(s)
     updateButton()
 end
 
+-- The server never sent the auctions (timed out, or the window closed first):
+-- nothing was scanned, so only a short cooldown applies before trying again.
+local function unanswered(s)
+    ns.db:SetLastScanRequest(s.group, ns.Now() - COOLDOWN + RETRY)
+    finish()
+end
+
 function Scanner:Start()
     if scan or not ahOpen or not ns.db then return end
     local group = ns.Group()
     if not group or remaining() > 0 then return end
-    scan = { lists = {}, pending = {} }
+    scan = { group = group, lists = {}, pending = {} }
     setPhase(scan, "waiting")
     ns.db:SetLastScanRequest(group, ns.Now())
     local s = scan
@@ -238,7 +246,7 @@ function Scanner:Start()
     -- Give up if the client never answers (resolve has its own timeout).
     C_Timer.After(TIMEOUT, function()
         if scan ~= s then return end
-        if s.phase == "waiting" then finish() end
+        if s.phase == "waiting" then unanswered(s) end
     end)
 end
 
@@ -290,7 +298,8 @@ ns.On("AUCTION_HOUSE_SHOW", function()
 end)
 
 -- Replicate data may be gone once the window closes. Before the whole list has
--- been read the scan is dropped quietly; after that, what was read is recorded.
+-- been read the scan is dropped quietly (with only a short cooldown if the server
+-- hadn't answered yet); after that, what was read is recorded.
 ns.On("AUCTION_HOUSE_CLOSED", function()
     ahOpen = false
     if ticker then ticker:Cancel(); ticker = nil end
@@ -298,6 +307,8 @@ ns.On("AUCTION_HOUSE_CLOSED", function()
     if s then
         if s.phase == "resolve" or s.phase == "relink" then
             summarize(s, true)
+        elseif s.phase == "waiting" then
+            unanswered(s)
         elseif s.phase ~= "save" then
             finish()
         end
