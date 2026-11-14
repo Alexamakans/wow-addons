@@ -4,7 +4,8 @@ A World of Warcraft: Forever addon (interface 16001) that records auction house 
 
 ## What it records
 
-- Full scans. A **Scan** button sits in the auction house title bar, next to the close button. It is disabled during the cooldown, which is assumed to be 15 minutes, and shows the time left. A scan can also start with `/av scan`, or automatically when the auction house opens (the **autoScan** option). Auctions without a buyout price are ignored. Each item gets the cheapest unit price, the quantity-weighted median and the quantity-weighted 75th percentile. A full scan also keeps one summary per day: the last scan of each day.
+- Full scans. A **Scan** button sits under the auction house window on the right, in line with the Buy/Sell/Auctions tabs. It is disabled during the cooldown, which is assumed to be 15 minutes, and shows the time left. If the server never sends the auctions (60 s), or the window closes before it does, the cooldown is only 10 seconds. While a scan runs, a progress bar left of the button shows what it is doing: waiting for the server, reading auctions, loading items, saving.
+- Items the game hasn't loaded are priced by item ID without loading them. Only weapons and armor are loaded first, since only they can have a random suffix ("of the Bear") that is priced separately. They load 100 at a time: loading thousands at once overflows the game's item cache, which drops items again (your bag items' tooltips then flash "Retrieving item information"). An item that doesn't load within 10 seconds is left out of the scan. A scan can also start with `/av scan`, or automatically when the auction house opens (the **autoScan** option). Auctions without a buyout price are ignored. Each item gets the cheapest unit price, the quantity-weighted median and the quantity-weighted 75th percentile. A full scan also keeps one summary per day: the last scan of each day.
 - Browse results. Prices you see while searching are recorded too, as the current low only.
 - Price ladders (the **keepLadders** option, on by default). Each item also keeps every price level of the latest scan: how many units are listed at each unit price. A complete full scan replaces all ladders, so an item the scan didn't list has none. Searching for one item at the auction house also records its ladder, but only when the client has the full result list (commodities, and items by buyout price). Ladders older than 7 days are removed. Turning the option off clears them.
 - Vendor buy prices. Opening a merchant records the gold price of items with unlimited stock. Items with limited stock or an extended cost (tokens, honor and so on) are skipped.
@@ -28,7 +29,7 @@ Prices are grouped by realm ID plus faction, so each realm and faction has its o
 - Each row shows the current **Low** and **Median** and the **7-day median**. "none listed" means the latest full scan didn't see the item.
 - Hover an item for its tooltip (with AuctionTooltip's price lines when that addon is on). Shift-click links it.
 - The footer counts the items listed and says when the last full scan was.
-- Names are saved from the auctions a scan reads. Items scanned before this version get their names from the game as it loads them, so they show up a moment after the window opens. Until then they're listed as `item:<id>` at the bottom, and only when the search box is empty.
+- Names are saved from the auctions a scan reads, when the game has the item loaded. Other items get their names from the game as it loads them, so they show up a moment after the window opens. Until then they're listed as `item:<id>` at the bottom, and only when the search box is empty.
 - Esc closes it; drag the title to move it.
 
 ## AuctionValueAPI

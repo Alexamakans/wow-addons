@@ -11,34 +11,26 @@ ns.Scanner = Scanner
 local COOLDOWN = 900 -- seconds between full scans
 local CHUNK = 500    -- auctions read per frame
 local SAVE_CHUNK = 200 -- items summarised per frame
-local TIMEOUT = 60   -- seconds a scan may wait on the client
+local TIMEOUT = 60   -- seconds a scan may wait on the server
+local BATCH = 100    -- items loaded at a time to read their links
+local BATCH_TIMEOUT = 10 -- seconds a batch may take; items still unloaded are skipped
 local RETRY = 10     -- cooldown left after a scan the server never answered
 
 local button, bar, ticker
 local ahOpen = false
 -- nil when idle; otherwise the running scan:
---   phase "waiting" (replicate requested), "read", "resolve" (loading items), "relink", "save"
+--   phase "waiting" (replicate requested), "read", "resolve" (loading items), "save"
 --   done/total: progress within the phase; since: when the phase began
 local scan
 
 local LABELS = {
     read = "Reading auctions",
     resolve = "Loading items",
-    relink = "Linking items",
     save = "Saving",
 }
 
 local function setPhase(s, phase, total)
     s.phase, s.done, s.total, s.since = phase, 0, total or 0, GetTime()
-end
-
--- Items still loading in the resolve phase, counted from the client's cache.
-local function countResolved(s)
-    local n = 0
-    for _, id in ipairs(s.ids) do
-        if C_Item.IsItemDataCachedByID(id) then n = n + 1 end
-    end
-    s.done = n
 end
 
 local function updateBar()
@@ -51,7 +43,6 @@ local function updateBar()
         bar.Text:SetText(("Waiting for the server… %ds"):format(GetTime() - scan.since))
         return
     end
-    if scan.phase == "resolve" then countResolved(scan) end
     local total = math.max(scan.total, 1)
     bar:SetMinMaxValues(0, total)
     bar:SetValue(math.min(scan.done, total))
@@ -156,50 +147,62 @@ local function addAuction(s, key, unit, qty)
     list[#list + 1] = { unit = unit, qty = qty }
 end
 
--- Third pass: the items are loaded, so read the links that were missing.
-local function relink(s)
-    local pending = s.pending
-    setPhase(s, "relink", #pending)
-    updateButton()
-    chunked(s, 1, #pending, function(n)
-        if s.phase ~= "relink" then return end
-        local p = pending[n]
-        local link = C_AuctionHouse.GetReplicateItemLink(p.index)
-        local key = ns.Key.FromLink(link)
-        if key then
-            addName(key, link)
-            addAuction(s, key, p.unit, p.qty)
-            p.done = true
-        end
-    end, function()
-        if s.phase == "relink" then summarize(s) end
-    end)
+-- Weapons and armor are the only items with random suffixes ("of the Bear"), so
+-- they are the only ones whose link matters when the client hasn't loaded them.
+local function mayHaveSuffix(classID)
+    return classID == Enum.ItemClass.Weapon or classID == Enum.ItemClass.Armor
 end
 
--- Second pass: wait for every item whose link was nil (one container).
+-- Second pass: load the weapons and armor whose link was nil, BATCH items at a time,
+-- and read their links as soon as a batch is in. Loading them all at once overflows
+-- the client's item cache: items it already loaded are dropped again (your bag items
+-- too, so their tooltips flash "Retrieving item information"). An item that doesn't
+-- load within BATCH_TIMEOUT (some never do on Forever) is skipped.
 local function resolve(s)
-    if #s.pending == 0 then return summarize(s) end
-    local container = ContinuableContainer:Create()
-    local seen = {}
-    s.ids = {}
+    local byID, ids = {}, {}
     for _, p in ipairs(s.pending) do
-        if not seen[p.itemID] then
-            seen[p.itemID] = true
-            s.ids[#s.ids + 1] = p.itemID
-            container:AddContinuable(Item:CreateFromItemID(p.itemID))
+        if not byID[p.itemID] then
+            byID[p.itemID] = {}
+            ids[#ids + 1] = p.itemID
         end
+        table.insert(byID[p.itemID], p)
     end
-    setPhase(s, "resolve", #s.ids)
+    if #ids == 0 then return summarize(s) end
+    setPhase(s, "resolve", #ids)
     updateButton()
-    -- Resolve gets its own timeout.
-    C_Timer.After(TIMEOUT, function()
-        if scan == s and s.phase == "resolve" then summarize(s, true) end
-    end)
-    container:ContinueOnLoad(function()
-        -- A close or the watchdog may already have moved on to saving.
+
+    local function batch(from)
         if scan ~= s or s.phase ~= "resolve" then return end
-        relink(s)
-    end)
+        if from > #ids then return summarize(s) end
+        local to = math.min(from + BATCH - 1, #ids)
+        local container = ContinuableContainer:Create()
+        for n = from, to do container:AddContinuable(Item:CreateFromItemID(ids[n])) end
+        local over = false
+        local function link()
+            if over then return end
+            over = true
+            container:Cancel()
+            -- A close may already have moved on to saving.
+            if scan ~= s or s.phase ~= "resolve" then return end
+            for n = from, to do
+                for _, p in ipairs(byID[ids[n]]) do
+                    local itemLink = C_AuctionHouse.GetReplicateItemLink(p.index)
+                    local key = ns.Key.FromLink(itemLink)
+                    if key then
+                        addName(key, itemLink)
+                        addAuction(s, key, p.unit, p.qty)
+                    end
+                    p.done = true -- linked, or given up on: either way looked at
+                end
+            end
+            s.done = to
+            updateBar()
+            C_Timer.After(0, function() batch(to + 1) end)
+        end
+        C_Timer.After(BATCH_TIMEOUT, link)
+        container:ContinueOnLoad(link)
+    end
+    batch(1)
 end
 
 -- First pass: read every auction. Bid-only auctions (no buyout) are skipped.
@@ -217,8 +220,15 @@ local function read(s)
         if key then
             addName(key, link)
             addAuction(s, key, unit, count)
-        else
+            return
+        end
+        -- Not loaded. Anything but weapons and armor has no suffix, so its ID is its key.
+        local classID = select(6, C_Item.GetItemInfoInstant(itemID))
+        if not classID then return end -- an item the client doesn't know
+        if mayHaveSuffix(classID) then
             s.pending[#s.pending + 1] = { index = i, itemID = itemID, unit = unit, qty = count }
+        else
+            addAuction(s, ns.Key.Make(itemID), unit, count)
         end
     end, function()
         resolve(s)
@@ -305,7 +315,7 @@ ns.On("AUCTION_HOUSE_CLOSED", function()
     if ticker then ticker:Cancel(); ticker = nil end
     local s = scan
     if s then
-        if s.phase == "resolve" or s.phase == "relink" then
+        if s.phase == "resolve" then
             summarize(s, true)
         elseif s.phase == "waiting" then
             unanswered(s)
