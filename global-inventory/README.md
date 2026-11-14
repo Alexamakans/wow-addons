@@ -13,7 +13,7 @@ Characters are grouped by realm ID (taken from the character GUID) plus faction.
 
 ## Tooltips
 
-Item tooltips get a line with the count for each character, with the location breakdown. Bank and mail entries older than a day show their age, like "(3d)". Turn this off with the **Show counts in item tooltips** option.
+Item tooltips get a line with the count for each character, with the location breakdown. Bank and mail entries older than a day show their age, like "(3d)". Turn this off with the **Show counts in item tooltips** option. With **Show counts** set to a key (Alt, Ctrl or Shift), the counts only show while that key is held; tooltips of items you own get a "Hold Alt for details" line instead. If AuctionTooltip uses the same key, the line appears once.
 
 ## Professions
 
@@ -51,6 +51,7 @@ Esc → Options → AddOns → **GlobalInventory**.
 
 - Show minimap button.
 - Show counts in item tooltips.
+- Show counts: always (the default), or only while Alt, Ctrl or Shift is held.
 - **Forget a character** deletes everything saved about one of your other characters, after a confirmation.
 
 ## Commands

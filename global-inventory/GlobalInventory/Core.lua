@@ -5,6 +5,7 @@ ns.COLOR = "7fd4ff"
 
 ns.DEFAULTS = {
     tooltips = true,
+    tooltipModifier = "none", -- ns.MODIFIER_CHOICES: show the counts only while this key is held
     showAltBound = false, -- the window lists other characters' soulbound items
     showMinimap = true,
     minimapAngle = 225,

@@ -80,6 +80,9 @@ local function addLines(tooltip)
     local cur = api.Current(key)
     local week = api.Week(key)
     if not cur and not week then return end
+    if not ns.ModifierHeld(ns.settings.tooltipModifier) then
+        return ns.AddModifierHint(tooltip, ns.settings.tooltipModifier)
+    end
 
     if cur == "none" then
         local scanned = api.LastScan()
@@ -106,3 +109,4 @@ local function addLines(tooltip)
 end
 
 TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, addLines)
+ns.RefreshTooltipOnModifier(function() return ns.settings and ns.settings.tooltipModifier end)

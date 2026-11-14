@@ -13,6 +13,10 @@ local function addLines(tooltip)
 
     local total, entries = ns.store:Count(itemID, ns.group)
     local lines = ns.Format.TooltipLines(total, entries, ns.store, ns.guid, ns.Now())
+    if #lines == 0 then return end
+    if not ns.ModifierHeld(ns.settings.tooltipModifier) then
+        return ns.AddModifierHint(tooltip, ns.settings.tooltipModifier)
+    end
     for i, line in ipairs(lines) do
         local right = i == 1 and GOLD or GREY
         tooltip:AddDoubleLine(line[1], line[2], GREY[1], GREY[2], GREY[3], right[1], right[2], right[3])
@@ -20,3 +24,4 @@ local function addLines(tooltip)
 end
 
 TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, addLines)
+ns.RefreshTooltipOnModifier(function() return ns.settings and ns.settings.tooltipModifier end)

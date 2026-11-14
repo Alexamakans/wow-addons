@@ -12,6 +12,11 @@ A `?` means there is no value for that figure. Items with no auction data get no
 
 ## Options
 
-Esc > Options > AddOns > AuctionTooltip has one checkbox, **Show auction values in item tooltips** (on by default). There are no slash commands.
+Esc > Options > AddOns > AuctionTooltip:
+
+- **Show auction values in item tooltips** (on by default).
+- **Show prices**: **Always** (the default), or only while Alt, Ctrl or Shift is held. Without the key, tooltips of items that have prices get a "Hold Alt for details" line instead, and holding the key while hovering shows the prices straight away. If GlobalInventory uses the same key, the line appears once.
+
+There are no slash commands.
 
 Settings from before the split, when the tooltips were part of AuctionValue, are not carried over: the checkbox starts on, and the price-source and "(+x)" options now live in CraftPlanner with their defaults.

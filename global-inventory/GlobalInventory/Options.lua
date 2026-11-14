@@ -42,6 +42,8 @@ ns.OnLoaded(function()
         "Show the GlobalInventory button on the minimap.", function() ns.Minimap:Refresh() end)
     o:Checkbox("tooltips", "Show counts in item tooltips",
         "Add a line to item tooltips with how many you own across your characters.")
+    o:Dropdown("tooltipModifier", "Show counts", ns.MODIFIER_CHOICES,
+        "Show the counts always, or only while a key is held. Without the key, tooltips of items you own say \"Hold Alt for details\".")
     o:Button("Forget a character", "Forget...", pickCharacter,
         "Delete everything saved about one of your other characters.")
     o:End()

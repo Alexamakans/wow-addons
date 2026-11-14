@@ -104,6 +104,58 @@ function ns.TooltipItemLink(tooltip, data)
     return link, displayedID
 end
 
+-- Tooltip modifier key ---------------------------------------------------------
+
+-- Choices for an addon's "only while a key is held" option, for Options:Dropdown.
+ns.MODIFIER_CHOICES = {
+    { "none", "Always" },
+    { "alt", "Only while Alt is held" },
+    { "ctrl", "Only while Ctrl is held" },
+    { "shift", "Only while Shift is held" },
+}
+
+local MODIFIERS = {
+    alt = { held = function() return IsAltKeyDown() end, label = "Alt", keys = { LALT = true, RALT = true } },
+    ctrl = { held = function() return IsControlKeyDown() end, label = "Ctrl", keys = { LCTRL = true, RCTRL = true } },
+    shift = { held = function() return IsShiftKeyDown() end, label = "Shift", keys = { LSHIFT = true, RSHIFT = true } },
+}
+
+-- Whether tooltip lines gated on `which` ("none", "alt", "ctrl", "shift") may show now.
+function ns.ModifierHeld(which)
+    local m = MODIFIERS[which]
+    return not m or m.held()
+end
+
+-- Adds "Hold Alt for details" to a tooltip, once per tooltip and key even when several
+-- addons ask (each addon has its own copy of this file, so the record is a global).
+-- A tooltip's processingInfo is new each time it is built.
+ForeverTooltipHints = ForeverTooltipHints or setmetatable({}, { __mode = "k" })
+function ns.AddModifierHint(tooltip, which)
+    local m = MODIFIERS[which]
+    local info = tooltip.processingInfo
+    if not m or not info then return end
+    local shown = ForeverTooltipHints[info]
+    if not shown then
+        shown = {}
+        ForeverTooltipHints[info] = shown
+    end
+    if shown[which] then return end
+    shown[which] = true
+    tooltip:AddLine(("Hold %s for details"):format(m.label), 0.5, 0.5, 0.5)
+end
+
+-- Rebuilds the shown tooltip when the key named by getWhich() goes down or up, so the
+-- gated lines appear and disappear while hovering. Rebuilt on the next frame, so
+-- several addons asking at once cause a single rebuild.
+function ns.RefreshTooltipOnModifier(getWhich)
+    ns.On("MODIFIER_STATE_CHANGED", function(key)
+        local m = MODIFIERS[getWhich()]
+        if m and m.keys[key] and GameTooltip:IsShown() and GameTooltip.RefreshDataNextUpdate then
+            GameTooltip:RefreshDataNextUpdate()
+        end
+    end)
+end
+
 -- Recipes ---------------------------------------------------------------------
 
 -- Required, non-zero reagent slots of a C_TradeSkillUI.GetRecipeSchematic result, as

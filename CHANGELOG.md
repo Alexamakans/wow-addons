@@ -4,6 +4,11 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top: the package takes its
 version from the first one.
 
+## Version 4 (unreleased)
+
+**AuctionTooltip** and **GlobalInventory**
+- New option to show their tooltip lines only while Alt, Ctrl or Shift is held (**Show prices** / **Show counts**; the default is still Always). Without the key, the tooltip says "Hold Alt for details", once even when both addons use the same key. Pressing the key while hovering shows the lines straight away.
+
 ## Version 3 (2026-11-14)
 
 **MouseTooltip**

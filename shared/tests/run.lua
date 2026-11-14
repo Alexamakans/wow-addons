@@ -290,6 +290,35 @@ test("item names: an item the client can't name is never asked again; an unanswe
     eq(#c.requests, 3, "unanswered item not asked again after the retry delay")
 end)
 
+test("common: modifier gating, and one hint per tooltip and key", function()
+    local ns, env = common("Demo", {})
+    -- In the game a missing global is nil; the stub client returns a stand-in instead.
+    env.ForeverTooltipHints = setmetatable({}, { __mode = "k" })
+    local alt = false
+    env.IsAltKeyDown = function() return alt end
+    eq(ns.ModifierHeld("none"), true)
+    eq(ns.ModifierHeld("alt"), false)
+    alt = true
+    eq(ns.ModifierHeld("alt"), true)
+    local function tooltip()
+        local t = { processingInfo = {}, lines = {} }
+        function t:AddLine(text) self.lines[#self.lines + 1] = text end
+        return t
+    end
+    local t = tooltip()
+    ns.AddModifierHint(t, "alt")
+    ns.AddModifierHint(t, "alt")
+    eq(#t.lines, 1)
+    eq(t.lines[1], "Hold Alt for details")
+    ns.AddModifierHint(t, "shift")
+    eq(#t.lines, 2, "a different key gets its own hint")
+    ns.AddModifierHint(t, "none")
+    eq(#t.lines, 2, "no hint without a key")
+    t.processingInfo = {} -- rebuilt
+    ns.AddModifierHint(t, "alt")
+    eq(#t.lines, 3)
+end)
+
 test("common: TooltipItemLink ignores tooltips that are not whitelisted", function()
     local ns = common("Demo", {})
     eq(ns.TooltipItemLink({ IsForbidden = function() return false end }), nil)
