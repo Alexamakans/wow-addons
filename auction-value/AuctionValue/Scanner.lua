@@ -13,11 +13,50 @@ local CHUNK = 500    -- auctions read per frame
 local SAVE_CHUNK = 200 -- items summarised per frame
 local TIMEOUT = 60   -- seconds a scan may wait on the client
 
-local button, ticker
+local button, bar, ticker
 local ahOpen = false
 -- nil when idle; otherwise the running scan:
---   phase "waiting" (replicate requested), "read", "resolve" (loading items), "relink"
+--   phase "waiting" (replicate requested), "read", "resolve" (loading items), "relink", "save"
+--   done/total: progress within the phase; since: when the phase began
 local scan
+
+local LABELS = {
+    read = "Reading auctions",
+    resolve = "Loading items",
+    relink = "Linking items",
+    save = "Saving",
+}
+
+local function setPhase(s, phase, total)
+    s.phase, s.done, s.total, s.since = phase, 0, total or 0, GetTime()
+end
+
+-- Items still loading in the resolve phase, counted from the client's cache.
+local function countResolved(s)
+    local n = 0
+    for _, id in ipairs(s.ids) do
+        if C_Item.IsItemDataCachedByID(id) then n = n + 1 end
+    end
+    s.done = n
+end
+
+local function updateBar()
+    if not bar then return end
+    if not scan then bar:Hide(); return end
+    bar:Show()
+    if scan.phase == "waiting" then
+        bar:SetMinMaxValues(0, TIMEOUT)
+        bar:SetValue(0)
+        bar.Text:SetText(("Waiting for the server… %ds"):format(GetTime() - scan.since))
+        return
+    end
+    if scan.phase == "resolve" then countResolved(scan) end
+    local total = math.max(scan.total, 1)
+    bar:SetMinMaxValues(0, total)
+    bar:SetValue(math.min(scan.done, total))
+    bar.Text:SetText(("%s %s / %s"):format(LABELS[scan.phase],
+        BreakUpLargeNumbers(scan.done), BreakUpLargeNumbers(scan.total)))
+end
 
 local function remaining()
     local group = ns.Group()
@@ -27,15 +66,10 @@ local function remaining()
 end
 
 local function updateButton()
+    updateBar()
     if not button then return end
     if scan then
-        if scan.phase == "resolve" or scan.phase == "relink" then
-            button:SetText("Loading items…")
-        elseif scan.phase == "save" then
-            button:SetText("Saving…")
-        else
-            button:SetText(("Scanning… %d%%"):format(scan.percent or 0))
-        end
+        button:SetText("Scanning…")
         button:Disable()
         return
     end
@@ -63,6 +97,8 @@ local function chunked(s, from, to, fn, done, size)
         local last = math.min(i + (size or CHUNK) - 1, to)
         for n = i, last do fn(n) end
         i = last + 1
+        s.done = i - from
+        updateBar()
         if i > to then return done() end
         C_Timer.After(0, step)
     end
@@ -80,10 +116,10 @@ local function summarize(s, cutShort)
             if not p.done then partial = true; break end
         end
     end
-    s.phase = "save"
-    updateButton()
     local keys = {}
     for key in pairs(s.lists) do keys[#keys + 1] = key end
+    setPhase(s, "save", #keys)
+    updateButton()
     local byKey, any = {}, false
     chunked(s, 1, #keys, function(n)
         local key = keys[n]
@@ -121,9 +157,9 @@ end
 
 -- Third pass: the items are loaded, so read the links that were missing.
 local function relink(s)
-    s.phase = "relink"
-    updateButton()
     local pending = s.pending
+    setPhase(s, "relink", #pending)
+    updateButton()
     chunked(s, 1, #pending, function(n)
         if s.phase ~= "relink" then return end
         local p = pending[n]
@@ -142,16 +178,18 @@ end
 -- Second pass: wait for every item whose link was nil (one container).
 local function resolve(s)
     if #s.pending == 0 then return summarize(s) end
-    s.phase = "resolve"
-    updateButton()
     local container = ContinuableContainer:Create()
     local seen = {}
+    s.ids = {}
     for _, p in ipairs(s.pending) do
         if not seen[p.itemID] then
             seen[p.itemID] = true
+            s.ids[#s.ids + 1] = p.itemID
             container:AddContinuable(Item:CreateFromItemID(p.itemID))
         end
     end
+    setPhase(s, "resolve", #s.ids)
+    updateButton()
     -- Resolve gets its own timeout.
     C_Timer.After(TIMEOUT, function()
         if scan == s and s.phase == "resolve" then summarize(s, true) end
@@ -165,13 +203,12 @@ end
 
 -- First pass: read every auction. Bid-only auctions (no buyout) are skipped.
 local function read(s)
-    s.phase = "read"
     local n = C_AuctionHouse.GetNumReplicateItems()
     if not n or n == 0 then return finish() end
+    setPhase(s, "read", n)
     chunked(s, 0, n - 1, function(i)
         local _, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID =
             C_AuctionHouse.GetReplicateItemInfo(i)
-        s.percent = math.floor((i + 1) / n * 100)
         if not buyout or buyout <= 0 or not count or count <= 0 or not itemID then return end
         local unit = math.floor(buyout / count + 0.5)
         local link = C_AuctionHouse.GetReplicateItemLink(i)
@@ -183,8 +220,6 @@ local function read(s)
             s.pending[#s.pending + 1] = { index = i, itemID = itemID, unit = unit, qty = count }
         end
     end, function()
-        s.percent = 100
-        updateButton()
         resolve(s)
     end)
     updateButton()
@@ -194,7 +229,8 @@ function Scanner:Start()
     if scan or not ahOpen or not ns.db then return end
     local group = ns.Group()
     if not group or remaining() > 0 then return end
-    scan = { phase = "waiting", percent = 0, lists = {}, pending = {} }
+    scan = { lists = {}, pending = {} }
+    setPhase(scan, "waiting")
     ns.db:SetLastScanRequest(group, ns.Now())
     local s = scan
     C_AuctionHouse.ReplicateItems()
@@ -213,6 +249,33 @@ local function createButton()
     -- In the title bar, just left of the close button.
     button:SetPoint("TOPRIGHT", AuctionHouseFrame, "TOPRIGHT", -32, -3)
     button:SetScript("OnClick", function() Scanner:Start() end)
+    -- The window's border (NineSlice, frame level 500) covers the title bar;
+    -- sit above it or the button is hidden.
+    local border = AuctionHouseFrame.NineSlice
+    local level = (border and border:GetFrameLevel() or 500) + 10
+    button:SetFrameLevel(level)
+
+    -- Progress of a running scan, in the title bar left of the button.
+    bar = CreateFrame("StatusBar", nil, AuctionHouseFrame)
+    bar:SetSize(220, 14)
+    bar:SetPoint("RIGHT", button, "LEFT", -8, 0)
+    bar:SetFrameLevel(level)
+    bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    bar:SetStatusBarColor(0.2, 0.6, 1)
+    local bg = bar:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0, 0, 0, 0.6)
+    bar.Text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    bar.Text:SetPoint("CENTER")
+    -- The waiting timer and the item cache change without events; poll them.
+    local elapsed = 0
+    bar:SetScript("OnUpdate", function(_, dt)
+        elapsed = elapsed + dt
+        if elapsed < 0.25 then return end
+        elapsed = 0
+        updateBar()
+    end)
+    bar:Hide()
 end
 
 ns.On("AUCTION_HOUSE_SHOW", function()
