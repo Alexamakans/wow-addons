@@ -61,5 +61,84 @@ test("timings: time format", function()
     eq(T.FormatTime(3725), "1:02:05"); eq(T.FormatTime(-3), "0:00")
 end)
 
+-- Tracker ------------------------------------------------------------------------
+
+-- Stops on a line along x, 1000 yd apart; stopY moves stops 2 and 3 off the line.
+local function stops(stopY)
+    return {
+        [1] = { x = 0, y = 0 },
+        [2] = { x = 1000, y = stopY or 0 },
+        [3] = { x = 2000, y = stopY or 0 },
+        [4] = { x = 3000, y = 0 },
+    }
+end
+
+-- Flies along y = 0 from x = 0 to toX at 50 yd/s, sampling every 0.25 s from t = 0.
+-- skip(n): the n-th sample has no position. Returns every record and the end time.
+local function fly(tracker, toX, skip)
+    local records, n, t = {}, 0, 0
+    while true do
+        n = n + 1
+        local x = 50 * t
+        if x > toX then break end
+        local px, py = x, 0
+        if skip and skip(n) then px, py = nil, nil end
+        for _, r in ipairs(tracker:Sample(t, px, py)) do records[#records + 1] = r end
+        t = t + 0.25
+    end
+    return records, toX / 50
+end
+
+local function joined(r) return table.concat(r.nodes, ">") end
+
+test("tracker: legs split at the closest approach to each stop", function()
+    local ns = load("Tracker")
+    local tr = ns.Tracker.New({ 1, 2, 3, 4 }, stops(), 0)
+    local records, tEnd = fly(tr, 3000)
+    eq(#records, 2)
+    eq(joined(records[1]), "1>2"); near(records[1].seconds, 20, 0.1)
+    eq(joined(records[2]), "2>3"); near(records[2].seconds, 20, 0.1)
+    local last = tr:Land(tEnd, 3000, 0)
+    eq(#last, 1)
+    eq(joined(last[1]), "3>4"); near(last[1].seconds, 20, 0.1)
+end)
+
+test("tracker: a stop missed by over 100 yd becomes a span, twice in a row too", function()
+    local ns = load("Tracker")
+    local tr = ns.Tracker.New({ 1, 2, 3, 4 }, stops(150), 0)
+    local records, tEnd = fly(tr, 3000)
+    eq(#records, 0)
+    local last = tr:Land(tEnd, 3000, 0)
+    eq(#last, 1)
+    eq(joined(last[1]), "1>2>3>4"); near(last[1].seconds, 60, 0.1)
+end)
+
+test("tracker: samples without a position are skipped", function()
+    local ns = load("Tracker")
+    local tr = ns.Tracker.New({ 1, 2, 3, 4 }, stops(), 0)
+    local records = fly(tr, 3000, function(n) return n % 3 == 0 end)
+    eq(#records, 2)
+    near(records[1].seconds, 20, 0.3); near(records[2].seconds, 20, 0.3)
+end)
+
+test("tracker: landing away from the last stop records nothing for the last segment", function()
+    local ns = load("Tracker")
+    local tr = ns.Tracker.New({ 1, 2, 3, 4 }, stops(), 0)
+    local _, tEnd = fly(tr, 2700)
+    eq(#tr:Land(tEnd, 2700, 0), 0)
+end)
+
+test("tracker: resume after a login pauses; after a reload the gap counts", function()
+    local ns = load("Tracker")
+    local tr = ns.Tracker.New({ 1, 2, 3, 4 }, stops(), 0)
+    tr:Sample(10, 500, 0)
+    local saved = tr:Save(10, 1000)
+    eq(ns.Tracker.Resume(saved, stops(), 5, 1300, false):Elapsed(5), 10)
+    eq(ns.Tracker.Resume(saved, stops(), 5, 1003, true):Elapsed(5), 13)
+    -- The resumed flight still splits its legs.
+    local r = ns.Tracker.Resume(saved, stops(), 0, 1300, false)
+    eq(table.concat(r:Remaining(), ">"), "1>2>3>4")
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)
