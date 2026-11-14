@@ -43,6 +43,9 @@ the legacy talent **Frequent Flier**, which makes the flight path mount faster.
 - A wrong timing must never be saved. When in doubt, don't record (see the leg
   check below). A bad timing would spoil every trip through that leg.
 - No chat output (repo rule): everything is in tooltips and the bar.
+- Timings are shared by every character on a WoW account, but not between accounts
+  on one computer. The game keeps each account's saved data apart; the user chose
+  account-wide as enough (2026-11-15).
 
 ## Timing legs in flight
 
