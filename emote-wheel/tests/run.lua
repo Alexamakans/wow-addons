@@ -12,6 +12,8 @@ end
 local ns = {}
 assert(loadfile("EmoteWheel/Geometry.lua"))("EmoteWheel", ns)
 local G = ns.Geometry
+ns.On = function() end
+assert(loadfile("EmoteWheel/KeyGuard.lua"))("EmoteWheel", ns)
 
 test("wedge 1 is at the top, then clockwise", function()
     eq(G.WedgeAt(0, 100, 4, 30), 1, "up")
@@ -40,6 +42,18 @@ test("wedge centres map back to their wedge", function()
             eq(G.WedgeAt(x, y, n, 30), i, n .. " wedges, #" .. i)
         end
     end
+end)
+
+test("key guard: the plain key and when to take it over", function()
+    local base, cond = ns.KeyGuard.Split("SHIFT-BUTTON5")
+    eq(base, "BUTTON5")
+    eq(cond, "[nomod:alt,nomod:ctrl,mod:shift] on; off")
+    base, cond = ns.KeyGuard.Split("CTRL-SHIFT-F")
+    eq(base, "F")
+    eq(cond, "[nomod:alt,mod:ctrl,mod:shift] on; off")
+    eq(ns.KeyGuard.Split("SHIFT--"), "-", "the minus key")
+    eq(ns.KeyGuard.Split("BUTTON5"), nil, "no modifier")
+    eq(ns.KeyGuard.Split(nil), nil)
 end)
 
 print(("%d passed, %d failed"):format(passed, failures))

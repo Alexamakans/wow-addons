@@ -233,7 +233,7 @@ function Editor:Refresh()
 
     local key = boundKey()
     frame.Footer:SetText(key and ("Hold |cffffd100%s|r for the wheel."):format(key)
-        or "No key yet: bind |cffffd100Emote wheel|r in Options > Keybindings > AddOns.")
+        or "No key yet: bind |cffffd100Emote wheel|r in Options > Keybindings > EmoteWheel.")
 end
 
 function Editor:Toggle()

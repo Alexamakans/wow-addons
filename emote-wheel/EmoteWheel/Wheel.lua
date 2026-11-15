@@ -143,7 +143,27 @@ local function cursorOffset()
     return x / scale - cx, y / scale - cy
 end
 
+local MOUSE_BUTTONS = { BUTTON1 = "LeftButton", BUTTON2 = "RightButton", BUTTON3 = "MiddleButton" }
+
+-- Whether the key the wheel is bound to is still held, nil if that can't be told.
+local function keyHeld()
+    local key = ns.KeyGuard.BaseKey() or GetBindingKey("EMOTEWHEEL_OPEN")
+    if not key then return nil end
+    key = key:match("([^%-]+)$")
+    if not key then return nil end
+    local button = MOUSE_BUTTONS[key] or key:match("^BUTTON(%d+)$") and ("Button" .. key:match("%d+"))
+    if button then return IsMouseButtonDown(button) end
+    if IsKeyDown then return IsKeyDown(key) end
+end
+
+local function onKeyUp() end -- set below
+
 local function update()
+    -- The release can reach another binding (Shift let go first), so watch the key too.
+    if mode == "hold" and GetTime() - openedAt > 0.05 and keyHeld() == false then
+        onKeyUp()
+    end
+    if not frame:IsShown() then return end
     local dx, dy = cursorOffset()
     local now = G.WedgeAt(dx, dy, #emotes, radii.inner)
     if dx * dx + dy * dy > radii.inner * radii.inner then
@@ -227,12 +247,26 @@ function Wheel:Open()
     selected = nil
     drawHighlight()
     catcher:Hide()
+    openedAt, mode = GetTime(), "hold"
     frame:Show()
     update()
-    openedAt, mode = GetTime(), "hold"
+end
+
+onKeyUp = function()
+    if mode ~= "hold" then return end
+    if selected then
+        confirm()
+    elseif ns.settings.tapKeepsOpen and GetTime() - openedAt < TAP_SECONDS then
+        mode = "click"
+        catcher:Show()
+    else
+        close()
+    end
 end
 
 -- The key binding (Bindings.xml): down opens, up does the emote under the cursor.
+-- Both the modified key and, while its modifiers are held, the plain key (KeyGuard)
+-- land here, so a second down or up is ignored.
 function Wheel:OnKey(keystate)
     if keystate == "down" then
         if mode == "click" then
@@ -240,15 +274,8 @@ function Wheel:OnKey(keystate)
         elseif mode ~= "hold" then
             self:Open()
         end
-    elseif mode == "hold" then
-        if selected then
-            confirm()
-        elseif ns.settings.tapKeepsOpen and GetTime() - openedAt < TAP_SECONDS then
-            mode = "click"
-            catcher:Show()
-        else
-            close()
-        end
+    else
+        onKeyUp()
     end
 end
 
