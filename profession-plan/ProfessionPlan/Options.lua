@@ -35,6 +35,8 @@ ns.OnLoaded(function()
         "Hide recipes that make less than this per craft.", refresh)
     o:Checkbox("onlyKnown", "Make money: only recipes I know",
         "List only recipes this character knows.", refresh)
+    o:Checkbox("aboveSkill", "Make money: include recipes above my skill",
+        "Also list recipes you don't know and can't learn yet at your current skill.", refresh)
     o:Dropdown("reagentSource", "Reagent price source", SOURCES,
         "Which auction price reagents are bought at (a vendor price is used when cheaper). High is the price three quarters of the listed quantity sells at or below.", refresh)
     o:Dropdown("saleSource", "Crafted item price source", SOURCES,

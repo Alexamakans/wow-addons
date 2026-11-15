@@ -7,6 +7,7 @@ ns.DEFAULTS = {
     recipeItems = true,       -- routes may use recipes taught by a recipe item with a known price
     minProfit = 0,            -- Make money: hide rows below this profit per craft (copper)
     onlyKnown = false,        -- Make money: only recipes this character knows
+    aboveSkill = false,       -- Make money: also recipes this character's skill is too low to learn
     reagentSource = "curHigh", -- AuctionValue price source for reagents
     saleSource = "curLow",    -- and for crafted items
     windowPoint = "CENTER",

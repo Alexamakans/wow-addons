@@ -24,7 +24,7 @@ The planner looks at the whole route: it charges a recipe's learn cost once, and
 
 ### Make money
 
-Every recipe that makes an item, best profit per craft first: the crafted item's price after the auction house's 5% cut (times the items a craft makes), less its reagents. The row shows the profit, how many the latest scan listed, the reagent cost and **[Queue]** (queues 1 craft; change the amount in CraftPlanner's tracker). Recipes you don't know are greyed out with how to get them, or which of your characters knows them. Pick a **Minimum profit** and **Only recipes I know** to narrow the list. Enchants make no item and aren't listed.
+Every recipe that makes an item, best profit per craft first: the crafted item's price after the auction house's 5% cut (times the items a craft makes), less its reagents. The row shows the profit, how many the latest scan listed, the reagent cost and **[Queue]** (queues 1 craft; change the amount in CraftPlanner's tracker). Recipes you don't know are greyed out with how to get them, or which of your characters knows them. By default it lists recipes you know and those your current skill can learn (a trainer recipe's learn skill is estimated until a trainer has been visited); tick **Above my skill** for the rest. **Minimum profit** and **Only recipes I know** narrow the list further. Enchants make no item and aren't listed.
 
 ## What it learns as you play
 
@@ -36,7 +36,7 @@ The data is account-wide.
 
 ## Options
 
-Esc → Options → AddOns → **ProfessionPlan**, or `/prof options`: Recipe items, Make money's minimum profit and Only recipes I know, the reagent and crafted item price sources (default current high and current low, as in CraftPlanner) and **Clear** for excluded recipes.
+Esc → Options → AddOns → **ProfessionPlan**, or `/prof options`: Recipe items, Make money's minimum profit, Only recipes I know and Above my skill, the reagent and crafted item price sources (default current high and current low, as in CraftPlanner) and **Clear** for excluded recipes.
 
 ## Optional dependencies
 

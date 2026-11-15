@@ -14,7 +14,7 @@ local RANGE_W, MONEY_W, LISTED_W, QUEUE_W = 84, 110, 76, 52
 local GREY, RED, GREEN, YELLOW = "|cff808080", "|cffff4040", "|cff40ff40", "|cffffd100"
 local COLORS = { orange = "|cffff8040", yellow = "|cffffff00", green = "|cff40c040", grey = "|cff808080" }
 
-local frame, scrollBox, profDropdown, fromBox, toBox, itemsCheck, minDropdown, knownCheck
+local frame, scrollBox, profDropdown, fromBox, toBox, itemsCheck, minDropdown, knownCheck, aboveCheck
 local tabs = {}
 -- Session state: the open tab and profession, and skill boxes the user typed into.
 local state = { tab = "level", prof = nil, from = nil, to = nil }
@@ -314,13 +314,16 @@ end
 
 local function moneyRows()
     local prof = currentProf()
-    local recipes = ns.Data.ForProf(prof)
-    if ns.settings.onlyKnown then
-        local known = {}
-        for _, r in ipairs(recipes) do
-            if ns.Knowledge.Known(r) then known[#known + 1] = r end
+    -- Known recipes, plus (unless Only recipes I know) those this character's skill can
+    -- learn now, plus (with Above my skill) the rest.
+    local skill = ns.Knowledge.Skill(prof) or 1
+    local recipes = {}
+    for _, r in ipairs(ns.Data.ForProf(prof)) do
+        local keep = ns.Knowledge.Known(r)
+        if not keep and not ns.settings.onlyKnown then
+            keep = ns.settings.aboveSkill or select(3, ns.Knowledge.Learn(r, true)) <= skill
         end
-        recipes = known
+        if keep then recipes[#recipes + 1] = r end
     end
     local wheres = {}
     local list = ns.Money.Rows({
@@ -353,6 +356,8 @@ function Window:Refresh()
     for _, w in ipairs(frame.moneyWidgets) do w:SetShown(not level) end
     itemsCheck:SetChecked(ns.settings.recipeItems)
     knownCheck:SetChecked(ns.settings.onlyKnown)
+    aboveCheck:SetChecked(ns.settings.aboveSkill)
+    aboveCheck:SetEnabled(not ns.settings.onlyKnown)
     profDropdown:GenerateMenu()
 
     local rows, message
@@ -529,7 +534,11 @@ local function create()
     knownCheck = checkbox("Only recipes I know", "List only recipes this character knows.",
         function(v) ns.settings.onlyKnown = v end)
     knownCheck:SetPoint("LEFT", minDropdown, "RIGHT", 10, 0)
-    frame.moneyWidgets = { minLabel, minDropdown, knownCheck }
+    aboveCheck = checkbox("Above my skill",
+        "Also list recipes you don't know and can't learn yet at your current skill.",
+        function(v) ns.settings.aboveSkill = v end)
+    aboveCheck:SetPoint("LEFT", knownCheck.text, "RIGHT", 10, 0)
+    frame.moneyWidgets = { minLabel, minDropdown, knownCheck, aboveCheck }
 
     frame.Summary = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     frame.Summary:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -16, -60)
