@@ -117,6 +117,19 @@ local function api()
             return list
         end,
         OnChange = State.OnChange,
+        -- Full names of this realm and faction's characters who know recipeID, this
+        -- character first; nil if none (or recipes aren't loaded yet).
+        Knows = function(recipeID)
+            if not ns.recipes then return nil end
+            return ns.recipes:Knowers(recipeID, ns.Group(), myGuid())
+        end,
+        -- Queues `count` crafts of recipeID for this character, like the "Add to queue" row.
+        Enqueue = function(recipeID, count)
+            if not (ns.queue and recipeID and count and count > 0) then return false end
+            ns.queue:Add(myGuid(), recipeID, math.floor(count), time())
+            ns.Refresh()
+            return true
+        end,
     }
 end
 

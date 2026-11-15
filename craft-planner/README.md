@@ -41,6 +41,18 @@ While the auction house is open and this character still has things to buy, a "C
 - Characters whose items are used: a menu with a checkbox per character (this one too)
 - Reagent price source (default current high) and crafted item price source (default current low), set separately: current low, median or high, or 7-day low, median or high. High is the quantity-weighted 75th percentile.
 
+## CraftPlannerAPI
+
+A global table for other addons (ProfessionPlan uses it).
+
+| Function | Returns |
+|---|---|
+| `Needed(guid)` | `{ [itemID] = count }`: what that character's own queue takes from its bags |
+| `Sends(guid)` | That character's outgoing sends, each with `toName` |
+| `Knows(recipeID)` | Full names of this realm and faction's characters who know the recipe, this character first, or nil |
+| `Enqueue(recipeID, count)` | Queues `count` crafts for this character, like the "Add to queue" row; true when queued |
+| `OnChange(fn)` | Calls `fn()` after the queue's needs are recomputed |
+
 ## Optional dependencies
 
 - **AuctionValue** for prices. Without it prices read `?`.

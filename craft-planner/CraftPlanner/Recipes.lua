@@ -126,6 +126,21 @@ local function knowers(self, recipeID, group, myGuid, usable)
     return names, mine, guids
 end
 
+-- Full names of the characters in `group` who know recipeID, myGuid's first; nil if none.
+function Recipes:Knowers(recipeID, group, myGuid)
+    local names, mine = knowers(self, recipeID, group, myGuid)
+    if mine then
+        local me = self.data.chars[myGuid]
+        local myName = me and me.name
+        for i, name in ipairs(names) do
+            if name == myName then table.remove(names, i); break end
+        end
+        table.insert(names, 1, myName or "?")
+    end
+    if #names == 0 then return nil end
+    return names
+end
+
 -- recipe|nil, mine, crafterName|nil, crafterGuid|nil. Prefers a recipe myGuid knows, then the
 -- lowest recipeID known by any character in `group`. crafterName is only set when mine is
 -- false; crafterGuid is myGuid when mine. With usable, other characters for which

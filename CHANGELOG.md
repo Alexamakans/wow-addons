@@ -6,6 +6,14 @@ version from the first one.
 
 ## Version 4 (unreleased)
 
+**ProfessionPlan** (new)
+- `/pp`: the cheapest way to level a crafting profession, step by step, priced from AuctionValue, with the recipes to learn and the ranks to train on the way. Knows every recipe, including the ones you haven't learned.
+- A Make money tab: profit per craft for every recipe and how many the auction house lists.
+- [Queue] hands crafts to CraftPlanner's queue.
+
+**CraftPlanner**
+- `CraftPlannerAPI` gains `Knows(recipeID)` and `Enqueue(recipeID, count)`, for ProfessionPlan.
+
 **FlightETA** (new)
 - Shows how long a flight path takes: on the flight map's destination tooltips, and as a countdown bar while flying.
 - Learns from your own flights, leg by leg, so a trip with stops is known once each leg has been flown. Accounts for Frequent Flier (20% faster), and picks up a flight where it left off after logging out.

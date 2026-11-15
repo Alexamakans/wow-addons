@@ -1,0 +1,72 @@
+# ProfessionPlan
+
+A World of Warcraft: Forever addon (interface 16001) for crafting professions: the cheapest way to level one, and what is profitable to craft right now. Prices come from **AuctionValue**; **[Queue]** buttons hand crafts to **CraftPlanner**'s queue, whose tracker and auction house panel do the buying.
+
+It ships every crafting recipe of Alchemy, Blacksmithing, Cooking, Enchanting, Engineering, First Aid, Leatherworking and Tailoring (generated from the game's DB2 tables), so it shows recipes you don't know yet, not only the ones you have.
+
+## Window
+
+`/pp` opens it. Pick a profession at the top left (your skill is shown next to the ones you have) and a tab at the top right. Drag the title to move it; Esc closes it.
+
+### Level
+
+The cheapest route from **Skill** to **to**. Skill starts at your current skill (1 without the profession) and the target at the end of your current rank (75, 150, 225 or 300). Type other values to plan ahead; **Reset** goes back to your own.
+
+- Each row is a stretch of skill made with one recipe: `112-125  Brown Linen Pants ×16 (yellow)  1g 10s  [Queue]`. The craft count is what you can expect to need: orange recipes always give a point; from yellow to grey the chance falls to nothing, as `(grey − skill) / (grey − yellow)`.
+- **Learn** rows come before the first craft of a recipe you don't know: from a trainer (with its cost once a trainer has been visited) or a recipe item (its vendor or auction price).
+- **Train Journeyman/Expert/Artisan** rows come at 75, 150 and 225 when you haven't trained the next rank yet.
+- The row your current skill is in is highlighted.
+- The summary shows the route's total and what you still have to buy after your bags.
+- **Recipe items**: whether the route may use recipes taught by a recipe item. Only items a vendor or the auction house has been seen selling (by AuctionValue) are used.
+- Hover a row for the item, its skill colours and the reagents with their prices. Right-click a step to keep that recipe out of routes (Options has a button to let them back in). Use it for recipes you can't get, such as a specialization's.
+
+The planner looks at the whole route: it charges a recipe's learn cost once, and switches recipes where that is cheaper overall.
+
+### Make money
+
+Every recipe that makes an item, best profit per craft first: the crafted item's price after the auction house's 5% cut (times the items a craft makes), less its reagents. The row shows the profit, how many the latest scan listed, the reagent cost and **[Queue]** (queues 1 craft; change the amount in CraftPlanner's tracker). Recipes you don't know are greyed out with how to get them, or which of your characters knows them. Pick a **Minimum profit** and **Only recipes I know** to narrow the list. Enchants make no item and aren't listed.
+
+## What it learns as you play
+
+- **Known recipes:** opening a profession window records what this character knows. Through CraftPlanner, it also knows which of your other characters know a recipe.
+- **Profession trainers:** opening one reads everything it teaches (its filters are switched on for the read and put back), with the skill each recipe needs and its cost, and the cost of the next rank. Until then, a trainer recipe's learn skill is estimated as `yellow − (grey − yellow)`, which is how long classic trainer recipes stay orange.
+- **Recipes Forever doesn't teach:** the game data has recipes Forever doesn't offer. Season of Discovery recipes are left out of the data. Once trainers of a profession have been read, a trainer recipe they didn't list is no longer used, up to the highest skill they asked for. Above that, exclude it with a right-click.
+
+The data is account-wide.
+
+## Options
+
+Esc → Options → AddOns → **ProfessionPlan**, or `/pp options`: Recipe items, Make money's minimum profit and Only recipes I know, the reagent and crafted item price sources (default current high and current low, as in CraftPlanner) and **Clear** for excluded recipes.
+
+## Optional dependencies
+
+- **AuctionValue** for prices. Without it everything reads `?` and there is no route.
+- **CraftPlanner** for [Queue] and for what your other characters know.
+
+## Regenerating the recipe data
+
+```sh
+# into an empty scratch directory: SkillLineAbility, SpellName, SpellReagents, SpellEffect,
+# ItemEffect, ItemXItemEffect, ItemSparse and TradeSkillCategory as <Table>.csv from
+# https://wago.tools/db2/<Table>/csv?build=1.60.1.70790
+python3 -I scripts/gen-recipes.py <that directory>
+```
+
+## Tests
+
+```sh
+luajit tests/run.lua          # from profession-plan/: skill maths, the planner, Make money
+luajit shared/tests/run.lua   # from the repository root
+```
+
+## Untested in game
+
+Only checked offline. To check in game:
+
+1. `/pp` opens the window; the profession dropdown, the tabs, the skill boxes, Reset, the checkboxes and the minimum-profit dropdown all work and don't overlap.
+2. Opening a profession window records known recipes (a known recipe loses its Learn row and gets [Queue]).
+3. Opening a profession trainer records costs and skill requirements: Learn rows show `Train (cost)`, and rank rows show their cost. Check that `GetTrainerServiceSkillReq` gives the profession's name and that rank services ("Journeyman" etc.) are recognised.
+4. [Queue] adds the crafts to CraftPlanner's tracker.
+5. The current-skill row highlight follows skill-ups.
+6. Right-click → Exclude takes a recipe out of the route; Options → Clear brings it back.
+7. Money columns fit large amounts without cutting them off.

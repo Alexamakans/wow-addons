@@ -1,0 +1,20 @@
+## Interface: 16001
+## Title: ProfessionPlan
+## Notes: The cheapest way to level a crafting profession, and what is profitable to craft, priced from AuctionValue.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: ProfessionPlanSettings, ProfessionPlanData
+## OptionalDeps: AuctionValue, CraftPlanner
+
+Common.lua
+Core.lua
+RecipeData.lua
+Data.lua
+Skill.lua
+Plan.lua
+Money.lua
+Prices.lua
+Knowledge.lua
+Options.lua
+Window.lua
+Commands.lua

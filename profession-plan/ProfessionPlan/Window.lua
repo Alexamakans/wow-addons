@@ -1,0 +1,575 @@
+-- The window (/pp): a profession picker and two tabs.
+--   Level: the cheapest route from one skill to another (Plan.Route), step by step.
+--   Make money: each recipe's profit per craft and how many are listed (Money.Rows).
+-- Laid out like AuctionValue's window.
+local _, ns = ...
+local Window = {}
+ns.Window = Window
+
+local WIDTH, VISIBLE_ROWS = 640, 16
+local ROW_HEIGHT, ICON_SIZE = 22, 18
+local TOP = 92 -- the inset starts this far below the frame's top
+local HEIGHT = TOP + VISIBLE_ROWS * ROW_HEIGHT + 8 + 30
+local RANGE_W, MONEY_W, LISTED_W, QUEUE_W = 84, 110, 76, 52
+local GREY, RED, GREEN, YELLOW = "|cff808080", "|cffff4040", "|cff40ff40", "|cffffd100"
+local COLORS = { orange = "|cffff8040", yellow = "|cffffff00", green = "|cff40c040", grey = "|cff808080" }
+
+local frame, scrollBox, profDropdown, fromBox, toBox, itemsCheck, minDropdown, knownCheck
+local tabs = {}
+-- Session state: the open tab and profession, and skill boxes the user typed into.
+local state = { tab = "level", prof = nil, from = nil, to = nil }
+local pending = false
+
+local function redraw() Window:QueueRefresh() end
+
+local function money(copper)
+    if copper == nil then return GREY .. "?|r" end
+    return GetMoneyString(math.floor(copper + 0.5), true)
+end
+
+local function signedMoney(copper)
+    if copper == nil then return GREY .. "?|r" end
+    if copper < 0 then return RED .. "-|r" .. money(-copper) end
+    return money(copper)
+end
+
+local function itemName(itemID)
+    return ns.ItemName(itemID, redraw) or ("item " .. itemID)
+end
+
+local function ago(t)
+    local s = math.max(0, time() - t)
+    if s < 3600 then return ("%d min ago"):format(math.floor(s / 60)) end
+    if s < 86400 then return ("%d h ago"):format(math.floor(s / 3600)) end
+    return ("%d d ago"):format(math.floor(s / 86400))
+end
+
+-- The profession shown: the one picked, else the character's first, else Alchemy.
+local function currentProf()
+    if not state.prof then
+        state.prof = ns.Knowledge.MyProfessions()[1] or ns.PROFESSIONS[1].id
+    end
+    return state.prof
+end
+
+-- The default target: the end of the current rank.
+local function defaultTo(from, maxRank)
+    if maxRank and maxRank > from then return math.min(maxRank, ns.MAX_SKILL) end
+    for _, cap in ipairs({ 75, 150, 225, 300 }) do
+        if cap > from then return cap end
+    end
+    return ns.MAX_SKILL
+end
+
+-- How to get a recipe, for a learn row or a Make money row: "Train (1s)", "Pattern: X
+-- (vendor 50s)", "Recipe item: not seen for sale".
+local function learnText(recipe, cost, how, where)
+    if how == "item" then
+        local name = itemName(recipe.i)
+        if cost then return ("%s (%s %s)"):format(name, where == "vendor" and "vendor" or "AH", money(cost)) end
+        return name .. GREY .. " (not seen for sale)|r"
+    end
+    if cost then return "Train (" .. money(cost) .. ")" end
+    return "Train" .. GREY .. " (cost unknown)|r"
+end
+
+-- Tooltips -------------------------------------------------------------------------------
+
+local function addReagents(recipe, crafts)
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(crafts and ("Reagents for %d crafts"):format(crafts) or "Reagents per craft")
+    for i = 1, #recipe.r, 2 do
+        local id, n = recipe.r[i], recipe.r[i + 1] * (crafts or 1)
+        local unit = ns.Prices.Reagent(id)
+        local source = ns.Prices.ReagentSource(id)
+        GameTooltip:AddDoubleLine(("%d × %s"):format(n, itemName(id)),
+            (unit and money(unit * n) .. " " .. GREY .. "(" .. (source or "?") .. ")|r") or money(nil),
+            1, 1, 1, 1, 1, 1)
+    end
+end
+
+local function showTooltip(row)
+    local d = row.data
+    local recipe = d.recipe
+    if not recipe then return end
+    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    if recipe.o then GameTooltip:SetItemByID(recipe.o) else GameTooltip:SetSpellByID(recipe.id) end
+    GameTooltip:AddLine(("%sOrange|r until %d, %syellow|r %d, %sgreen|r %d, %sgrey|r %d"):format(
+        COLORS.orange, recipe.y, COLORS.yellow, recipe.y, COLORS.green,
+        math.floor((recipe.y + recipe.g) / 2), COLORS.grey, recipe.g), 1, 1, 1)
+    if d.kind == "craft" and d.step.info.estimated then
+        GameTooltip:AddLine(("Learned at about %d (a guess until a trainer is visited)."):format(d.step.info.learn), 0.6, 0.6, 0.6, true)
+    end
+    addReagents(recipe, d.kind == "craft" and d.step.crafts or nil)
+    if d.alts then GameTooltip:AddLine("Known by " .. table.concat(d.alts, ", "), 0.6, 0.8, 1, true) end
+    if d.kind == "craft" then
+        GameTooltip:AddLine("Right-click to keep this recipe out of routes.", 0.6, 0.6, 0.6, true)
+    end
+    GameTooltip:Show()
+end
+
+local function onRowClick(row, button)
+    local d = row.data
+    if button == "RightButton" and d.recipe and (d.kind == "craft" or d.kind == "learn") then
+        MenuUtil.CreateContextMenu(row, function(_, root)
+            root:CreateTitle(d.recipe.n)
+            root:CreateButton("Exclude this recipe from routes", function()
+                ns.Knowledge.SetExcluded(d.recipe, true)
+            end)
+        end)
+        return
+    end
+    if d.recipe and d.recipe.o and IsModifiedClick("CHATLINK") then
+        local _, link = C_Item.GetItemInfo(d.recipe.o)
+        if link then HandleModifiedItemClick(link) end
+    end
+end
+
+local function onQueue(button)
+    local d = button:GetParent().data
+    if d and d.recipe and CraftPlannerAPI and CraftPlannerAPI.Enqueue then
+        CraftPlannerAPI.Enqueue(d.recipe.id, d.queueCount or 1)
+    end
+end
+
+-- Rows ------------------------------------------------------------------------------------
+
+local function buildRow(row)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row.Current = row:CreateTexture(nil, "BACKGROUND")
+    row.Current:SetAllPoints()
+    row.Current:SetColorTexture(1, 0.82, 0, 0.12)
+
+    row.Left = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    row.Left:SetSize(RANGE_W, ROW_HEIGHT)
+    row.Left:SetPoint("LEFT", 4, 0)
+    row.Left:SetJustifyH("LEFT")
+
+    row.Icon = row:CreateTexture(nil, "ARTWORK")
+    row.Icon:SetSize(ICON_SIZE, ICON_SIZE)
+    row.Icon:SetPoint("LEFT", row.Left, "RIGHT", 2, 0)
+
+    row.Queue = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+    row.Queue:SetSize(QUEUE_W, ROW_HEIGHT - 2)
+    row.Queue:SetPoint("RIGHT", -2, 0)
+    row.Queue:SetText("Queue")
+    row.Queue:SetScript("OnClick", onQueue)
+    row.Queue:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Add to CraftPlanner's queue")
+        local d = self:GetParent().data
+        GameTooltip:AddLine(("Queue %d crafts. Its tracker and auction house panel list what to buy."):format(d.queueCount or 1), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    row.Queue:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    row.Money = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    row.Money:SetSize(MONEY_W, ROW_HEIGHT)
+    row.Money:SetPoint("RIGHT", -(QUEUE_W + 6), 0)
+    row.Money:SetJustifyH("RIGHT")
+    row.Money:SetWordWrap(false)
+
+    row.Extra = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    row.Extra:SetSize(LISTED_W, ROW_HEIGHT)
+    row.Extra:SetPoint("RIGHT", row.Money, "LEFT", -4, 0)
+    row.Extra:SetJustifyH("RIGHT")
+    row.Extra:SetWordWrap(false)
+
+    row.Name = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    row.Name:SetJustifyH("LEFT")
+    row.Name:SetWordWrap(false)
+    row.Name:SetPoint("LEFT", row.Icon, "RIGHT", 6, 0)
+    row.Name:SetPoint("RIGHT", row.Extra, "LEFT", -6, 0)
+
+    local highlight = row:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints()
+    highlight:SetColorTexture(1, 1, 1, 0.08)
+
+    row:SetScript("OnEnter", showTooltip)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    row:SetScript("OnClick", onRowClick)
+end
+
+local function canQueue(recipe)
+    return CraftPlannerAPI ~= nil and CraftPlannerAPI.Enqueue ~= nil and ns.Knowledge.Known(recipe)
+end
+
+local function initRow(row, d)
+    if not row.Left then buildRow(row) end
+    row.data = d
+    row.Current:SetShown(d.current == true)
+    row.Name:SetTextColor(1, 1, 1)
+    row.Extra:SetText("")
+    row.Queue:Hide()
+    local icon = d.recipe and d.recipe.o and C_Item.GetItemIconByID(d.recipe.o)
+    row.Icon:SetTexture(icon or 134400)
+    row.Icon:SetShown(d.kind ~= "rank")
+    row.Icon:SetDesaturated(d.dim == true)
+
+    if d.kind == "craft" then
+        local s = d.step
+        row.Left:SetText(("%d-%d"):format(s.from, s.to))
+        row.Name:SetText(("%s ×%d  %s(%s)|r"):format(d.recipe.n, s.crafts, COLORS[s.color] or "", s.color))
+        row.Money:SetText(money(s.cost))
+        row.Queue:SetShown(canQueue(d.recipe))
+    elseif d.kind == "learn" then
+        local s = d.step
+        row.Left:SetText("")
+        row.Name:SetText(YELLOW .. "Learn " .. d.recipe.n .. ":|r " .. learnText(d.recipe, s.cost, s.how, s.info.where))
+        row.Money:SetText(money(s.cost))
+    elseif d.kind == "rank" then
+        local s = d.step
+        row.Left:SetText(tostring(s.cap))
+        row.Name:SetText(YELLOW .. ("Train %s %s|r"):format(s.name, ns.ProfessionName(currentProf()) or "")
+            .. (s.cost and "" or GREY .. " (cost unknown until a trainer is visited)|r"))
+        row.Money:SetText(money(s.cost))
+    elseif d.kind == "money" then
+        local m = d.row
+        row.Left:SetText(signedMoney(m.profit))
+        row.Left:SetJustifyH("RIGHT")
+        local name = d.recipe.n
+        if not m.known then
+            local how = learnText(d.recipe, m.learnCost, m.how, d.where)
+            if d.alts then how = "known by " .. d.alts[1] .. (#d.alts > 1 and " +" .. (#d.alts - 1) or "") end
+            name = GREY .. name .. "  · " .. how .. "|r"
+        end
+        row.Name:SetText(name)
+        if m.listed == "none" then
+            row.Extra:SetText(GREY .. "none listed|r")
+        elseif m.listed then
+            row.Extra:SetText(m.listed .. " listed")
+        else
+            row.Extra:SetText(GREY .. "?|r")
+        end
+        row.Money:SetText(GREY .. "cost|r " .. money(m.cost))
+        row.Queue:SetShown(canQueue(d.recipe))
+    end
+    if d.kind ~= "money" then row.Left:SetJustifyH("LEFT") end
+end
+
+-- Building the rows ------------------------------------------------------------------------
+
+local function skillBoxes(prof)
+    local rank, maxRank = ns.Knowledge.Skill(prof)
+    local from = state.from or rank or 1
+    local to = state.to or defaultTo(from, maxRank)
+    return from, to, rank, maxRank
+end
+
+-- What the route still needs to buy after this character's bags.
+local function toBuy(route)
+    local need = {}
+    for _, s in ipairs(route.steps) do
+        if s.kind == "craft" then
+            for i = 1, #s.recipe.r, 2 do
+                local id = s.recipe.r[i]
+                need[id] = (need[id] or 0) + s.recipe.r[i + 1] * s.crafts
+            end
+        end
+    end
+    local total = 0
+    for id, n in pairs(need) do
+        local short = n - (C_Item.GetItemCount(id) or 0)
+        if short > 0 then total = total + short * (ns.Prices.Reagent(id) or 0) end
+    end
+    return total
+end
+
+local function levelRows()
+    local prof = currentProf()
+    local from, to, rank, maxRank = skillBoxes(prof)
+    if not fromBox:HasFocus() then fromBox:SetNumber(from) end
+    if not toBox:HasFocus() then toBox:SetNumber(to) end
+    local route, why = ns.Plan.Route({
+        recipes = ns.Data.ForProf(prof), from = from, to = to, maxRank = maxRank or 0,
+        price = ns.Prices.Reagent,
+        info = function(r) return ns.Knowledge.Info(r, ns.settings.recipeItems) end,
+        rankCost = function(cap) return ns.Knowledge.RankCost(prof, cap) end,
+    })
+    local rows = {}
+    if not route then
+        return rows, why == "noprice"
+            and "Reagent prices are missing. Scan at the auction house with AuctionValue."
+            or "Nothing to show."
+    end
+    for _, s in ipairs(route.steps) do
+        local d = { kind = s.kind, step = s, recipe = s.recipe, skill = s.from, queueCount = s.crafts }
+        if s.kind == "craft" then
+            d.current = rank ~= nil and rank >= s.from and rank < s.to
+            d.alts = ns.Knowledge.Alts(s.recipe)
+        end
+        rows[#rows + 1] = d
+    end
+    local summary = ("Route %s · To buy after bags %s"):format(money(route.total), money(toBuy(route)))
+    if route.unknownCost then summary = summary .. GREY .. " (+ unknown learn costs)|r" end
+    frame.Summary:SetText(summary)
+    local message
+    if route.stuck then
+        message = ("No usable recipe at skill %d: reagents unpriced, or nothing to learn there."):format(route.stuck)
+    elseif #rows == 0 then
+        message = "Nothing to do: the target is not above the current skill."
+    end
+    return rows, message
+end
+
+local function moneyRows()
+    local prof = currentProf()
+    local recipes = ns.Data.ForProf(prof)
+    if ns.settings.onlyKnown then
+        local known = {}
+        for _, r in ipairs(recipes) do
+            if ns.Knowledge.Known(r) then known[#known + 1] = r end
+        end
+        recipes = known
+    end
+    local wheres = {}
+    local list = ns.Money.Rows({
+        recipes = recipes,
+        cost = ns.Prices.Reagent,
+        sale = ns.Prices.Sale,
+        listed = ns.Prices.Listed,
+        known = ns.Knowledge.Known,
+        learn = function(r)
+            local cost, how, _, _, _, where = ns.Knowledge.Learn(r, true)
+            wheres[r] = where
+            return cost, how
+        end,
+        minProfit = ns.settings.minProfit,
+    })
+    local rows = {}
+    for _, m in ipairs(list) do
+        rows[#rows + 1] = { kind = "money", row = m, recipe = m.recipe, dim = not m.known, queueCount = 1,
+            alts = not m.known and ns.Knowledge.Alts(m.recipe) or nil, where = wheres[m.recipe] }
+    end
+    frame.Summary:SetText(("%d recipes · profit per craft after the 5%% cut"):format(#rows))
+    return rows, #rows == 0 and "No recipe makes that much. Lower the minimum, or scan at the auction house." or nil
+end
+
+function Window:Refresh()
+    if not (frame and frame:IsShown()) then return end
+    local level = state.tab == "level"
+    for name, tab in pairs(tabs) do tab:SetEnabled(name ~= state.tab) end
+    for _, w in ipairs(frame.levelWidgets) do w:SetShown(level) end
+    for _, w in ipairs(frame.moneyWidgets) do w:SetShown(not level) end
+    itemsCheck:SetChecked(ns.settings.recipeItems)
+    knownCheck:SetChecked(ns.settings.onlyKnown)
+    profDropdown:GenerateMenu()
+
+    local rows, message
+    if level then rows, message = levelRows() else rows, message = moneyRows() end
+    scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
+    frame.Empty:SetText(message or "")
+    frame.Empty:SetShown(#rows == 0 and message ~= nil)
+    local last = ns.Prices.LastScan()
+    local footer
+    if not AuctionValueAPI then
+        footer = RED .. "AuctionValue is not loaded: no prices.|r"
+    else
+        footer = "Last full scan: " .. (last and ago(last) or "never")
+    end
+    if #rows > 0 and message then footer = footer .. "  ·  " .. YELLOW .. message .. "|r" end
+    frame.Footer:SetText(footer)
+end
+
+-- New data and loaded item names arrive in bursts; redraw once per frame.
+function Window:QueueRefresh()
+    if pending or not (frame and frame:IsShown()) then return end
+    pending = true
+    C_Timer.After(0, function()
+        pending = false
+        Window:Refresh()
+    end)
+end
+
+-- Building the frame ---------------------------------------------------------------------
+
+local function savePosition()
+    local point, _, _, x, y = frame:GetPoint()
+    ns.settings.windowPoint, ns.settings.windowX, ns.settings.windowY = point, x, y
+end
+
+local function label(parent, text, anchor, x)
+    local fs = parent:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    fs:SetPoint("LEFT", anchor, "RIGHT", x or 8, 0)
+    fs:SetText(text)
+    return fs
+end
+
+local function skillBox(onChange)
+    local box = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+    box:SetSize(36, 20)
+    box:SetAutoFocus(false)
+    box:SetNumeric(true)
+    box:SetMaxLetters(3)
+    local function commit(self)
+        local n = self:GetNumber()
+        if n and n >= 1 then onChange(math.min(n, ns.MAX_SKILL)) end
+        self:ClearFocus()
+        Window:Refresh()
+    end
+    box:SetScript("OnEnterPressed", commit)
+    box:SetScript("OnEditFocusLost", function(self)
+        local n = self:GetNumber()
+        if n and n >= 1 then onChange(math.min(n, ns.MAX_SKILL)) end
+        Window:QueueRefresh()
+    end)
+    box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    return box
+end
+
+local function checkbox(text, tooltip, set)
+    local cb = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+    cb:SetSize(24, 24)
+    cb.text = cb.Text or cb:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    cb.text:SetText(text)
+    cb.text:ClearAllPoints()
+    cb.text:SetPoint("LEFT", cb, "RIGHT", 2, 0)
+    cb:SetScript("OnClick", function(self)
+        set(self:GetChecked() and true or false)
+        Window:Refresh()
+    end)
+    cb:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(text)
+        GameTooltip:AddLine(tooltip, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    cb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return cb
+end
+
+local function create()
+    frame = CreateFrame("Frame", "ProfessionPlanFrame", UIParent, "ButtonFrameTemplate")
+    ButtonFrameTemplate_HidePortrait(frame)
+    ButtonFrameTemplate_HideButtonBar(frame)
+    frame:SetTitle("ProfessionPlan")
+    frame:SetSize(WIDTH, HEIGHT)
+    local s = ns.settings
+    frame:SetPoint(s.windowPoint, UIParent, s.windowPoint, s.windowX, s.windowY)
+    frame:SetFrameStrata("HIGH")
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        savePosition()
+    end)
+    frame:SetScript("OnShow", function() Window:Refresh() end)
+    frame:Hide()
+    table.insert(UISpecialFrames, "ProfessionPlanFrame") -- Esc closes it
+
+    -- First line: profession and tabs.
+    profDropdown = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
+    profDropdown:SetWidth(160)
+    profDropdown:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -30)
+    profDropdown:SetupMenu(function(_, root)
+        for _, p in ipairs(ns.PROFESSIONS) do
+            local rank = ns.Knowledge.Skill(p.id)
+            local text = rank and ("%s (%d)"):format(p.name, rank) or p.name
+            root:CreateRadio(text, function() return currentProf() == p.id end, function()
+                state.prof, state.from, state.to = p.id, nil, nil
+                Window:Refresh()
+            end)
+        end
+    end)
+
+    local prev
+    for _, t in ipairs({ { "money", "Make money" }, { "level", "Level" } }) do
+        local b = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        b:SetSize(110, 22)
+        if prev then b:SetPoint("RIGHT", prev, "LEFT", -4, 0) else b:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -14, -30) end
+        b:SetText(t[2])
+        b:SetScript("OnClick", function()
+            state.tab = t[1]
+            Window:Refresh()
+        end)
+        tabs[t[1]] = b
+        prev = b
+    end
+
+    -- Second line: the tab's own controls, and a summary on the right.
+    local fromLabel = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    fromLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", 18, -66)
+    fromLabel:SetText("Skill")
+    fromBox = skillBox(function(n) state.from = n end)
+    fromBox:SetPoint("LEFT", fromLabel, "RIGHT", 10, 0)
+    local arrow = label(frame, "to", fromBox, 6)
+    toBox = skillBox(function(n) state.to = n end)
+    toBox:SetPoint("LEFT", arrow, "RIGHT", 10, 0)
+    local reset = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    reset:SetSize(60, 20)
+    reset:SetPoint("LEFT", toBox, "RIGHT", 6, 0)
+    reset:SetText("Reset")
+    reset:SetScript("OnClick", function()
+        state.from, state.to = nil, nil
+        Window:Refresh()
+    end)
+    itemsCheck = checkbox("Recipe items",
+        "Let the route use recipes taught by a recipe item that a vendor or the auction house has been seen selling. Its price is added to the route.",
+        function(v) ns.settings.recipeItems = v end)
+    itemsCheck:SetPoint("LEFT", reset, "RIGHT", 8, 0)
+    frame.levelWidgets = { fromLabel, fromBox, arrow, toBox, reset, itemsCheck }
+
+    local minLabel = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    minLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", 18, -66)
+    minLabel:SetText("Minimum profit")
+    minDropdown = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
+    minDropdown:SetWidth(90)
+    minDropdown:SetPoint("LEFT", minLabel, "RIGHT", 8, 0)
+    minDropdown:SetupMenu(function(_, root)
+        for _, c in ipairs(ns.MIN_PROFITS) do
+            root:CreateRadio(c[2], function() return ns.settings.minProfit == c[1] end, function()
+                ns.settings.minProfit = c[1]
+                Window:Refresh()
+            end)
+        end
+    end)
+    knownCheck = checkbox("Only recipes I know", "List only recipes this character knows.",
+        function(v) ns.settings.onlyKnown = v end)
+    knownCheck:SetPoint("LEFT", minDropdown, "RIGHT", 10, 0)
+    frame.moneyWidgets = { minLabel, minDropdown, knownCheck }
+
+    frame.Summary = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    frame.Summary:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -16, -60)
+    frame.Summary:SetJustifyH("RIGHT")
+
+    frame.Inset:ClearAllPoints()
+    frame.Inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -TOP + 8)
+    frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 28)
+
+    scrollBox = CreateFrame("Frame", nil, frame.Inset, "WowScrollBoxList")
+    scrollBox:SetPoint("TOPLEFT", 4, -4)
+    scrollBox:SetPoint("BOTTOMRIGHT", -22, 4)
+    local scrollBar = CreateFrame("EventFrame", nil, frame.Inset, "MinimalScrollBar")
+    scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 6, 0)
+    scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 6, 0)
+    local view = CreateScrollBoxListLinearView()
+    view:SetElementExtent(ROW_HEIGHT)
+    view:SetElementInitializer("Button", initRow)
+    ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, view)
+
+    frame.Empty = frame.Inset:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    frame.Empty:SetPoint("CENTER")
+    frame.Empty:SetWidth(WIDTH - 60)
+
+    frame.Footer = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    frame.Footer:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 12, 9)
+    frame.Footer:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 9)
+    frame.Footer:SetJustifyH("LEFT")
+    frame.Footer:SetWordWrap(false)
+end
+
+function Window:Toggle()
+    if not frame then create() end
+    frame:SetShown(not frame:IsShown())
+end
+
+ns.OnLoaded(function()
+    if AuctionValueAPI then AuctionValueAPI.OnChange(redraw) end
+    ns.Knowledge.OnChange(redraw)
+    ns.On("SKILL_LINES_CHANGED", redraw)
+    ns.On("BAG_UPDATE_DELAYED", redraw)
+    if CraftPlannerAPI and CraftPlannerAPI.OnChange then CraftPlannerAPI.OnChange(redraw) end
+end)
