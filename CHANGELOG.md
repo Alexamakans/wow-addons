@@ -7,7 +7,6 @@ version from the first one.
 ## Version 5 (unreleased)
 
 - **AuctionTooltip**, **GlobalInventory**: pressing the "show only while held" key also updates a tooltip opened by clicking an item link in chat.
-- **FlightETA**: the bar widens to fit long destination names.
 
 ## Version 4 (2026-11-15)
 
