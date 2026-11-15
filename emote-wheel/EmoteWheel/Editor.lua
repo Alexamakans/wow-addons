@@ -181,11 +181,11 @@ local function create()
     frame.Footer = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     frame.Footer:SetPoint("BOTTOMLEFT", 12, 9)
     frame.Footer:SetJustifyH("LEFT")
+    frame.Footer:SetWordWrap(false)
 
     -- Moves the plain key's action into EmoteWheel, or back (KeyGuard.lua).
     frame.KeyFix = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     frame.KeyFix:SetSize(70, 20)
-    frame.KeyFix:SetPoint("LEFT", frame.Footer, "RIGHT", 6, 0)
     frame.KeyFix:SetScript("OnClick", function(self)
         local ok
         if self.undo then ok = ns.KeyGuard.Undo() else ok = ns.KeyGuard.Move() end
@@ -201,8 +201,10 @@ local function create()
     frame.KeyFix:SetScript("OnLeave", GameTooltip_Hide)
 
     local reset = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    frame.Reset = reset
     reset:SetSize(80, 20)
     reset:SetPoint("BOTTOMRIGHT", -8, 4)
+    frame.KeyFix:SetPoint("RIGHT", reset, "LEFT", -4, 0)
     reset:SetText("Defaults")
     reset:SetScript("OnClick", function()
         wipe(chosen())
@@ -268,13 +270,15 @@ function Editor:Refresh()
     elseif moved then
         local plain = KG.BaseKey()
         local name = _G["BINDING_NAME_" .. moved] or moved
-        text = ("%s: the wheel. %s: %s, through EmoteWheel."):format(key, KG.KeyText(plain), name)
+        text = ("%s: wheel. %s: %s."):format(key, KG.KeyText(plain), name)
         fix.undo = true
         fix:SetText("Undo")
         fix.tooltip = ("Bind %s to %s in your key bindings again, as before Fix."):format(KG.KeyText(plain), name)
         fix:Show()
     end
     frame.Footer:SetText(text)
+    -- The text ends where the buttons start (cut short if it must be; the button tooltip explains).
+    frame.Footer:SetPoint("RIGHT", fix:IsShown() and fix or frame.Reset, "LEFT", -6, 0)
 end
 
 function Editor:Toggle()
