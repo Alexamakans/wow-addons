@@ -8,11 +8,12 @@ ns.DEFAULTS = {
     minProfit = 0,            -- Make money: hide rows below this profit per craft (copper)
     onlyKnown = false,        -- Make money: only recipes this character knows
     aboveSkill = false,       -- Make money: also recipes this character's skill is too low to learn
-    reagentSource = "curHigh", -- AuctionValue price source for reagents
+    reagentSource = "listings", -- reagents: "listings" (what buying them costs now) or an AuctionValue source
     craftReagents = true,     -- a reagent this character can craft costs the cheaper of buying and crafting
     perCraft = 1,             -- routes: copper each craft counts as costing (more = fewer crafts)
     sellCrafted = "best",     -- routes count crafted items as sold: "best" of AH and vendor, "ah", "vendor", "none"
     saleSource = "curLow",    -- and for crafted items
+    migrated = 0,             -- settings migrations run (1: reagentSource curHigh -> listings)
     windowPoint = "CENTER",
     windowX = 0,
     windowY = 0,
@@ -55,3 +56,12 @@ function ns.ProfessionName(skillLine)
         if p.id == skillLine then return p.name end
     end
 end
+
+-- Version 1 defaulted reagents to the current high; buying from the listings is the
+-- default now, and those who never changed it move with it.
+ns.OnLoaded(function()
+    if ns.settings.migrated < 1 then
+        if ns.settings.reagentSource == "curHigh" then ns.settings.reagentSource = "listings" end
+        ns.settings.migrated = 1
+    end
+end)

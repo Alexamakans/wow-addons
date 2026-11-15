@@ -10,6 +10,9 @@ ns.SOURCES = {
     { "weekHigh", "7-day high" },
 }
 
+ns.REAGENT_SOURCES = { { "listings", "Buying now (the listings)" } }
+for _, s in ipairs(ns.SOURCES) do ns.REAGENT_SOURCES[#ns.REAGENT_SOURCES + 1] = s end
+
 ns.SELL_CHOICES = {
     { "best", "Best of AH and vendor" },
     { "ah", "On the auction house" },
@@ -46,8 +49,8 @@ ns.OnLoaded(function()
         "List only recipes this character knows.", refresh)
     o:Checkbox("aboveSkill", "Make money: include recipes above my skill",
         "Also list recipes you don't know and can't learn yet at your current skill.", refresh)
-    o:Dropdown("reagentSource", "Reagent price source", ns.SOURCES,
-        "Which auction price reagents are bought at (a vendor price is used when cheaper). High is the price three quarters of the listed quantity sells at or below.", refresh)
+    o:Dropdown("reagentSource", "Reagent price source", ns.REAGENT_SOURCES,
+        "Which price reagents are bought at (a vendor price is used when cheaper). Buying now: what buying the amount a route needs from the latest scan's listings costs, cheapest first; more than are listed cost the current high. High is the price three quarters of the listed quantity sells at or below.", refresh)
     o:Dropdown("saleSource", "Crafted item price source", ns.SOURCES,
         "Which auction price crafted items sell at. High is the price three quarters of the listed quantity sells at or below.", refresh)
     o:Checkbox("craftReagents", "Craft reagents when cheaper",

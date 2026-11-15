@@ -328,5 +328,19 @@ test("plan: a step counts the reagents it crafts towards skill", function()
     eq(route.total, 180)
 end)
 
+test("prices: buying from the listings walks them, then the rest and the vendor", function()
+    local P = load("Prices").Prices
+    -- 10 needed, the cheapest 10 cost 150 in all.
+    near(P.ListingUnit(10, 150, 40, 30, nil), 15)
+    -- 10 needed, 4 listed for 40: the other 6 at 30 each.
+    near(P.ListingUnit(10, 40, 4, 30, nil), (40 + 6 * 30) / 10)
+    -- No rest price: the rest at what the listed ones averaged.
+    near(P.ListingUnit(10, 40, 4, nil, nil), 10)
+    -- A cheaper vendor wins; no ladder falls back to the rest price.
+    near(P.ListingUnit(10, 150, 40, 30, 12), 12)
+    near(P.ListingUnit(5, nil, nil, 30, nil), 30)
+    eq(P.ListingUnit(5, nil, nil, nil, nil), nil)
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

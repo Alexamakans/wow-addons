@@ -25,9 +25,11 @@ local cost
 
 local function redraw() Window:QueueRefresh() end
 
-local function newCost()
+-- qty = { [itemID] = units } the prices are for (buying from the listings costs more
+-- the more are bought); 1 each when nil.
+local function newCost(qty)
     return ns.Cost.New({
-        buy = ns.Prices.Reagent,
+        buy = function(id) return ns.Prices.Reagent(id, qty and qty[id]) end,
         recipesFor = ns.Data.ByOutput,
         canCraft = ns.Knowledge.Known,
         craft = ns.settings.craftReagents,
@@ -135,7 +137,7 @@ local function addMadeReason(d)
     local recipe = d.recipe
     local items = d.crafts * (recipe.c or 1)
     local craft = cost:Craft(recipe)
-    local buy = ns.Prices.Reagent(recipe.o)
+    local buy = ns.Prices.Reagent(recipe.o, items)
     GameTooltip:AddLine(" ")
     GameTooltip:AddDoubleLine(("Crafting %d × %s"):format(items, itemName(recipe.o)),
         money(craft and craft * d.crafts), 1, 1, 1, 1, 1, 1)
@@ -361,11 +363,12 @@ local function skillBoxes(prof)
     return from, to, rank, maxRank
 end
 
--- What the route still needs to buy after this character's bags, with the reagents it
--- crafts broken down into what they are made of.
-local function toBuy(route)
+-- The items the route buys: { [itemID] = units }, with the reagents it crafts broken
+-- down into what they are made of. With bags: what is still to buy after this
+-- character's bags.
+local function routeNeed(route, bags)
     local need, left = {}, {}
-    local function have(id) return C_Item.GetItemCount(id) or 0 end
+    local function have(id) return bags and C_Item.GetItemCount(id) or 0 end
     for _, s in ipairs(route.steps) do
         if s.kind == "craft" then
             local prefer = {}
@@ -375,9 +378,36 @@ local function toBuy(route)
             end
         end
     end
+    return need
+end
+
+-- Copper to buy what the route still needs after this character's bags.
+local function toBuy(route)
     local total = 0
-    for id, n in pairs(need) do total = total + n * (ns.Prices.Reagent(id) or 0) end
+    for id, n in pairs(routeNeed(route, true)) do total = total + n * (ns.Prices.Reagent(id, n) or 0) end
     return total
+end
+
+local function sameNeed(a, b)
+    for id, n in pairs(a) do if b[id] ~= n then return false end end
+    for id in pairs(b) do if a[id] == nil then return false end end
+    return true
+end
+
+-- A route priced at the amounts it buys. Those depend on the route, so it is planned
+-- again at the amounts the last one bought until they stop changing (a few passes).
+local PASSES = 4
+local function plan(opts)
+    local qty, route, why = nil, nil, nil
+    for _ = 1, PASSES do
+        cost = newCost(qty)
+        route, why = ns.Plan.Route(opts())
+        if not route or ns.settings.reagentSource ~= "listings" then break end
+        local need = routeNeed(route, false)
+        if qty and sameNeed(need, qty) then break end
+        qty = need
+    end
+    return route, why
 end
 
 local function levelRows()
@@ -385,7 +415,7 @@ local function levelRows()
     local from, to, rank, maxRank = skillBoxes(prof)
     if not fromBox:HasFocus() then fromBox:SetNumber(from) end
     if not toBox:HasFocus() then toBox:SetNumber(to) end
-    local route, why = ns.Plan.Route({
+    local route, why = plan(function() return {
         recipes = ns.Data.ForProf(prof), from = from, to = to, maxRank = maxRank or 0,
         price = function(id) return (cost:Unit(id)) end,
         value = function(r) return cost:Value(r) end,
@@ -393,7 +423,7 @@ local function levelRows()
         perCraft = ns.settings.perCraft,
         info = function(r) return ns.Knowledge.Info(r, ns.settings.recipeItems) end,
         rankCost = function(cap) return ns.Knowledge.RankCost(prof, cap) end,
-    })
+    } end)
     local rows = {}
     if not route then
         return rows, why == "noprice"

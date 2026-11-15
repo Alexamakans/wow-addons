@@ -138,7 +138,7 @@ Per recipe: `{ prof, yellow, grey, learn = skill or nil, output, yield, reagents
 - **Skill-up chance:** 1 below yellow (orange); `(grey − s) / (grey − yellow)` from
   yellow to grey. Expected crafts for one point = 1 / chance.
 - **Cost of a point** with recipe r = expected crafts × r's reagent cost (per-unit
-  prices; the reagent source setting, default current high, as in CraftPlanner).
+  prices; the reagent source setting; default "listings": the cost of buying the amount the route needs from the latest scan's listings, the route re-planned at the amounts it buys until they settle).
 - **Learn cost** (train cost, or recipe item price) counts once per route. Planner:
   dynamic programming over skill points from → to; the learn cost of a recipe is
   added at the point where the path first uses it. *(Builder's choice of exact
@@ -154,7 +154,7 @@ Per recipe: `{ prof, yellow, grey, learn = skill or nil, output, yield, reagents
 
 - Sale price: crafted item price source, default current low (same settings as
   CraftPlanner: current/7-day low/median/high).
-- Reagent cost: reagent source, default current high; `UnitCost` (cheaper of vendor
+- Reagent cost: reagent source, default listings (one craft at the cheapest listings); `UnitCost` (cheaper of vendor
   and AH).
 - Learn cost is shown, not subtracted from profit.
 
