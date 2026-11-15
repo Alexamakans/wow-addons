@@ -17,7 +17,8 @@ local COLORS = { orange = "|cffff8040", yellow = "|cffffff00", green = "|cff40c0
 local frame, scrollBox, profDropdown, fromBox, toBox, itemsCheck, minDropdown, knownCheck, aboveCheck
 local tabs = {}
 -- Session state: the open tab and profession, and skill boxes the user typed into.
-local state = { tab = "level", prof = nil, from = nil, to = nil }
+local state = { tab = "level", prof = nil, from = nil, to = nil, open = {} }
+local ARROW_ICON = "Interface\\ChatFrame\\ChatFrameExpandArrow" -- points right; turned down when open
 local pending = false
 -- Reagent costs and sale values for the current refresh (see Cost.lua).
 local cost
@@ -130,7 +131,7 @@ local function showTooltip(row)
     if d.kind == "craft" and d.step.info.estimated then
         GameTooltip:AddLine(("Learned at about %d (a guess until a trainer is visited)."):format(d.step.info.learn), 0.6, 0.6, 0.6, true)
     end
-    addReagents(recipe, d.kind == "craft" and d.step.crafts or nil,
+    addReagents(recipe, (d.kind == "craft" and d.step.crafts) or (d.kind == "made" and d.crafts) or nil,
         d.kind == "money" and Window.MoneySell() or nil)
     if d.kind == "craft" and d.step.made and #d.step.made > 0 then
         GameTooltip:AddLine(" ")
@@ -140,6 +141,10 @@ local function showTooltip(row)
         end
     end
     if d.alts then GameTooltip:AddLine("Known by " .. table.concat(d.alts, ", "), 0.6, 0.8, 1, true) end
+    if d.openKey then
+        GameTooltip:AddLine(state.open[d.openKey] and "Click to hide the reagents it crafts."
+            or "Click to list the reagents it crafts.", 0.6, 0.6, 0.6, true)
+    end
     if d.kind == "craft" then
         GameTooltip:AddLine("Right-click to keep this recipe out of routes.", 0.6, 0.6, 0.6, true)
     end
@@ -160,6 +165,11 @@ local function onRowClick(row, button)
     if d.recipe and d.recipe.o and IsModifiedClick("CHATLINK") then
         local _, link = C_Item.GetItemInfo(d.recipe.o)
         if link then HandleModifiedItemClick(link) end
+        return
+    end
+    if d.openKey then
+        state.open[d.openKey] = not state.open[d.openKey] or nil
+        Window:Refresh()
     end
 end
 
@@ -189,6 +199,11 @@ local function buildRow(row)
     row.Icon = row:CreateTexture(nil, "ARTWORK")
     row.Icon:SetSize(ICON_SIZE, ICON_SIZE)
     row.Icon:SetPoint("LEFT", row.Left, "RIGHT", 2, 0)
+
+    row.Arrow = row:CreateTexture(nil, "ARTWORK")
+    row.Arrow:SetSize(12, 12)
+    row.Arrow:SetPoint("RIGHT", row.Icon, "LEFT", -2, 0)
+    row.Arrow:SetTexture(ARROW_ICON)
 
     row.Queue = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
     row.Queue:SetSize(QUEUE_W, ROW_HEIGHT - 2)
@@ -249,19 +264,25 @@ local function initRow(row, d)
     row.Icon:SetTexture(icon or 134400)
     row.Icon:SetShown(d.kind ~= "rank")
     row.Icon:SetDesaturated(d.dim == true)
+    row.Arrow:SetShown(d.openKey ~= nil)
+    row.Arrow:SetRotation(d.openKey and state.open[d.openKey] and -math.pi / 2 or 0)
+    -- Sub-rows (reagents a step crafts) sit indented under their step.
+    row.Icon:SetPoint("LEFT", row.Left, "RIGHT", d.kind == "made" and 20 or 2, 0)
 
     if d.kind == "craft" then
         local s = d.step
         row.Left:SetText(("%d-%d"):format(s.from, s.to))
-        -- The colours the step goes through, "orange→green".
+        -- The colours the step goes through, "orange-green" (the font has no arrow glyph).
         local last = ns.Skill.Color(d.recipe, s.to - 1)
         local colors = COLORS[s.color] .. s.color .. "|r"
-        if last ~= s.color then colors = colors .. GREY .. "→|r" .. COLORS[last] .. last .. "|r" end
-        local text = ("%s ×%d  (%s)"):format(d.recipe.n, s.crafts, colors)
-        for _, m in ipairs(s.made or {}) do text = text .. GREY .. (" + %s ×%d|r"):format(m.recipe.n, m.crafts) end
-        row.Name:SetText(text)
+        if last ~= s.color then colors = colors .. GREY .. "-|r" .. COLORS[last] .. last .. "|r" end
+        row.Name:SetText(("%s ×%d  (%s)"):format(d.recipe.n, s.crafts, colors))
         row.Money:SetText(costMoney(s.cost))
         row.Queue:SetShown(canQueue(d.recipe))
+    elseif d.kind == "made" then
+        row.Left:SetText("")
+        row.Name:SetText(("%s ×%d  %s(crafted for this step)|r"):format(d.recipe.n, d.crafts, GREY))
+        row.Money:SetText("")
     elseif d.kind == "learn" then
         local s = d.step
         row.Left:SetText("")
@@ -351,8 +372,14 @@ local function levelRows()
         if s.kind == "craft" then
             d.current = rank ~= nil and rank >= s.from and rank < s.to
             d.alts = ns.Knowledge.Alts(s.recipe)
+            if s.made and #s.made > 0 then d.openKey = s.recipe.id .. ":" .. s.from end
         end
         rows[#rows + 1] = d
+        if d.openKey and state.open[d.openKey] then
+            for _, m in ipairs(s.made) do
+                rows[#rows + 1] = { kind = "made", recipe = m.recipe, crafts = m.crafts, skill = s.from }
+            end
+        end
     end
     local summary
     if route.sales > 0 then
