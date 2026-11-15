@@ -6,7 +6,7 @@ It ships every crafting recipe of Alchemy, Blacksmithing, Cooking, Enchanting, E
 
 ## Window
 
-`/pp` opens it. Pick a profession at the top left (your skill is shown next to the ones you have) and a tab at the top right. Drag the title to move it; Esc closes it.
+`/prof` opens it. Pick a profession at the top left (your skill is shown next to the ones you have) and a tab at the top right. Drag the title to move it; Esc closes it.
 
 ### Level
 
@@ -36,7 +36,7 @@ The data is account-wide.
 
 ## Options
 
-Esc → Options → AddOns → **ProfessionPlan**, or `/pp options`: Recipe items, Make money's minimum profit and Only recipes I know, the reagent and crafted item price sources (default current high and current low, as in CraftPlanner) and **Clear** for excluded recipes.
+Esc → Options → AddOns → **ProfessionPlan**, or `/prof options`: Recipe items, Make money's minimum profit and Only recipes I know, the reagent and crafted item price sources (default current high and current low, as in CraftPlanner) and **Clear** for excluded recipes.
 
 ## Optional dependencies
 
@@ -63,7 +63,7 @@ luajit shared/tests/run.lua   # from the repository root
 
 Only checked offline. To check in game:
 
-1. `/pp` opens the window; the profession dropdown, the tabs, the skill boxes, Reset, the checkboxes and the minimum-profit dropdown all work and don't overlap.
+1. `/prof` opens the window; the profession dropdown, the tabs, the skill boxes, Reset, the checkboxes and the minimum-profit dropdown all work and don't overlap.
 2. Opening a profession window records known recipes (a known recipe loses its Learn row and gets [Queue]).
 3. Opening a profession trainer records costs and skill requirements: Learn rows show `Train (cost)`, and rank rows show their cost. Check that `GetTrainerServiceSkillReq` gives the profession's name and that rank services ("Journeyman" etc.) are recognised.
 4. [Queue] adds the crafts to CraftPlanner's tracker.

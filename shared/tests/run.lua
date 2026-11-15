@@ -418,6 +418,21 @@ test("every addon embeds the current Common.lua", function()
     end
 end)
 
+test("no two addons use the same slash command", function()
+    local owner = {}
+    for _, a in ipairs(ADDONS) do
+        for file in io.popen("ls " .. a.dir .. "/*.lua"):lines() do
+            for cmd in io.open(file):read("*a"):gmatch('SLASH_[%w_]-%d+%s*=%s*"([^"]+)"') do
+                cmd = cmd:lower()
+                if owner[cmd] and owner[cmd] ~= a.name then
+                    error(cmd .. " is used by " .. owner[cmd] .. " and " .. a.name)
+                end
+                owner[cmd] = a.name
+            end
+        end
+    end
+end)
+
 for _, a in ipairs(ADDONS) do
     test(a.name .. ": loads, builds its options and runs its commands", function()
         local env, fire, _, settings = client(savedVariables(a.dir, a.name))

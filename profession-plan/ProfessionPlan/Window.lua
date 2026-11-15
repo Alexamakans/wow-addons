@@ -1,4 +1,4 @@
--- The window (/pp): a profession picker and two tabs.
+-- The window (/prof): a profession picker and two tabs.
 --   Level: the cheapest route from one skill to another (Plan.Route), step by step.
 --   Make money: each recipe's profit per craft and how many are listed (Money.Rows).
 -- Laid out like AuctionValue's window.

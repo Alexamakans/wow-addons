@@ -7,7 +7,7 @@ version from the first one.
 ## Version 4 (unreleased)
 
 **ProfessionPlan** (new)
-- `/pp`: the cheapest way to level a crafting profession, step by step, priced from AuctionValue, with the recipes to learn and the ranks to train on the way. Knows every recipe, including the ones you haven't learned.
+- `/prof`: the cheapest way to level a crafting profession, step by step, priced from AuctionValue, with the recipes to learn and the ranks to train on the way. Knows every recipe, including the ones you haven't learned.
 - A Make money tab: profit per craft for every recipe and how many the auction house lists.
 - [Queue] hands crafts to CraftPlanner's queue.
 

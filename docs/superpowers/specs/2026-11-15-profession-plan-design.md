@@ -14,7 +14,7 @@ ships a recipe database generated from the game's DB2 tables.
 
 ## Goals
 
-- A new addon, **ProfessionPlan** (`/pp`), with one window and two tabs: **Level** and
+- A new addon, **ProfessionPlan** (`/prof`), with one window and two tabs: **Level** and
   **Make money**. Esc closes it, the title drags it (like AuctionValue's window).
 - Professions: Alchemy, Blacksmithing, Enchanting, Engineering, Leatherworking,
   Tailoring, Cooking, First Aid. A profession dropdown defaults to the current
