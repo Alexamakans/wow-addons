@@ -143,17 +143,9 @@ local function cursorOffset()
     return x / scale - cx, y / scale - cy
 end
 
-local MOUSE_BUTTONS = { BUTTON1 = "LeftButton", BUTTON2 = "RightButton", BUTTON3 = "MiddleButton" }
-
 -- Whether the key the wheel is bound to is still held, nil if that can't be told.
 local function keyHeld()
-    local key = ns.KeyGuard.BaseKey() or GetBindingKey("EMOTEWHEEL_OPEN")
-    if not key then return nil end
-    key = key:match("([^%-]+)$")
-    if not key then return nil end
-    local button = MOUSE_BUTTONS[key] or key:match("^BUTTON(%d+)$") and ("Button" .. key:match("%d+"))
-    if button then return IsMouseButtonDown(button) end
-    if IsKeyDown then return IsKeyDown(key) end
+    return ns.KeyGuard.KeyDown(ns.KeyGuard.BaseKey() or GetBindingKey("EMOTEWHEEL_OPEN"))
 end
 
 local function onKeyUp() end -- set below
@@ -269,8 +261,7 @@ onKeyUp = function()
 end
 
 -- The key binding (Bindings.xml): down opens, up does the emote under the cursor.
--- Both the modified key and, while its modifiers are held, the plain key (KeyGuard)
--- land here, so a second down or up is ignored.
+-- A second down or up is ignored.
 function Wheel:OnKey(keystate)
     if keystate == "down" then
         if mode == "click" then

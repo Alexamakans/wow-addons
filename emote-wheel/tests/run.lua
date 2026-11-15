@@ -1,5 +1,5 @@
 -- Offline tests for EmoteWheel. Run: luajit tests/run.lua (from emote-wheel/)
--- Only the wedge maths is pure; the wheel itself needs the real client.
+-- The wedge maths, and KeyGuard against a stub game; the wheel itself needs the real client.
 local failures, passed = 0, 0
 local function test(name, fn)
     local ok, err = pcall(fn)
@@ -12,8 +12,46 @@ end
 local ns = {}
 assert(loadfile("EmoteWheel/Geometry.lua"))("EmoteWheel", ns)
 local G = ns.Geometry
-ns.On = function() end
-assert(loadfile("EmoteWheel/KeyGuard.lua"))("EmoteWheel", ns)
+
+-- A stub game for KeyGuard: saved bindings, held keys and modifiers, combat.
+local game, handlers
+local function loadKeyGuard()
+    game = { bindings = { ["SHIFT-BUTTON5"] = "EMOTEWHEEL_OPEN", BUTTON5 = "TOGGLEPINGLISTENER" },
+        shift = false, down = {}, combat = false, saves = 0, frames = {} }
+    handlers = {}
+    _G.GetBindingKey = function(action)
+        local keys = {}
+        for k, a in pairs(game.bindings) do if a == action then keys[#keys + 1] = k end end
+        return unpack(keys)
+    end
+    _G.GetBindingAction = function(key) return game.bindings[key] or "" end
+    _G.SetBinding = function(key, action) game.bindings[key] = action end
+    _G.SaveBindings = function() game.saves = game.saves + 1 end
+    _G.GetCurrentBindingSet = function() return 1 end
+    _G.hooksecurefunc = function(name, fn)
+        local orig = _G[name]
+        _G[name] = function(...) orig(...); fn(...) end
+    end
+    _G.IsAltKeyDown = function() return false end
+    _G.IsControlKeyDown = function() return false end
+    _G.IsShiftKeyDown = function() return game.shift end
+    _G.IsMouseButtonDown = function(b) return game.down[b] or false end
+    _G.InCombatLockdown = function() return game.combat end
+    _G.CreateFrame = function()
+        local f = { shown = true }
+        function f:Hide() self.shown = false end
+        function f:Show() self.shown = true end
+        function f:SetScript(_, fn) self.update = fn end
+        game.frames[#game.frames + 1] = f
+        return f
+    end
+    ns.On = function(event, fn) handlers[event] = fn end
+    ns.data = {}
+    assert(loadfile("EmoteWheel/KeyGuard.lua"))("EmoteWheel", ns)
+end
+local function fire(event) handlers[event]() end
+local function tick() for _, f in ipairs(game.frames) do if f.shown and f.update then f.update() end end end
+loadKeyGuard()
 
 test("wedge 1 is at the top, then clockwise", function()
     eq(G.WedgeAt(0, 100, 4, 30), 1, "up")
@@ -44,16 +82,61 @@ test("wedge centres map back to their wedge", function()
     end
 end)
 
-test("key guard: the plain key and when to take it over", function()
-    local base, cond = ns.KeyGuard.Split("SHIFT-BUTTON5")
-    eq(base, "BUTTON5")
-    eq(cond, "[nomod:alt,nomod:ctrl,mod:shift] on; off")
-    base, cond = ns.KeyGuard.Split("CTRL-SHIFT-F")
-    eq(base, "F")
-    eq(cond, "[nomod:alt,mod:ctrl,mod:shift] on; off")
+test("key guard: the plain key and its modifiers", function()
+    local base, held = ns.KeyGuard.Split("SHIFT-BUTTON5")
+    eq(base, "BUTTON5"); eq(held.SHIFT, true); eq(held.CTRL, nil)
+    base, held = ns.KeyGuard.Split("CTRL-SHIFT-F")
+    eq(base, "F"); eq(held.CTRL and held.SHIFT, true)
     eq(ns.KeyGuard.Split("SHIFT--"), "-", "the minus key")
     eq(ns.KeyGuard.Split("BUTTON5"), nil, "no modifier")
     eq(ns.KeyGuard.Split(nil), nil)
+end)
+
+test("key guard: the ping is off Mouse5 only while Shift is held", function()
+    loadKeyGuard()
+    eq(ns.KeyGuard.Conflict(), "BUTTON5", "clash before Fix")
+    ns.KeyGuard.Fix()
+    eq(ns.KeyGuard.Conflict(), nil, "no clash after Fix")
+    eq(game.bindings.BUTTON5, "TOGGLEPINGLISTENER", "saved binding kept")
+    game.shift = true; fire("MODIFIER_STATE_CHANGED")
+    eq(game.bindings.BUTTON5, nil, "lifted while Shift is held")
+    eq(ns.KeyGuard.Guarded(), "TOGGLEPINGLISTENER", "still guarded while lifted")
+    game.shift = false; tick() -- no MODIFIER_STATE_CHANGED: alt-tabbed away, say
+    eq(game.bindings.BUTTON5, "TOGGLEPINGLISTENER", "back once Shift is up")
+    eq(game.saves, 0, "never saved")
+end)
+
+test("key guard: never lifted mid-ping, in combat, or left lifted in combat", function()
+    loadKeyGuard(); ns.KeyGuard.Fix()
+    game.down.Button5 = true; game.shift = true; fire("MODIFIER_STATE_CHANGED")
+    eq(game.bindings.BUTTON5, "TOGGLEPINGLISTENER", "Mouse5 already held")
+    game.down.Button5 = false; game.shift = false; fire("MODIFIER_STATE_CHANGED")
+    game.combat = true; game.shift = true; fire("MODIFIER_STATE_CHANGED")
+    eq(game.bindings.BUTTON5, "TOGGLEPINGLISTENER", "in combat")
+    game.combat = false; fire("MODIFIER_STATE_CHANGED")
+    eq(game.bindings.BUTTON5, nil, "lifted")
+    fire("PLAYER_REGEN_DISABLED") -- before lockdown
+    eq(game.bindings.BUTTON5, "TOGGLEPINGLISTENER", "back on entering combat")
+end)
+
+test("key guard: a save while lifted is repaired", function()
+    loadKeyGuard(); ns.KeyGuard.Fix()
+    game.shift = true; fire("MODIFIER_STATE_CHANGED")
+    SaveBindings(1) -- something else saves now
+    game.shift = false; tick()
+    eq(game.bindings.BUTTON5, "TOGGLEPINGLISTENER")
+    eq(game.saves, 2, "saved again with the ping")
+end)
+
+test("key guard: login puts back what an older Fix or a crash took away", function()
+    loadKeyGuard()
+    game.bindings.BUTTON5 = nil
+    ns.data.moved = { key = "BUTTON5", action = "TOGGLEPINGLISTENER" }
+    fire("PLAYER_LOGIN")
+    eq(game.bindings.BUTTON5, "TOGGLEPINGLISTENER", "older Fix undone")
+    eq(game.saves, 1)
+    eq(ns.data.moved, nil)
+    eq(ns.KeyGuard.Guarded(), "TOGGLEPINGLISTENER", "and guarded instead")
 end)
 
 print(("%d passed, %d failed"):format(passed, failures))

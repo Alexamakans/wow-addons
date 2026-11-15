@@ -183,18 +183,18 @@ local function create()
     frame.Footer:SetJustifyH("LEFT")
     frame.Footer:SetWordWrap(false)
 
-    -- Moves the plain key's action into EmoteWheel, or back (KeyGuard.lua).
+    -- Guards the plain key's action while the wheel's modifiers are held, or stops (KeyGuard.lua).
     frame.KeyFix = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     frame.KeyFix:SetSize(70, 20)
     frame.KeyFix:SetScript("OnClick", function(self)
         local ok
-        if self.undo then ok = ns.KeyGuard.Undo() else ok = ns.KeyGuard.Move() end
+        if self.undo then ok = ns.KeyGuard.Undo() else ok = ns.KeyGuard.Fix() end
         if not ok then UIErrorsFrame:AddMessage("EmoteWheel: can't change key bindings in combat.", 1, 0.1, 0.1) end
         Editor:Refresh()
     end)
     frame.KeyFix:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText(self.undo and "Undo" or "Move")
+        GameTooltip:SetText(self.undo and "Undo" or "Fix")
         GameTooltip:AddLine(self.tooltip, 1, 1, 1, true)
         GameTooltip:Show()
     end)
@@ -256,24 +256,25 @@ function Editor:Refresh()
         or "No key yet: bind |cffffd100Emote wheel|r in Options > Keybindings > EmoteWheel."
     local KG, fix = ns.KeyGuard, frame.KeyFix
     local base, _, label = KG.Conflict()
-    local moved = KG.Moved()
+    local guarded = KG.Guarded()
     fix:Hide()
     if base then
         text = ("|cffff5050%s also does %s (%s).|r"):format(key, label, KG.KeyText(base))
         fix.undo = false
         fix:SetText("Fix")
         fix.tooltip = ("The game does %s whenever %s is pressed, even with a modifier held. "
-            .. "Fix moves it from your key bindings into EmoteWheel: %s still does %s, "
-            .. "and %s only opens the wheel. If you turn EmoteWheel off, press Undo first "
-            .. "or bind %s again."):format(label, KG.KeyText(base), KG.KeyText(base), label, key, label)
+            .. "Fix takes %s off %s for as long as the wheel's modifiers are held, so %s only "
+            .. "opens the wheel. Your key bindings aren't changed. In combat key bindings can't "
+            .. "change, so there %s does both."):format(label, KG.KeyText(base), label,
+            KG.KeyText(base), key, key)
         fix:Show()
-    elseif moved then
+    elseif guarded then
         local plain = KG.BaseKey()
-        local name = _G["BINDING_NAME_" .. moved] or moved
+        local name = _G["BINDING_NAME_" .. guarded] or guarded
         text = ("%s: wheel. %s: %s."):format(key, KG.KeyText(plain), name)
         fix.undo = true
         fix:SetText("Undo")
-        fix.tooltip = ("Bind %s to %s in your key bindings again, as before Fix."):format(KG.KeyText(plain), name)
+        fix.tooltip = ("Stop taking %s off %s while the wheel's modifiers are held."):format(name, KG.KeyText(plain))
         fix:Show()
     end
     frame.Footer:SetText(text)

@@ -8,6 +8,7 @@ version from the first one.
 
 - **AuctionTooltip**, **GlobalInventory**: pressing the "show only while held" key also updates a tooltip opened by clicking an item link in chat.
 - **BuffGlow**, **FlightETA**: no more "Auras cannot be accessed when secret" Lua error when the game hides buffs from addons.
+- **EmoteWheel**: **Fix** no longer removes the ping from Mouse5, so pinging unit frames works again. It takes the ping off only while Shift is held, outside combat. An earlier Fix is undone automatically at login.
 
 ## Version 4 (2026-11-15)
 
