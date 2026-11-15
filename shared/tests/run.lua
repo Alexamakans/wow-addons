@@ -319,6 +319,26 @@ test("common: modifier gating, and one hint per tooltip and key", function()
     eq(#t.lines, 3)
 end)
 
+test("common: the gating key redraws the shown hover and chat-link tooltips", function()
+    local ns, env, fire = common("Demo", {})
+    local function tooltip(shown)
+        local t = { refreshed = 0 }
+        function t:IsShown() return shown end
+        function t:RefreshDataNextUpdate() self.refreshed = self.refreshed + 1 end
+        return t
+    end
+    env.GameTooltip, env.ItemRefTooltip = tooltip(true), tooltip(true)
+    ns.RefreshTooltipOnModifier(function() return "alt" end)
+    fire("MODIFIER_STATE_CHANGED", "LALT", 1)
+    eq(env.GameTooltip.refreshed, 1)
+    eq(env.ItemRefTooltip.refreshed, 1, "a tooltip opened from a chat link")
+    fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+    eq(env.ItemRefTooltip.refreshed, 1, "another key")
+    env.ItemRefTooltip = tooltip(false)
+    fire("MODIFIER_STATE_CHANGED", "RALT", 0)
+    eq(env.ItemRefTooltip.refreshed, 0, "hidden")
+end)
+
 test("common: TooltipItemLink ignores tooltips that are not whitelisted", function()
     local ns = common("Demo", {})
     eq(ns.TooltipItemLink({ IsForbidden = function() return false end }), nil)

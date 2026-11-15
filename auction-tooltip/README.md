@@ -15,7 +15,7 @@ A `?` means there is no value for that figure. Items with no auction data get no
 Esc > Options > AddOns > AuctionTooltip:
 
 - **Show auction values in item tooltips** (on by default).
-- **Show prices**: **Always** (the default), or only while Alt, Ctrl or Shift is held. Without the key, tooltips of items that have prices get a "Hold Alt for details" line instead, and holding the key while hovering shows the prices straight away. If GlobalInventory uses the same key, the line appears once.
+- **Show prices**: **Always** (the default), or only while Alt, Ctrl or Shift is held. Without the key, tooltips of items that have prices get a "Hold Alt for details" line instead, and holding the key shows the prices straight away, also on a tooltip opened by clicking an item link in chat. If GlobalInventory uses the same key, the line appears once.
 
 There are no slash commands.
 

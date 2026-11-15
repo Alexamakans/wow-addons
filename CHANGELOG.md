@@ -4,6 +4,11 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top: the package takes its
 version from the first one.
 
+## Version 5 (unreleased)
+
+- **AuctionTooltip**, **GlobalInventory**: pressing the "show only while held" key also updates a tooltip opened by clicking an item link in chat.
+- **FlightETA**: the bar widens to fit long destination names.
+
 ## Version 4 (2026-11-15)
 
 - **EmoteWheel** (new): hold a bound key for a ping-style wheel of 1 to 16 emotes, chosen with `/emotewheel`. If the key is a modified ping key (Shift+Mouse5), **Fix** in `/emotewheel` stops the ping firing too.

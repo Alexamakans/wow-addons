@@ -144,14 +144,17 @@ function ns.AddModifierHint(tooltip, which)
     tooltip:AddLine(("Hold %s for details"):format(m.label), 0.5, 0.5, 0.5)
 end
 
--- Rebuilds the shown tooltip when the key named by getWhich() goes down or up, so the
--- gated lines appear and disappear while hovering. Rebuilt on the next frame, so
--- several addons asking at once cause a single rebuild.
+-- Rebuilds the shown tooltips when the key named by getWhich() goes down or up, so the
+-- gated lines appear and disappear: the hover tooltip and the one a chat link opens.
+-- Rebuilt on the next frame, so several addons asking at once cause a single rebuild.
 function ns.RefreshTooltipOnModifier(getWhich)
     ns.On("MODIFIER_STATE_CHANGED", function(key)
         local m = MODIFIERS[getWhich()]
-        if m and m.keys[key] and GameTooltip:IsShown() and GameTooltip.RefreshDataNextUpdate then
-            GameTooltip:RefreshDataNextUpdate()
+        if not (m and m.keys[key]) then return end
+        for _, tooltip in ipairs({ GameTooltip, ItemRefTooltip }) do
+            if tooltip and tooltip:IsShown() and tooltip.RefreshDataNextUpdate then
+                tooltip:RefreshDataNextUpdate()
+            end
         end
     end)
 end

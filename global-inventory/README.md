@@ -13,7 +13,7 @@ Characters are grouped by realm ID (taken from the character GUID) plus faction.
 
 ## Tooltips
 
-Item tooltips get a line with the count for each character, with the location breakdown. Bank and mail entries older than a day show their age, like "(3d)". Turn this off with the **Show counts in item tooltips** option. With **Show counts** set to a key (Alt, Ctrl or Shift), the counts only show while that key is held; tooltips of items you own get a "Hold Alt for details" line instead. If AuctionTooltip uses the same key, the line appears once.
+Item tooltips get a line with the count for each character, with the location breakdown. Bank and mail entries older than a day show their age, like "(3d)". Turn this off with the **Show counts in item tooltips** option. With **Show counts** set to a key (Alt, Ctrl or Shift), the counts only show while that key is held; tooltips of items you own get a "Hold Alt for details" line instead. Pressing the key updates the tooltip you are hovering and one opened by clicking an item link in chat. If AuctionTooltip uses the same key, the line appears once.
 
 ## Professions
 
