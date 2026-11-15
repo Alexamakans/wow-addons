@@ -40,9 +40,18 @@ local function money(copper)
     return GetMoneyString(math.floor(copper + 0.5), true)
 end
 
-local function signedMoney(copper)
+-- Money you gain or lose, the same way on both tabs: a green "+" for a gain, a red "-"
+-- for a loss.
+local function gainMoney(copper)
     if copper == nil then return GREY .. "?|r" end
+    if copper > 0 then return GREEN .. "+|r" .. money(copper) end
     if copper < 0 then return RED .. "-|r" .. money(-copper) end
+    return money(0)
+end
+
+-- A cost: plain, or a green "+" gain when the crafts sell for more than they cost.
+local function costMoney(copper)
+    if copper ~= nil and copper < 0 then return gainMoney(-copper) end
     return money(copper)
 end
 
@@ -244,10 +253,14 @@ local function initRow(row, d)
     if d.kind == "craft" then
         local s = d.step
         row.Left:SetText(("%d-%d"):format(s.from, s.to))
-        local text = ("%s ×%d  %s(%s)|r"):format(d.recipe.n, s.crafts, COLORS[s.color] or "", s.color)
+        -- The colours the step goes through, "orange→green".
+        local last = ns.Skill.Color(d.recipe, s.to - 1)
+        local colors = COLORS[s.color] .. s.color .. "|r"
+        if last ~= s.color then colors = colors .. GREY .. "→|r" .. COLORS[last] .. last .. "|r" end
+        local text = ("%s ×%d  (%s)"):format(d.recipe.n, s.crafts, colors)
         for _, m in ipairs(s.made or {}) do text = text .. GREY .. (" + %s ×%d|r"):format(m.recipe.n, m.crafts) end
         row.Name:SetText(text)
-        row.Money:SetText(signedMoney(s.cost))
+        row.Money:SetText(costMoney(s.cost))
         row.Queue:SetShown(canQueue(d.recipe))
     elseif d.kind == "learn" then
         local s = d.step
@@ -262,7 +275,7 @@ local function initRow(row, d)
         row.Money:SetText(money(s.cost))
     elseif d.kind == "money" then
         local m = d.row
-        row.Left:SetText(signedMoney(m.profit))
+        row.Left:SetText(gainMoney(m.profit))
         row.Left:SetJustifyH("RIGHT")
         local name = d.recipe.n
         if not m.known then
@@ -343,7 +356,8 @@ local function levelRows()
     end
     local summary
     if route.sales > 0 then
-        summary = ("Net %s (spend %s, sell %s) · to buy %s"):format(signedMoney(route.total),
+        summary = ("%s %s (spend %s, sell %s) · to buy %s"):format(
+            route.total < 0 and "Profit" or "Cost", route.total < 0 and gainMoney(-route.total) or money(route.total),
             money(route.spend), money(route.sales), money(toBuy(route)))
     else
         summary = ("Total %s · to buy %s"):format(money(route.total), money(toBuy(route)))
