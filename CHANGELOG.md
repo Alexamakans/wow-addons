@@ -11,9 +11,10 @@ version from the first one.
 - A Make money tab: profit per craft for every recipe and how many the auction house lists.
 - [Queue] hands crafts to CraftPlanner's queue.
 - Reagents you can craft (bolts and the like) cost the cheaper of buying and crafting, and what crafted items sell for is taken off a route's cost (options as in CraftPlanner).
+- Crafting a reagent of the same profession counts towards skill: a step crafts its bolts when the extra points make leveling cheaper, and [Queue] has CraftPlanner craft them too.
 
 **CraftPlanner**
-- `CraftPlannerAPI` gains `Knows(recipeID)` and `Enqueue(recipeID, count)`, for ProfessionPlan.
+- `CraftPlannerAPI` gains `Knows(recipeID)` and `Enqueue(recipeID, count, craftItems)`, for ProfessionPlan.
 
 **FlightETA** (new)
 - Shows how long a flight path takes: on the flight map's destination tooltips, and as a countdown bar while flying.

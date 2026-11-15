@@ -277,5 +277,56 @@ test("plan: crafts that sell at a profit count as free; fewer crafts win", funct
     eq(route.total, 5 * 10 - 5 * 20, "real net shown")
 end)
 
+-- Crafting reagents for skill ---------------------------------------------------------------
+
+-- Shirt (profession 1) takes 2 bolts; Bolt (profession 1) takes 3 cloth. Buying a bolt
+-- (25) is cheaper than crafting it (30), but a bolt craft can give a point too.
+local function shirtWorld(extra)
+    local Cost = load("Core", "Skill", "Cost").Cost
+    local bolt = { n = "Bolt", p = 1, o = 10, c = 1, y = 50, g = 60, r = { 11, 3 } }
+    local shirt = { n = "Shirt", p = 1, o = 20, c = 1, y = 50, g = 60, r = { 10, 2 } }
+    local buy = { [10] = 25, [11] = 10 }
+    local c = Cost.New({
+        buy = function(id) return buy[id] end,
+        recipesFor = function(id) return id == 10 and { bolt } or {} end,
+        canCraft = function() return not (extra and extra.unknown) end,
+        craft = true, sale = function() return nil end, sell = "none",
+    })
+    return c, bolt, shirt
+end
+
+test("bundle: crafts reagents that give skill when that lowers the cost of a point", function()
+    local c, bolt, shirt = shirtWorld()
+    -- Buying: 50 a craft for 1 point. Crafting both bolts: 60 for 3 points (orange).
+    local spend, points, made = c:Bundle(shirt, 10, 1)
+    eq(spend, 60); eq(points, 3); eq(made[bolt], 2)
+    eq((c:Unit(10)), 25, "for price alone the bolt is still bought")
+end)
+
+test("bundle: grey reagents are bought; unknown ones aren't crafted", function()
+    local c, bolt, shirt = shirtWorld()
+    bolt.g = 10 -- grey at 10
+    local spend, points, made = c:Bundle(shirt, 10, 1)
+    eq(spend, 50, "bought"); eq(points, 1); eq(next(made), nil)
+    c = shirtWorld({ unknown = true })
+    eq(c:Bundle(shirt, 10, 1), nil)
+end)
+
+test("plan: a step counts the reagents it crafts towards skill", function()
+    local c, bolt, shirt = shirtWorld()
+    local P = load("Core", "Skill", "Plan").Plan
+    local route = P.Route({
+        recipes = { shirt }, from = 10, to = 19, maxRank = 300,
+        price = function(id) return (c:Unit(id)) end,
+        bundle = function(r, s, chance) return c:Bundle(r, s, chance) end,
+        info = function() return { known = true, learn = 1 } end,
+        rankCost = function() return 0 end,
+    })
+    local st = route.steps[1]
+    eq(st.crafts, 3, "9 points, 3 per shirt with its bolts")
+    eq(st.made[1].recipe, bolt); eq(st.made[1].crafts, 6)
+    eq(route.total, 180)
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

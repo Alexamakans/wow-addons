@@ -50,7 +50,7 @@ A global table for other addons (ProfessionPlan uses it).
 | `Needed(guid)` | `{ [itemID] = count }`: what that character's own queue takes from its bags |
 | `Sends(guid)` | That character's outgoing sends, each with `toName` |
 | `Knows(recipeID)` | Full names of this realm and faction's characters who know the recipe, this character first, or nil |
-| `Enqueue(recipeID, count)` | Queues `count` crafts for this character, like the "Add to queue" row; true when queued |
+| `Enqueue(recipeID, count, craftItems)` | Queues `count` crafts for this character, like the "Add to queue" row; true when queued. `craftItems` (optional): item IDs whose reagent toggle is switched to craft first |
 | `OnChange(fn)` | Calls `fn()` after the queue's needs are recomputed |
 
 ## Optional dependencies

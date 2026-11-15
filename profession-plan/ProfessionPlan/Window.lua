@@ -123,6 +123,13 @@ local function showTooltip(row)
     end
     addReagents(recipe, d.kind == "craft" and d.step.crafts or nil,
         d.kind == "money" and Window.MoneySell() or nil)
+    if d.kind == "craft" and d.step.made and #d.step.made > 0 then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("Crafted along the way (until they turn grey they give skill too)")
+        for _, m in ipairs(d.step.made) do
+            GameTooltip:AddLine(("%d × %s"):format(m.crafts, m.recipe.n), 1, 1, 1)
+        end
+    end
     if d.alts then GameTooltip:AddLine("Known by " .. table.concat(d.alts, ", "), 0.6, 0.8, 1, true) end
     if d.kind == "craft" then
         GameTooltip:AddLine("Right-click to keep this recipe out of routes.", 0.6, 0.6, 0.6, true)
@@ -150,7 +157,10 @@ end
 local function onQueue(button)
     local d = button:GetParent().data
     if d and d.recipe and CraftPlannerAPI and CraftPlannerAPI.Enqueue then
-        CraftPlannerAPI.Enqueue(d.recipe.id, d.queueCount or 1)
+        -- Reagents the step crafts for skill are set to craft in CraftPlanner too.
+        local craftItems = {}
+        for _, m in ipairs(d.step and d.step.made or {}) do craftItems[#craftItems + 1] = m.recipe.o end
+        CraftPlannerAPI.Enqueue(d.recipe.id, d.queueCount or 1, craftItems)
     end
 end
 
@@ -181,6 +191,9 @@ local function buildRow(row)
         GameTooltip:SetText("Add to CraftPlanner's queue")
         local d = self:GetParent().data
         GameTooltip:AddLine(("Queue %d crafts. Its tracker and auction house panel list what to buy."):format(d.queueCount or 1), 1, 1, 1, true)
+        if d.step and d.step.made and #d.step.made > 0 then
+            GameTooltip:AddLine("The reagents this step crafts are set to craft in CraftPlanner, so the queue makes them too.", 1, 1, 1, true)
+        end
         GameTooltip:Show()
     end)
     row.Queue:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -231,7 +244,9 @@ local function initRow(row, d)
     if d.kind == "craft" then
         local s = d.step
         row.Left:SetText(("%d-%d"):format(s.from, s.to))
-        row.Name:SetText(("%s ×%d  %s(%s)|r"):format(d.recipe.n, s.crafts, COLORS[s.color] or "", s.color))
+        local text = ("%s ×%d  %s(%s)|r"):format(d.recipe.n, s.crafts, COLORS[s.color] or "", s.color)
+        for _, m in ipairs(s.made or {}) do text = text .. GREY .. (" + %s ×%d|r"):format(m.recipe.n, m.crafts) end
+        row.Name:SetText(text)
         row.Money:SetText(signedMoney(s.cost))
         row.Queue:SetShown(canQueue(d.recipe))
     elseif d.kind == "learn" then
@@ -286,8 +301,10 @@ local function toBuy(route)
     local function have(id) return C_Item.GetItemCount(id) or 0 end
     for _, s in ipairs(route.steps) do
         if s.kind == "craft" then
+            local prefer = {}
+            for _, m in ipairs(s.made or {}) do prefer[m.recipe] = true end
             for i = 1, #s.recipe.r, 2 do
-                cost:Expand(s.recipe.r[i], s.recipe.r[i + 1] * s.crafts, need, have, left)
+                cost:Expand(s.recipe.r[i], s.recipe.r[i + 1] * s.crafts, need, have, left, prefer)
             end
         end
     end
@@ -305,6 +322,7 @@ local function levelRows()
         recipes = ns.Data.ForProf(prof), from = from, to = to, maxRank = maxRank or 0,
         price = function(id) return (cost:Unit(id)) end,
         value = function(r) return cost:Value(r) end,
+        bundle = function(r, s, chance) return cost:Bundle(r, s, chance) end,
         perCraft = ns.settings.perCraft,
         info = function(r) return ns.Knowledge.Info(r, ns.settings.recipeItems) end,
         rankCost = function(cap) return ns.Knowledge.RankCost(prof, cap) end,

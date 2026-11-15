@@ -15,6 +15,11 @@
 --   maxRank  = the character's current skill cap (75 means Journeyman isn't trained),
 --   price    = fn(itemID) -> copper per unit, or nil,
 --   value    = fn(recipe) -> what one craft's items fetch (optional, default 0),
+--   bundle   = fn(recipe, skill, chance) -> spend, points, made (optional): one craft
+--              with the reagents it crafts itself, when some of them can give skill too.
+--              spend = copper per craft, points = expected skill points per craft (the
+--              recipe's chance plus its crafted reagents'), made = { [recipe] = crafts
+--              per craft } of those reagents. nil: the recipe alone (price, chance).
 --   perCraft = copper added to every craft when choosing (optional, default 1): makes
 --              routes with fewer crafts win; a craft that sells for more than it costs
 --              counts as free, not as a gain, so the route doesn't grind for profit,
@@ -25,7 +30,8 @@
 -- Returns { steps, total, spend, sales, stuck, unknownCost } or nil, "noprice" when no
 -- recipe that could be used has all its reagents priced. total = spend - sales, where
 -- spend is reagents, learn costs and ranks. Steps:
---   { kind = "craft", recipe, from, to, crafts, cost (net), spend, sales, color, info }
+--   { kind = "craft", recipe, from, to, crafts, cost (net), spend, sales, color, info,
+--     made = { { recipe, crafts }, ... } reagents crafted along the way, for skill }
 --   { kind = "learn", recipe, cost, how, info }
 --   { kind = "rank", cap, name, cost }
 local _, ns = ...
@@ -66,12 +72,30 @@ function Plan.Route(opts)
             if cost then
                 local value = opts.value and opts.value(recipe) or 0
                 usable[#usable + 1] = { recipe = recipe, info = info,
-                    cost = math.max(0, cost - value) + (opts.perCraft or 1),
                     spend = cost, value = value,
                     switch = SWITCH + ((not info.known and info.cost) or 0) }
             end
         end
     end
+    local perCraft = opts.perCraft or 1
+
+    -- One craft of u at skill s: what it costs, its expected points and the reagents
+    -- crafted for it. With them comes the cost of a point, for choosing: a craft that
+    -- sells for more than it costs counts as free, and each craft adds perCraft.
+    local function at(u, s)
+        local chance = Skill.Chance(u.recipe, s, u.info.learn)
+        if chance <= 0 then return nil end
+        local spend, points, made = u.spend, chance, nil
+        if opts.bundle then
+            local bs, bp, bm = opts.bundle(u.recipe, s, chance)
+            if bs then spend, points, made = bs, bp, bm end
+        end
+        local crafts = 1
+        for _, n in pairs(made or {}) do crafts = crafts + n end
+        local point = (math.max(0, spend - u.value) + perCraft * crafts) / points
+        return point, spend, points, made
+    end
+
     local result = { steps = {}, total = 0 }
     if from >= to then return result end
     if #usable == 0 and anyUsable then return nil, "noprice" end
@@ -86,10 +110,9 @@ function Plan.Route(opts)
         local nextCost, b = {}, {}
         local bestCost, bestAt = INF, nil
         for i, u in ipairs(usable) do
-            local chance = Skill.Chance(u.recipe, s, u.info.learn)
+            local point = at(u, s)
             local c = INF
-            if chance > 0 then
-                local point = u.cost / chance
+            if point then
                 local keep = cur[i] + point
                 local switch = minCost + u.switch + point
                 if keep <= switch then
@@ -139,17 +162,29 @@ function Plan.Route(opts)
                 spend = spend + (u.info.cost or 0)
             end
             step = { kind = "craft", recipe = u.recipe, info = u.info, from = s, to = s, expected = 0,
-                unit = u.spend, value = u.value, color = Skill.Color(u.recipe, s) }
+                spendSum = 0, madeSum = {}, value = u.value, color = Skill.Color(u.recipe, s) }
             result.steps[#result.steps + 1] = step
         end
         step.to = s + 1
-        step.expected = step.expected + 1 / Skill.Chance(u.recipe, s, u.info.learn)
+        local _, pSpend, points, made = at(u, s)
+        local n = 1 / points -- crafts for this point
+        step.expected = step.expected + n
+        step.spendSum = step.spendSum + pSpend * n
+        for r, k in pairs(made or {}) do step.madeSum[r] = (step.madeSum[r] or 0) + k * n end
     end
     for _, st in ipairs(result.steps) do
         if st.kind == "craft" then
+            -- Whole crafts: scale what the expected crafts spend up to the rounded count.
             st.crafts = math.ceil(st.expected - 1e-9)
-            st.spend, st.sales = st.crafts * st.unit, st.crafts * st.value
+            local scale = st.crafts / st.expected
+            st.spend, st.sales = st.spendSum * scale, st.crafts * st.value
             st.cost = st.spend - st.sales
+            st.made = {}
+            for r, k in pairs(st.madeSum) do
+                st.made[#st.made + 1] = { recipe = r, crafts = math.ceil(k * scale - 1e-9) }
+            end
+            table.sort(st.made, function(a, b) return a.recipe.n < b.recipe.n end)
+            st.spendSum, st.madeSum = nil, nil
             spend, sales = spend + st.spend, sales + st.sales
         end
     end
