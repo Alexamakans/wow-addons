@@ -132,7 +132,7 @@ end)
 ns.On("PLAYER_LOGOUT", function()
     if not flight then return end
     local now = GetTime()
-    local saved = flight.tracker:Save(now, time())
+    local saved = flight.tracker:Save(now, time(), UnitGUID("player"))
     saved.ff, saved.name, saved.continent = flight.ff, flight.name, flight.continent
     saved.total = now - flight.startT
     ns.data.flight = saved
@@ -143,15 +143,20 @@ end)
 ns.On("PLAYER_ENTERING_WORLD", function(_, isReloadingUi)
     local saved = ns.data and ns.data.flight
     if not saved or flight then return end
-    local now, epoch = GetTime(), time()
-    local gap = isReloadingUi and (epoch - saved.savedAt) or 0
+    local now = GetTime()
+    local tracker = ns.Tracker.Resume(saved, ns.Nodes, now, time(), isReloadingUi, UnitGUID("player"))
+    if not tracker then -- another character's flight
+        ns.data.flight = nil
+        return
+    end
     resuming = {
         flight = {
-            tracker = ns.Tracker.Resume(saved, ns.Nodes, now, epoch, isReloadingUi),
+            tracker = tracker,
             ff = saved.ff,
             name = saved.name,
             continent = saved.continent,
-            startT = now - (saved.total or 0) - gap,
+            -- Take-off: the segment's start, less the segments flown before it.
+            startT = now - tracker:Elapsed(now) - ((saved.total or saved.elapsed) - saved.elapsed),
         },
         untilT = now + RESUME_WAIT,
     }

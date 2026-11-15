@@ -140,5 +140,38 @@ test("tracker: resume after a login pauses; after a reload the gap counts", func
     eq(table.concat(r:Remaining(), ">"), "1>2>3>4")
 end)
 
+test("tracker: a saved flight only resumes for the character that saved it", function()
+    local ns = load("Tracker")
+    local tr = ns.Tracker.New({ 1, 2, 3, 4 }, stops(), 0)
+    local saved = tr:Save(10, 1000, "Player-1-A")
+    eq(ns.Tracker.Resume(saved, stops(), 5, 1300, false, "Player-1-B"), nil)
+    eq(ns.Tracker.Resume(saved, stops(), 5, 1300, false, "Player-1-A"):Elapsed(5), 10)
+end)
+
+test("tracker: a reload's gap is measured exactly when the clock kept running", function()
+    local ns = load("Tracker")
+    local tr = ns.Tracker.New({ 1, 2, 3, 4 }, stops(), 0)
+    local saved = tr:Save(10, 1000)
+    -- GetTime() runs on through a /reload: 3.4 s passed, though time() moved by 3.
+    near(ns.Tracker.Resume(saved, stops(), 13.4, 1003, true):Elapsed(13.4), 13.4, 1e-9)
+end)
+
+test("tracker: a take-off that first heads away from the next stop doesn't pass it", function()
+    local ns = load("Tracker")
+    local tr = ns.Tracker.New({ 1, 2, 3, 4 }, stops(), 0)
+    -- Out 200 yd the wrong way (4 s), back through the start (4 s), then on along x.
+    local records, t = {}, 0
+    local function at(x)
+        for _, r in ipairs(tr:Sample(t, x, 0)) do records[#records + 1] = r end
+        t = t + 0.25
+    end
+    for i = 0, 15 do at(-12.5 * i) end
+    for i = 0, 15 do at(-200 + 12.5 * i) end
+    while 50 * (t - 8) <= 3000 do at(50 * (t - 8)) end
+    eq(#records, 2)
+    eq(joined(records[1]), "1>2"); near(records[1].seconds, 28, 0.1)
+    eq(joined(records[2]), "2>3"); near(records[2].seconds, 20, 0.1)
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

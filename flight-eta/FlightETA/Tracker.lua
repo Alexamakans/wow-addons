@@ -55,7 +55,7 @@ function Tracker:advance(splitAt)
         self.segStart, self.startT = self.next, splitAt
     end
     self.next = self.next + 1
-    self.min, self.last = nil, nil
+    self.min, self.last, self.startD = nil, nil, nil
     return records
 end
 
@@ -67,6 +67,7 @@ function Tracker:Sample(now, x, y)
     if not p then return self:advance(nil) end -- unknown stop: never split there
     local d2 = dist2(p, x, y)
     local s = { t = now, d = d2 }
+    self.startD = self.startD or math.sqrt(d2)
     if not self.min or d2 < self.min.s.d then
         self.min = { s = s, before = self.last }
     elseif not self.min.after then
@@ -78,6 +79,9 @@ function Tracker:Sample(now, x, y)
     if minD <= MARGIN then
         return self:advance(vertex(self.min.before, self.min.s, self.min.after))
     end
+    -- Moving away without ever having come nearer than where the watch began (a
+    -- take-off that loops away first) isn't passing the stop.
+    if minD >= self.startD - PAST then return {} end
     return self:advance(nil)
 end
 
@@ -97,15 +101,21 @@ function Tracker:Elapsed(now)
     return now - self.startT
 end
 
--- Plain data for the saved variables. now: GetTime(); epoch: time().
-function Tracker:Save(now, epoch)
+-- Plain data for the saved variables. now: GetTime(); epoch: time(); guid: the
+-- character's, so no other character picks the flight up.
+function Tracker:Save(now, epoch, guid)
     return { nodes = self.nodes, segStart = self.segStart, next = self.next,
-        elapsed = now - self.startT, savedAt = epoch }
+        elapsed = now - self.startT, savedAt = epoch, savedAtT = now, guid = guid }
 end
 
--- Continues a saved flight. After a login the flight was paused while offline; after a
--- /reload it kept going, so the time since saving counts.
-function Tracker.Resume(saved, positions, now, epoch, isReload)
-    local gap = isReload and (epoch - saved.savedAt) or 0
+-- Continues a saved flight, or nil when another character saved it. After a login the
+-- flight was paused while offline; after a /reload it kept going, so the time since
+-- saving counts: by GetTime(), which runs on through a reload, else by time().
+function Tracker.Resume(saved, positions, now, epoch, isReload, guid)
+    if saved.guid ~= guid then return nil end
+    local gap = 0
+    if isReload then
+        gap = (saved.savedAtT and now >= saved.savedAtT) and now - saved.savedAtT or epoch - saved.savedAt
+    end
     return create(saved.nodes, positions, saved.segStart, saved.next, now - saved.elapsed - gap)
 end
