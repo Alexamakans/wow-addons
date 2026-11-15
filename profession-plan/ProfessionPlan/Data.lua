@@ -4,15 +4,19 @@ local _, ns = ...
 local Data = {}
 ns.Data = Data
 
-local byProf, byName
+local byProf, byName, byOutput
 
 local function build()
-    byProf, byName = {}, {}
+    byProf, byName, byOutput = {}, {}, {}
     for id, r in pairs(ns.RecipeData) do
         r.id = id
         local list = byProf[r.p]
         if not list then list = {}; byProf[r.p] = list; byName[r.p] = {} end
         list[#list + 1] = r
+        if r.o then
+            byOutput[r.o] = byOutput[r.o] or {}
+            table.insert(byOutput[r.o], r)
+        end
         -- Some names appear twice (an old and a new version): keep the lower ID.
         local same = byName[r.p][r.n]
         if not same or same.id > id then byName[r.p][r.n] = r end
@@ -29,6 +33,13 @@ end
 function Data.ForProf(skillLine)
     if not byProf then build() end
     return byProf[skillLine] or {}
+end
+
+local NONE = {}
+-- The recipes that make an item.
+function Data.ByOutput(itemID)
+    if not byProf then build() end
+    return byOutput[itemID] or NONE
 end
 
 function Data.Get(spellID)

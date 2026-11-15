@@ -1,6 +1,7 @@
 -- The leveling planner. Pure Lua.
 --
--- Plan.Route(opts) finds the cheapest sequence of recipes from opts.from to opts.to.
+-- Plan.Route(opts) finds the cheapest sequence of recipes from opts.from to opts.to:
+-- cheapest net of what the crafted items fetch, when opts.value is given.
 -- Every skill point is made by one recipe; the expected crafts for a point are
 -- 1 / chance. Point by point, it keeps for each recipe the cheapest way to have made the
 -- last point with that recipe: either carrying on with it, or switching to it from the
@@ -13,13 +14,18 @@
 --   from, to = skill,
 --   maxRank  = the character's current skill cap (75 means Journeyman isn't trained),
 --   price    = fn(itemID) -> copper per unit, or nil,
+--   value    = fn(recipe) -> what one craft's items fetch (optional, default 0),
+--   perCraft = copper added to every craft when choosing (optional, default 1): makes
+--              routes with fewer crafts win; a craft that sells for more than it costs
+--              counts as free, not as a gain, so the route doesn't grind for profit,
 --   info     = fn(recipe) -> nil when the route may not use it, else
 --              { known = bool, cost = learn cost or nil, how = "train"|"item", learn = skill },
 --   rankCost = fn(cap) -> copper for the rank that lifts cap, or nil,
 -- }
--- Returns { steps, total, stuck, unknownCost } or nil, "noprice" when no recipe that
--- could be used has all its reagents priced. Steps:
---   { kind = "craft", recipe, from, to, crafts, cost, color, info }
+-- Returns { steps, total, spend, sales, stuck, unknownCost } or nil, "noprice" when no
+-- recipe that could be used has all its reagents priced. total = spend - sales, where
+-- spend is reagents, learn costs and ranks. Steps:
+--   { kind = "craft", recipe, from, to, crafts, cost (net), spend, sales, color, info }
 --   { kind = "learn", recipe, cost, how, info }
 --   { kind = "rank", cap, name, cost }
 local _, ns = ...
@@ -58,7 +64,10 @@ function Plan.Route(opts)
             anyUsable = true
             local cost = craftCost(recipe, opts.price)
             if cost then
-                usable[#usable + 1] = { recipe = recipe, info = info, cost = cost,
+                local value = opts.value and opts.value(recipe) or 0
+                usable[#usable + 1] = { recipe = recipe, info = info,
+                    cost = math.max(0, cost - value) + (opts.perCraft or 1),
+                    spend = cost, value = value,
                     switch = SWITCH + ((not info.known and info.cost) or 0) }
             end
         end
@@ -109,7 +118,7 @@ function Plan.Route(opts)
     end
 
     -- Group the points into steps, with learn and rank steps in between.
-    local learned, total = {}, 0
+    local learned, spend, sales = {}, 0, 0
     local step
     for s = from, reached - 1 do
         local u = usable[used[s]]
@@ -118,7 +127,7 @@ function Plan.Route(opts)
             local cost = opts.rankCost(s)
             if not cost then result.unknownCost = true end
             result.steps[#result.steps + 1] = { kind = "rank", cap = s, name = rank.name, cost = cost }
-            total = total + (cost or 0)
+            spend = spend + (cost or 0)
             step = nil
         end
         if not (step and step.recipe == u.recipe) then
@@ -127,10 +136,10 @@ function Plan.Route(opts)
                 if not u.info.cost then result.unknownCost = true end
                 result.steps[#result.steps + 1] = { kind = "learn", recipe = u.recipe, cost = u.info.cost,
                     how = u.info.how, info = u.info }
-                total = total + (u.info.cost or 0)
+                spend = spend + (u.info.cost or 0)
             end
             step = { kind = "craft", recipe = u.recipe, info = u.info, from = s, to = s, expected = 0,
-                unit = u.cost, color = Skill.Color(u.recipe, s) }
+                unit = u.spend, value = u.value, color = Skill.Color(u.recipe, s) }
             result.steps[#result.steps + 1] = step
         end
         step.to = s + 1
@@ -139,10 +148,11 @@ function Plan.Route(opts)
     for _, st in ipairs(result.steps) do
         if st.kind == "craft" then
             st.crafts = math.ceil(st.expected - 1e-9)
-            st.cost = st.crafts * st.unit
-            total = total + st.cost
+            st.spend, st.sales = st.crafts * st.unit, st.crafts * st.value
+            st.cost = st.spend - st.sales
+            spend, sales = spend + st.spend, sales + st.sales
         end
     end
-    result.total = total
+    result.spend, result.sales, result.total = spend, sales, spend - sales
     return result
 end

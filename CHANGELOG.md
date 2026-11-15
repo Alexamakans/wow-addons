@@ -10,6 +10,7 @@ version from the first one.
 - `/prof`: the cheapest way to level a crafting profession, step by step, priced from AuctionValue, with the recipes to learn and the ranks to train on the way. Knows every recipe, including the ones you haven't learned.
 - A Make money tab: profit per craft for every recipe and how many the auction house lists.
 - [Queue] hands crafts to CraftPlanner's queue.
+- Reagents you can craft (bolts and the like) cost the cheaper of buying and crafting, and what crafted items sell for is taken off a route's cost (options as in CraftPlanner).
 
 **CraftPlanner**
 - `CraftPlannerAPI` gains `Knows(recipeID)` and `Enqueue(recipeID, count)`, for ProfessionPlan.

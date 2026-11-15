@@ -4,8 +4,6 @@ local _, ns = ...
 local Money = {}
 ns.Money = Money
 
-local AH_CUT = 0.95
-
 -- Copper for one craft's reagents, or nil when one is unpriced.
 function Money.CraftCost(recipe, price)
     local total = 0
@@ -17,16 +15,15 @@ function Money.CraftCost(recipe, price)
     return total
 end
 
--- opts = { recipes, cost(itemID), sale(itemID), listed(itemID), known(recipe),
--- learn(recipe) -> cost, how, minProfit }. Rows best profit first; unpriced ones last,
+-- opts = { recipes, cost(itemID), value(recipe) -> what one craft's items fetch or nil,
+-- listed(itemID), known(recipe), learn(recipe) -> cost, how, minProfit }. Rows best profit first; unpriced ones last,
 -- and only while minProfit is 0.
 function Money.Rows(opts)
     local rows = {}
     for _, recipe in ipairs(opts.recipes) do
         if recipe.o and recipe.c and recipe.c > 0 then
             local cost = Money.CraftCost(recipe, opts.cost)
-            local sale = opts.sale(recipe.o)
-            local value = sale and sale * AH_CUT * recipe.c
+            local value = opts.value(recipe)
             local profit = cost and value and value - cost
             if (profit and profit >= opts.minProfit) or (not profit and opts.minProfit <= 0) then
                 local known = opts.known(recipe)

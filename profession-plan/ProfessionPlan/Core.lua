@@ -9,6 +9,9 @@ ns.DEFAULTS = {
     onlyKnown = false,        -- Make money: only recipes this character knows
     aboveSkill = false,       -- Make money: also recipes this character's skill is too low to learn
     reagentSource = "curHigh", -- AuctionValue price source for reagents
+    craftReagents = true,     -- a reagent this character can craft costs the cheaper of buying and crafting
+    perCraft = 1,             -- routes: copper each craft counts as costing (more = fewer crafts)
+    sellCrafted = "best",     -- routes count crafted items as sold: "best" of AH and vendor, "ah", "vendor", "none"
     saleSource = "curLow",    -- and for crafted items
     windowPoint = "CENTER",
     windowX = 0,

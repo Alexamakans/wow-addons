@@ -174,7 +174,7 @@ test("money: profit per craft, sort, enchants and the minimum", function()
     local opts = {
         recipes = recipes,
         cost = function(id) return id == 1 and 10 or nil end,
-        sale = function(id) return sale[id] end,
+        value = function(r) return sale[r.o] and sale[r.o] * 0.95 * r.c end,
         listed = function(id) return id == 100 and 7 or "none" end,
         known = function() return true end,
         learn = function() return nil end,
@@ -188,6 +188,93 @@ test("money: profit per craft, sort, enchants and the minimum", function()
     opts.minProfit = 20
     rows = M.Rows(opts)
     eq(#rows, 1); eq(rows[1].recipe.n, "Pair")
+end)
+
+-- Reagent costs and sale value ----------------------------------------------------------
+
+local function costs(extra)
+    local C = load("Cost").Cost
+    local bolt = { n = "Bolt", o = 10, c = 1, r = { 11, 4 } }       -- 4 cloth
+    local pair = { n = "Pair", o = 20, c = 2, r = { 10, 1 } }       -- 2 from one bolt
+    local loop = { n = "Loop", o = 11, c = 1, r = { 10, 1 } }       -- cloth from a bolt
+    local buy = extra and extra.buy or { [10] = 100, [11] = 10, [20] = 500 }
+    local makes = { [10] = { bolt }, [20] = { pair }, [11] = { loop } }
+    return C.New({
+        buy = function(id) return buy[id] end,
+        recipesFor = function(id) return makes[id] or {} end,
+        canCraft = function(r) return not (extra and extra.cannot == r.n) end,
+        craft = not (extra and extra.noCraft),
+        sale = function(id) return extra and extra.sale and extra.sale[id] end,
+        sell = extra and extra.sell or "best",
+    }), bolt, pair
+end
+
+test("cost: crafts a reagent when cheaper, any levels down, divided by yield", function()
+    local c, bolt = costs()
+    local unit, via = c:Unit(10)
+    eq(unit, 40); eq(via, bolt)
+    unit, via = c:Unit(20)
+    eq(unit, 20, "a bolt (40) makes two"); eq(via and via.n, "Pair")
+    eq((c:Unit(11)), 10, "cloth bought: crafting it from a bolt would loop")
+end)
+
+test("cost: buys when crafting is dearer, off, or not known", function()
+    local c = costs({ buy = { [10] = 30, [11] = 10 } })
+    local unit, via = c:Unit(10)
+    eq(unit, 30); eq(via, nil)
+    c = costs({ noCraft = true })
+    eq((c:Unit(10)), 100)
+    c = costs({ cannot = "Bolt" })
+    eq((c:Unit(10)), 100)
+end)
+
+test("cost: value by the sell setting", function()
+    local c = costs({ sale = { [20] = 100 } })
+    local item = { o = 20, c = 2, v = 120 }
+    eq(c:Value(item, "best"), 240, "vendor 120 beats AH 95")
+    near(c:Value(item, "ah"), 190)
+    eq(c:Value(item, "vendor"), 240)
+    eq(c:Value(item, "none"), 0)
+    eq(c:Value({ c = 1 }, "best"), 0, "no item made")
+end)
+
+test("cost: expand to bought items, bags first", function()
+    local c = costs()
+    local into = {}
+    c:Expand(20, 4, into, function(id) return id == 10 and 1 or 0 end, {})
+    -- 4 pairs = 2 crafts = 2 bolts; one bolt in bags; the other is 4 cloth.
+    eq(into[11], 4); eq(into[10], nil); eq(into[20], nil)
+end)
+
+test("plan: sale value lowers the cost and can change the recipe", function()
+    local plain = { n = "Plain", y = 50, g = 60, r = { 1, 1 }, known = true }  -- 10, sells for 0
+    local resale = { n = "Resale", y = 50, g = 60, r = { 2, 1 }, known = true } -- 30, sells for 25
+    local P = load("Core", "Skill", "Plan").Plan
+    local route = P.Route({
+        recipes = { plain, resale }, from = 1, to = 5, maxRank = 300,
+        price = function(id) return ({ 10, 30 })[id] end,
+        value = function(r) return r == resale and 25 or 0 end,
+        info = function(r) return { known = true, learn = 1 } end,
+        rankCost = function() return 0 end,
+    })
+    eq(crafts(route), "Resale 1-5")
+    eq(route.spend, 120); eq(route.sales, 100); eq(route.total, 20)
+    eq(route.steps[1].cost, 20)
+end)
+
+test("plan: crafts that sell at a profit count as free; fewer crafts win", function()
+    local orange = { n = "Orange", y = 50, g = 60, r = { 1, 1 }, known = true }
+    local green = { n = "Green", y = 1, g = 20, r = { 1, 1 }, known = true }
+    local P = load("Core", "Skill", "Plan").Plan
+    local route = P.Route({
+        recipes = { orange, green }, from = 10, to = 15, maxRank = 300,
+        price = function() return 10 end,
+        value = function(r) return r == green and 1000 or 20 end, -- both sell at a profit
+        info = function() return { known = true, learn = 1 } end,
+        rankCost = function() return 0 end,
+    })
+    eq(crafts(route), "Orange 10-15")
+    eq(route.total, 5 * 10 - 5 * 20, "real net shown")
 end)
 
 print(("%d passed, %d failed"):format(passed, failures))

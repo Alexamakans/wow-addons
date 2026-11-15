@@ -19,8 +19,21 @@ local tabs = {}
 -- Session state: the open tab and profession, and skill boxes the user typed into.
 local state = { tab = "level", prof = nil, from = nil, to = nil }
 local pending = false
+-- Reagent costs and sale values for the current refresh (see Cost.lua).
+local cost
 
 local function redraw() Window:QueueRefresh() end
+
+local function newCost()
+    return ns.Cost.New({
+        buy = ns.Prices.Reagent,
+        recipesFor = ns.Data.ByOutput,
+        canCraft = ns.Knowledge.Known,
+        craft = ns.settings.craftReagents,
+        sale = ns.Prices.Sale,
+        sell = ns.settings.sellCrafted,
+    })
+end
 
 local function money(copper)
     if copper == nil then return GREY .. "?|r" end
@@ -77,16 +90,22 @@ end
 
 -- Tooltips -------------------------------------------------------------------------------
 
-local function addReagents(recipe, crafts)
+local function addReagents(recipe, crafts, sell)
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(crafts and ("Reagents for %d crafts"):format(crafts) or "Reagents per craft")
+    local n = crafts or 1
     for i = 1, #recipe.r, 2 do
-        local id, n = recipe.r[i], recipe.r[i + 1] * (crafts or 1)
-        local unit = ns.Prices.Reagent(id)
-        local source = ns.Prices.ReagentSource(id)
-        GameTooltip:AddDoubleLine(("%d × %s"):format(n, itemName(id)),
-            (unit and money(unit * n) .. " " .. GREY .. "(" .. (source or "?") .. ")|r") or money(nil),
+        local id, count = recipe.r[i], recipe.r[i + 1] * n
+        local unit, via = cost:Unit(id)
+        local source = via and "craft" or ns.Prices.ReagentSource(id)
+        GameTooltip:AddDoubleLine(("%d × %s"):format(count, itemName(id)),
+            (unit and money(unit * count) .. " " .. GREY .. "(" .. (source or "?") .. ")|r") or money(nil),
             1, 1, 1, 1, 1, 1)
+    end
+    local value = recipe.o and cost:Value(recipe, sell) or 0
+    if value > 0 then
+        GameTooltip:AddDoubleLine(("Sold: %d × %s"):format(math.floor(n * (recipe.c or 1) + 0.5), itemName(recipe.o)),
+            money(value * n), 0.6, 1, 0.6, 1, 1, 1)
     end
 end
 
@@ -102,7 +121,8 @@ local function showTooltip(row)
     if d.kind == "craft" and d.step.info.estimated then
         GameTooltip:AddLine(("Learned at about %d (a guess until a trainer is visited)."):format(d.step.info.learn), 0.6, 0.6, 0.6, true)
     end
-    addReagents(recipe, d.kind == "craft" and d.step.crafts or nil)
+    addReagents(recipe, d.kind == "craft" and d.step.crafts or nil,
+        d.kind == "money" and Window.MoneySell() or nil)
     if d.alts then GameTooltip:AddLine("Known by " .. table.concat(d.alts, ", "), 0.6, 0.8, 1, true) end
     if d.kind == "craft" then
         GameTooltip:AddLine("Right-click to keep this recipe out of routes.", 0.6, 0.6, 0.6, true)
@@ -212,7 +232,7 @@ local function initRow(row, d)
         local s = d.step
         row.Left:SetText(("%d-%d"):format(s.from, s.to))
         row.Name:SetText(("%s ×%d  %s(%s)|r"):format(d.recipe.n, s.crafts, COLORS[s.color] or "", s.color))
-        row.Money:SetText(money(s.cost))
+        row.Money:SetText(signedMoney(s.cost))
         row.Queue:SetShown(canQueue(d.recipe))
     elseif d.kind == "learn" then
         local s = d.step
@@ -259,22 +279,20 @@ local function skillBoxes(prof)
     return from, to, rank, maxRank
 end
 
--- What the route still needs to buy after this character's bags.
+-- What the route still needs to buy after this character's bags, with the reagents it
+-- crafts broken down into what they are made of.
 local function toBuy(route)
-    local need = {}
+    local need, left = {}, {}
+    local function have(id) return C_Item.GetItemCount(id) or 0 end
     for _, s in ipairs(route.steps) do
         if s.kind == "craft" then
             for i = 1, #s.recipe.r, 2 do
-                local id = s.recipe.r[i]
-                need[id] = (need[id] or 0) + s.recipe.r[i + 1] * s.crafts
+                cost:Expand(s.recipe.r[i], s.recipe.r[i + 1] * s.crafts, need, have, left)
             end
         end
     end
     local total = 0
-    for id, n in pairs(need) do
-        local short = n - (C_Item.GetItemCount(id) or 0)
-        if short > 0 then total = total + short * (ns.Prices.Reagent(id) or 0) end
-    end
+    for id, n in pairs(need) do total = total + n * (ns.Prices.Reagent(id) or 0) end
     return total
 end
 
@@ -285,7 +303,9 @@ local function levelRows()
     if not toBox:HasFocus() then toBox:SetNumber(to) end
     local route, why = ns.Plan.Route({
         recipes = ns.Data.ForProf(prof), from = from, to = to, maxRank = maxRank or 0,
-        price = ns.Prices.Reagent,
+        price = function(id) return (cost:Unit(id)) end,
+        value = function(r) return cost:Value(r) end,
+        perCraft = ns.settings.perCraft,
         info = function(r) return ns.Knowledge.Info(r, ns.settings.recipeItems) end,
         rankCost = function(cap) return ns.Knowledge.RankCost(prof, cap) end,
     })
@@ -303,7 +323,13 @@ local function levelRows()
         end
         rows[#rows + 1] = d
     end
-    local summary = ("Total %s · to buy %s"):format(money(route.total), money(toBuy(route)))
+    local summary
+    if route.sales > 0 then
+        summary = ("Net %s (spend %s, sell %s) · to buy %s"):format(signedMoney(route.total),
+            money(route.spend), money(route.sales), money(toBuy(route)))
+    else
+        summary = ("Total %s · to buy %s"):format(money(route.total), money(toBuy(route)))
+    end
     if route.unknownCost then summary = summary .. GREY .. " + ?|r" end
     frame.Summary:SetText(summary)
     local message
@@ -313,6 +339,11 @@ local function levelRows()
         message = "Nothing to do: the target is not above the current skill."
     end
     return rows, message
+end
+
+-- What Make money counts a crafted item as: the routes' choice, but never "not counted".
+function Window.MoneySell()
+    return ns.settings.sellCrafted == "none" and "best" or ns.settings.sellCrafted
 end
 
 local function moneyRows()
@@ -331,8 +362,11 @@ local function moneyRows()
     local wheres = {}
     local list = ns.Money.Rows({
         recipes = recipes,
-        cost = ns.Prices.Reagent,
-        sale = ns.Prices.Sale,
+        cost = function(id) return (cost:Unit(id)) end,
+        value = function(r)
+            local v = cost:Value(r, Window.MoneySell())
+            return v > 0 and v or nil
+        end,
         listed = ns.Prices.Listed,
         known = ns.Knowledge.Known,
         learn = function(r)
@@ -364,6 +398,7 @@ function Window:Refresh()
     profDropdown:GenerateMenu()
 
     frame.Summary:SetText("")
+    cost = newCost()
     local rows, message
     if level then rows, message = levelRows() else rows, message = moneyRows() end
     scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)

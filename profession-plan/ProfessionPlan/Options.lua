@@ -10,6 +10,15 @@ local SOURCES = {
     { "weekHigh", "7-day high" },
 }
 
+ns.SELL_CHOICES = {
+    { "best", "Best of AH and vendor" },
+    { "ah", "On the auction house" },
+    { "vendor", "To a vendor" },
+    { "none", "Not counted" },
+}
+
+ns.PER_CRAFT = { { 1, "Off" }, { 10, "10c a craft" }, { 50, "50c a craft" }, { 100, "1s a craft" }, { 500, "5s a craft" } }
+
 -- Copper values for the minimum profit.
 ns.MIN_PROFITS = {
     { 0, "None" }, { 1000, "10s" }, { 2500, "25s" }, { 5000, "50s" }, { 10000, "1g" },
@@ -40,7 +49,13 @@ ns.OnLoaded(function()
     o:Dropdown("reagentSource", "Reagent price source", SOURCES,
         "Which auction price reagents are bought at (a vendor price is used when cheaper). High is the price three quarters of the listed quantity sells at or below.", refresh)
     o:Dropdown("saleSource", "Crafted item price source", SOURCES,
-        "Which auction price crafted items sell at, for Make money.", refresh)
+        "Which auction price crafted items sell at. High is the price three quarters of the listed quantity sells at or below.", refresh)
+    o:Checkbox("craftReagents", "Craft reagents when cheaper",
+        "A reagent this character can craft (a bolt of cloth, say) costs the cheaper of buying it and crafting it from its own reagents, any number of levels down.", refresh)
+    o:Dropdown("perCraft", "Routes: fewer crafts", ns.PER_CRAFT,
+        "Count each craft as costing this much more when choosing recipes, so a route with fewer crafts wins over a slightly cheaper one with many. Totals still show real costs.", refresh)
+    o:Dropdown("sellCrafted", "Routes: crafted items are sold", ns.SELL_CHOICES,
+        "Take what the crafted items fetch off a route's cost, so it picks recipes that sell well. The auction price is after the 5% cut; the vendor price is what a merchant pays. Make money uses the same choice (Best of both when this is Not counted).", refresh)
     o:Button("Excluded recipes", "Clear", clearExcluded,
         "Let routes use every recipe you excluded again (right-click a route step to exclude one).")
     o:End()

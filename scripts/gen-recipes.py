@@ -72,9 +72,13 @@ def main(d):
     effect_items = {}
     for r in rows(d, "ItemXItemEffect"):
         effect_items.setdefault(int(r["ItemEffectID"]), []).append(int(r["ItemID"]))
-    required = {}
+    required, sell = {}, {}
     for r in rows(d, "ItemSparse"):
         required[int(r["ID"])] = (int(r["RequiredSkill"]), int(r["RequiredSkillRank"]))
+        sell[int(r["ID"])] = int(r["SellPrice"])
+    for rec in recipes.values():
+        if sell.get(rec.get("o"), 0) > 0:
+            rec["v"] = sell[rec["o"]]
 
     for r in rows(d, "ItemEffect"):
         spell = int(r["SpellID"])
@@ -96,8 +100,8 @@ def main(d):
         "-- Every crafting recipe, generated from the DB2 tables of build 1.60.1.70790 by",
         "-- scripts/gen-recipes.py; don't edit. ns.RecipeData[spellID] = { p = skill line,",
         "-- n = name, y = turns yellow, g = turns grey, l = skill needed to learn it (recipe",
-        "-- items only), o = item made, c = items per craft, r = { itemID, count, ... },",
-        "-- i = the recipe item that teaches it }.",
+        "-- items only), o = item made, c = items per craft, v = what a vendor pays for one,",
+        "-- r = { itemID, count, ... }, i = the recipe item that teaches it }.",
         "local _, ns = ...",
         "",
         "ns.RecipeData = {",
@@ -105,7 +109,7 @@ def main(d):
     for spell in sorted(recipes):
         rec = recipes[spell]
         parts = ["p = %d" % rec["p"], "n = %s" % lua_string(rec["n"]), "y = %d" % rec["y"], "g = %d" % rec["g"]]
-        for k in ("l", "o", "c", "i"):
+        for k in ("l", "o", "c", "v", "i"):
             if k in rec:
                 parts.append("%s = %s" % (k, rec[k]))
         parts.append("r = { %s }" % ", ".join(str(v) for v in rec.get("r", [])))

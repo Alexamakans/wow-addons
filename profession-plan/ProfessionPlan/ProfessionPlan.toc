@@ -13,6 +13,7 @@ Data.lua
 Skill.lua
 Plan.lua
 Money.lua
+Cost.lua
 Prices.lua
 Knowledge.lua
 Options.lua

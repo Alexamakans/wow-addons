@@ -16,15 +16,17 @@ The cheapest route from **Skill** to **to**. Skill starts at your current skill 
 - **Learn** rows come before the first craft of a recipe you don't know: from a trainer (with its cost once a trainer has been visited) or a recipe item (its vendor or auction price).
 - **Train Journeyman/Expert/Artisan** rows come at 75, 150 and 225 when you haven't trained the next rank yet.
 - The row your current skill is in is highlighted.
-- The summary shows the route's total and what you still have to buy after your bags.
+- **Reagents you can craft** (a bolt of cloth, say) cost the cheaper of buying them and crafting them from their own reagents, any number of levels down, as long as this character knows the recipe. Hover a step: such reagents say `(craft)`.
+- **Selling what you craft:** what the crafted items fetch is taken off the cost: the better of the auction price (after the 5% cut) and what a vendor pays, by default. A step's cost is net of that, and can be negative. A craft that sells for more than it costs counts as free when choosing recipes, not as a gain, so the route never grinds extra crafts for profit.
+- The summary (bottom right) shows the net total, what you spend and what the crafts sell for, and what you still have to buy after your bags, with crafted reagents broken down into what they're made of.
 - **Recipe items**: whether the route may use recipes taught by a recipe item. Only items a vendor or the auction house has been seen selling (by AuctionValue) are used.
 - Hover a row for the item, its skill colours and the reagents with their prices. Right-click a step to keep that recipe out of routes (Options has a button to let them back in). Use it for recipes you can't get, such as a specialization's.
 
-The planner looks at the whole route: it charges a recipe's learn cost once, and switches recipes where that is cheaper overall.
+The planner looks at the whole route: it charges a recipe's learn cost once, and switches recipes where that is cheaper overall. Every craft counts as costing 1 copper more, so among equally cheap routes the one with fewer crafts wins; **Routes: fewer crafts** in the options raises that.
 
 ### Make money
 
-Every recipe that makes an item, best profit per craft first: the crafted item's price after the auction house's 5% cut (times the items a craft makes), less its reagents. The row shows the profit, how many the latest scan listed, the reagent cost and **[Queue]** (queues 1 craft; change the amount in CraftPlanner's tracker). Recipes you don't know are greyed out with how to get them, or which of your characters knows them. By default it lists recipes you know and those your current skill can learn (a trainer recipe's learn skill is estimated until a trainer has been visited); tick **Above my skill** for the rest. **Minimum profit** and **Only recipes I know** narrow the list further. Enchants make no item and aren't listed.
+Every recipe that makes an item, best profit per craft first: what the crafted items fetch (as in routes: by default the better of the auction price after the 5% cut and the vendor price), less its reagents (crafted ones at the cheaper of buying and crafting). The row shows the profit, how many the latest scan listed, the reagent cost and **[Queue]** (queues 1 craft; change the amount in CraftPlanner's tracker). Recipes you don't know are greyed out with how to get them, or which of your characters knows them. By default it lists recipes you know and those your current skill can learn (a trainer recipe's learn skill is estimated until a trainer has been visited); tick **Above my skill** for the rest. **Minimum profit** and **Only recipes I know** narrow the list further. Enchants make no item and aren't listed.
 
 ## What it learns as you play
 
@@ -36,7 +38,7 @@ The data is account-wide.
 
 ## Options
 
-Esc → Options → AddOns → **ProfessionPlan**, or `/prof options`: Recipe items, Make money's minimum profit, Only recipes I know and Above my skill, the reagent and crafted item price sources (default current high and current low, as in CraftPlanner) and **Clear** for excluded recipes.
+Esc → Options → AddOns → **ProfessionPlan**, or `/prof options`: Recipe items, Make money's minimum profit, Only recipes I know and Above my skill, the reagent and crafted item price sources (default current high and current low, as in CraftPlanner), **Craft reagents when cheaper** (on), **Routes: fewer crafts** (off), **Routes: crafted items are sold** (best of AH and vendor, on the AH, to a vendor, or not counted; Make money uses it too, as best of both when not counted) and **Clear** for excluded recipes.
 
 ## Optional dependencies
 
