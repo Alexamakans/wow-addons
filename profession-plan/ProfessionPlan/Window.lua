@@ -112,10 +112,40 @@ local function addReagents(recipe, crafts, sell)
             (unit and money(unit * count) .. " " .. GREY .. "(" .. (source or "?") .. ")|r") or money(nil),
             1, 1, 1, 1, 1, 1)
     end
-    local value = recipe.o and cost:Value(recipe, sell) or 0
+    local value = recipe.o and sell ~= "none" and cost:Value(recipe, sell) or 0
     if value > 0 then
         GameTooltip:AddDoubleLine(("Sold: %d × %s"):format(math.floor(n * (recipe.c or 1) + 0.5), itemName(recipe.o)),
             money(value * n), 0.6, 1, 0.6, 1, 1, 1)
+    end
+end
+
+local function sourceLabel(key)
+    for _, s in ipairs(ns.SOURCES) do
+        if s[1] == key then return s[2]:lower() end
+    end
+    return key
+end
+
+-- Why a reagent is crafted rather than bought: for skill, or because it's cheaper.
+local function madeReason(d)
+    return ns.Skill.Chance(d.recipe, d.skill, 1) > 0 and "for skill" or "cheaper than buying"
+end
+
+local function addMadeReason(d)
+    local recipe, items = d.recipe, d.crafts * (recipe.c or 1)
+    local craft = cost:Craft(recipe)
+    local buy = ns.Prices.Reagent(recipe.o)
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddDoubleLine(("Crafting %d × %s"):format(items, itemName(recipe.o)),
+        money(craft and craft * d.crafts), 1, 1, 1, 1, 1, 1)
+    GameTooltip:AddDoubleLine(("Buying them (%s)"):format(sourceLabel(ns.settings.reagentSource)),
+        money(buy and buy * items), 1, 1, 1, 1, 1, 1)
+    if madeReason(d) == "for skill" then
+        GameTooltip:AddLine("Crafted for the skill points it gives (it isn't grey yet), even if buying is cheaper.",
+            0.6, 0.6, 0.6, true)
+    else
+        GameTooltip:AddLine("Grey by now, so crafted only because it's cheaper. Change the reagent price source "
+            .. "in /prof options, or turn off \"Craft reagents when cheaper\".", 0.6, 0.6, 0.6, true)
     end
 end
 
@@ -131,8 +161,10 @@ local function showTooltip(row)
     if d.kind == "craft" and d.step.info.estimated then
         GameTooltip:AddLine(("Learned at about %d (a guess until a trainer is visited)."):format(d.step.info.learn), 0.6, 0.6, 0.6, true)
     end
+    -- A reagent crafted for a step is used up, not sold.
     addReagents(recipe, (d.kind == "craft" and d.step.crafts) or (d.kind == "made" and d.crafts) or nil,
-        d.kind == "money" and Window.MoneySell() or nil)
+        (d.kind == "money" and Window.MoneySell()) or (d.kind == "made" and "none") or nil)
+    if d.kind == "made" then addMadeReason(d) end
     if d.kind == "craft" and d.step.made and #d.step.made > 0 then
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine("Crafted along the way (until they turn grey they give skill too)")
@@ -281,7 +313,7 @@ local function initRow(row, d)
         row.Queue:SetShown(canQueue(d.recipe))
     elseif d.kind == "made" then
         row.Left:SetText("")
-        row.Name:SetText(("%s ×%d  %s(crafted for this step)|r"):format(d.recipe.n, d.crafts, GREY))
+        row.Name:SetText(("%s ×%d  %s(crafted: %s)|r"):format(d.recipe.n, d.crafts, GREY, madeReason(d)))
         row.Money:SetText("")
     elseif d.kind == "learn" then
         local s = d.step

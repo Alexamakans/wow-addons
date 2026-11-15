@@ -1,7 +1,7 @@
 -- Options window: Esc > Options > AddOns > ProfessionPlan.
 local _, ns = ...
 
-local SOURCES = {
+ns.SOURCES = {
     { "curLow", "Current low" },
     { "curMed", "Current median" },
     { "curHigh", "Current high" },
@@ -46,9 +46,9 @@ ns.OnLoaded(function()
         "List only recipes this character knows.", refresh)
     o:Checkbox("aboveSkill", "Make money: include recipes above my skill",
         "Also list recipes you don't know and can't learn yet at your current skill.", refresh)
-    o:Dropdown("reagentSource", "Reagent price source", SOURCES,
+    o:Dropdown("reagentSource", "Reagent price source", ns.SOURCES,
         "Which auction price reagents are bought at (a vendor price is used when cheaper). High is the price three quarters of the listed quantity sells at or below.", refresh)
-    o:Dropdown("saleSource", "Crafted item price source", SOURCES,
+    o:Dropdown("saleSource", "Crafted item price source", ns.SOURCES,
         "Which auction price crafted items sell at. High is the price three quarters of the listed quantity sells at or below.", refresh)
     o:Checkbox("craftReagents", "Craft reagents when cheaper",
         "A reagent this character can craft (a bolt of cloth, say) costs the cheaper of buying it and crafting it from its own reagents, any number of levels down.", refresh)
