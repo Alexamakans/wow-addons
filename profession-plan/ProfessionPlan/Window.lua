@@ -128,11 +128,12 @@ end
 
 -- Why a reagent is crafted rather than bought: for skill, or because it's cheaper.
 local function madeReason(d)
-    return ns.Skill.Chance(d.recipe, d.skill, 1) > 0 and "for skill" or "cheaper than buying"
+    return ns.Skill.Chance(d.recipe, d.skill, 1) > 0 and "for skill" or "cheaper to craft"
 end
 
 local function addMadeReason(d)
-    local recipe, items = d.recipe, d.crafts * (recipe.c or 1)
+    local recipe = d.recipe
+    local items = d.crafts * (recipe.c or 1)
     local craft = cost:Craft(recipe)
     local buy = ns.Prices.Reagent(recipe.o)
     GameTooltip:AddLine(" ")
@@ -313,7 +314,7 @@ local function initRow(row, d)
         row.Queue:SetShown(canQueue(d.recipe))
     elseif d.kind == "made" then
         row.Left:SetText("")
-        row.Name:SetText(("%s ×%d  %s(crafted: %s)|r"):format(d.recipe.n, d.crafts, GREY, madeReason(d)))
+        row.Name:SetText(("%s ×%d  %s(%s)|r"):format(d.recipe.n, d.crafts, GREY, madeReason(d)))
         row.Money:SetText("")
     elseif d.kind == "learn" then
         local s = d.step
