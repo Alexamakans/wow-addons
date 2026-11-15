@@ -6,6 +6,10 @@ version from the first one.
 
 ## Version 4 (unreleased)
 
+**EmoteWheel** (new)
+- Hold a key (bind it under Keybindings > AddOns) for a ping-style wheel of emotes, release over one to do it. Tap the key instead and the wheel stays open for a click.
+- `/emotewheel`: choose 1 to 16 emotes from all of the game's emotes, and their order.
+
 **ProfessionPlan** (new)
 - `/prof`: the cheapest way to level a crafting profession, step by step, priced from AuctionValue, with the recipes to learn and the ranks to train on the way. Knows every recipe, including the ones you haven't learned.
 - A Make money tab: profit per craft for every recipe and how many the auction house lists.

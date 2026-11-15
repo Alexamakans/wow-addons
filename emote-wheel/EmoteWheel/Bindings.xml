@@ -1,0 +1,6 @@
+<Bindings>
+	<!-- Hold to open the wheel, release over an emote to do it. A quick tap leaves it open for a click. -->
+	<Binding name="EMOTEWHEEL_OPEN" runOnUp="true" header="EMOTEWHEEL">
+		EmoteWheel_OnKey(keystate);
+	</Binding>
+</Bindings>
