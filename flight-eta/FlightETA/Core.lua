@@ -23,6 +23,8 @@ end)
 
 function ns.HasFrequentFlier()
     if IsPlayerSpell and IsPlayerSpell(FREQUENT_FLIER) then return true end
+    -- Reading an aura while the game hides auras is an error.
+    if C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret() then return false end
     local aura = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
         and C_UnitAuras.GetPlayerAuraBySpellID(FREQUENT_FLIER)
     return aura ~= nil

@@ -42,10 +42,17 @@ function Glow.ActionBuffName(action)
 end
 
 -- Your buffs by name: { [name] = { duration, expires } }. nil while the game
--- hides them.
+-- hides them. Asking for a hidden aura is an error, not a secret value, so ask
+-- C_Secrets first: auras can be hidden out of combat too.
 function Glow.PlayerBuffs()
+    local secrets = C_Secrets
+    if secrets and secrets.ShouldAurasBeSecret and secrets.ShouldAurasBeSecret() then return nil end
     local buffs = {}
     for i = 1, 255 do
+        if secrets and secrets.ShouldUnitAuraIndexBeSecret
+            and secrets.ShouldUnitAuraIndexBeSecret("player", i, "HELPFUL") then
+            return nil
+        end
         local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
         if not aura then break end
         if ns.IsSecret(aura.name) or ns.IsSecret(aura.duration) or ns.IsSecret(aura.expirationTime) then

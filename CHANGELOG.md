@@ -7,6 +7,7 @@ version from the first one.
 ## Version 5 (unreleased)
 
 - **AuctionTooltip**, **GlobalInventory**: pressing the "show only while held" key also updates a tooltip opened by clicking an item link in chat.
+- **BuffGlow**, **FlightETA**: no more "Auras cannot be accessed when secret" Lua error when the game hides buffs from addons.
 
 ## Version 4 (2026-11-15)
 

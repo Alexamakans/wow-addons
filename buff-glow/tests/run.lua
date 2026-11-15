@@ -54,7 +54,13 @@ local function setup(opts)
     _G.GetMacroSpell = function(id) return game.macros[id] end
     _G.C_Item = { GetItemSpell = function(id) return game.items[id] end }
     _G.C_Spell = { GetSpellName = function(id) return SPELLS[id] end }
-    _G.C_UnitAuras = { GetAuraDataByIndex = function(_, i) return game.auras[i] end }
+    -- Like the game: asking for an aura while auras are hidden is an error.
+    _G.C_Secrets = { ShouldAurasBeSecret = function() return game.aurasSecret end,
+        ShouldUnitAuraIndexBeSecret = function() return game.aurasSecret end }
+    _G.C_UnitAuras = { GetAuraDataByIndex = function(_, i)
+        if game.aurasSecret then error("Auras cannot be accessed when secret while tainted") end
+        return game.auras[i]
+    end }
     _G.GetTime = function() return game.now end
     _G.InCombatLockdown = function() return game.combat end
     _G.UnitAffectingCombat = function() return game.combat end
@@ -164,6 +170,9 @@ test("no glow in combat, when dead, when off, or while buffs are hidden", functi
     game.auras = { { name = SECRET, duration = 1, expirationTime = 1 } }
     ns.Glow.Update()
     eq(glowOf(buttons[1]), false, "hidden buffs")
+    game.auras = {}; game.aurasSecret = true
+    ns.Glow.Update()
+    eq(glowOf(buttons[1]), false, "auras the game won't let addons read")
 end)
 
 test("hover + Ctrl+Alt+Shift blacklists the button's buff", function()
