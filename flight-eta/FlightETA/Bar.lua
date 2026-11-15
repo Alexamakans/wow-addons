@@ -6,11 +6,20 @@ local Bar = {}
 ns.Bar = Bar
 
 local frame, name
+local WIDTH, PAD = 220, 16 -- the bar's least width; room either side of the text
+
+-- Sets the text and widens the bar to fit it (never narrower than WIDTH).
+local function setText(text)
+    frame.Text:SetText(text)
+    -- In steps of 20, so the bar doesn't twitch as the digits change width.
+    local w = math.ceil((frame.Text:GetStringWidth() + 2 * PAD) / 20) * 20
+    frame:SetWidth(math.max(WIDTH, w))
+end
 
 local function create()
     local s = ns.settings
     frame = CreateFrame("StatusBar", "FlightETABar", UIParent)
-    frame:SetSize(220, 18)
+    frame:SetSize(WIDTH, 18)
     frame:SetPoint(s.barPoint, UIParent, s.barPoint, s.barX, s.barY)
     frame:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
     frame:SetStatusBarColor(0.2, 0.6, 1)
@@ -47,11 +56,11 @@ function Bar:Set(remaining, elapsed, estimated)
     if remaining then
         frame:SetMinMaxValues(0, math.max(elapsed + math.max(remaining, 0), 1))
         frame:SetValue(elapsed)
-        frame.Text:SetText(("%s  %s%s"):format(name, estimated and "~" or "", T.FormatTime(remaining)))
+        setText(("%s  %s%s"):format(name, estimated and "~" or "", T.FormatTime(remaining)))
     else
         frame:SetMinMaxValues(0, 1)
         frame:SetValue(0)
-        frame.Text:SetText(("%s  timing… %s"):format(name, T.FormatTime(elapsed)))
+        setText(("%s  timing… %s"):format(name, T.FormatTime(elapsed)))
     end
 end
 
