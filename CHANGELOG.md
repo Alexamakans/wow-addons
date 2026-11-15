@@ -4,7 +4,7 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top: the package takes its
 version from the first one.
 
-## Version 4 (unreleased)
+## Version 4 (2026-11-15)
 
 **EmoteWheel** (new)
 - Hold a key (bind it under Keybindings > EmoteWheel) for a ping-style wheel of emotes, release over one to do it. Tap the key instead and the wheel stays open for a click.
