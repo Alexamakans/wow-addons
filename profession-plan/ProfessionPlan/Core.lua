@@ -1,0 +1,52 @@
+-- Settings, the saved account-wide data and the profession list. Shared helpers, events
+-- and settings loading are in Common.lua.
+local _, ns = ...
+ns.COLOR = "80c0ff"
+
+ns.DEFAULTS = {
+    recipeItems = true,       -- routes may use recipes taught by a recipe item with a known price
+    minProfit = 0,            -- Make money: hide rows below this profit per craft (copper)
+    reagentSource = "curHigh", -- AuctionValue price source for reagents
+    saleSource = "curLow",    -- and for crafted items
+    windowPoint = "CENTER",
+    windowX = 0,
+    windowY = 0,
+}
+
+-- The crafting professions, by skill line ID, in the order the dropdown shows them.
+ns.PROFESSIONS = {
+    { id = 171, name = "Alchemy" },
+    { id = 164, name = "Blacksmithing" },
+    { id = 185, name = "Cooking" },
+    { id = 333, name = "Enchanting" },
+    { id = 202, name = "Engineering" },
+    { id = 129, name = "First Aid" },
+    { id = 165, name = "Leatherworking" },
+    { id = 197, name = "Tailoring" },
+}
+ns.MAX_SKILL = 300
+-- Each cap needs the next rank from a trainer to go past it.
+ns.RANKS = { { cap = 75, name = "Journeyman" }, { cap = 150, name = "Expert" }, { cap = 225, name = "Artisan" } }
+
+-- Account-wide data:
+--   trainer[spellID] = { s = skill needed, c = cost } from profession trainers
+--   trainerMax[skillLine] = the highest skill requirement a trainer listed
+--   ranks[skillLine][cap] = the cost of the rank that lifts that cap
+--   known[guid] = { [spellID] = true } recipes each character knows
+--   excluded[spellID] = true, recipes the user took out of routes
+ns.OnLoaded(function()
+    local d = ProfessionPlanData or {}
+    d.trainer = d.trainer or {}
+    d.trainerMax = d.trainerMax or {}
+    d.ranks = d.ranks or {}
+    d.known = d.known or {}
+    d.excluded = d.excluded or {}
+    ProfessionPlanData = d
+    ns.data = d
+end)
+
+function ns.ProfessionName(skillLine)
+    for _, p in ipairs(ns.PROFESSIONS) do
+        if p.id == skillLine then return p.name end
+    end
+end

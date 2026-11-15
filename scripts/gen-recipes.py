@@ -6,7 +6,10 @@ Usage: python3 -I scripts/gen-recipes.py <csvdir>
 https://wago.tools/db2/<Table>/csv?build=1.60.1.70790 as <Table>.csv (download them
 into an empty scratch directory first):
 SkillLineAbility, SpellName, SpellReagents, SpellEffect, ItemEffect, ItemXItemEffect,
-ItemSparse.
+ItemSparse, TradeSkillCategory.
+
+Recipes in a top-level category (each profession's "SEASON OF DISCOVERY") or in none
+are left out: Forever doesn't have them.
 """
 import csv
 import os
@@ -32,12 +35,16 @@ def number(v):
 
 def main(d):
     names = {int(r["ID"]): r["Name_lang"] for r in rows(d, "SpellName")}
+    # Categories under a profession's own root category; the roots without a parent
+    # are the professions and the Season of Discovery groups.
+    categories = {int(r["ID"]) for r in rows(d, "TradeSkillCategory") if int(r["ParentTradeSkillCategoryID"]) > 0}
 
     recipes = {}
     for r in rows(d, "SkillLineAbility"):
         line, spell = int(r["SkillLine"]), int(r["Spell"])
         y, g = int(r["TrivialSkillLineRankLow"]), int(r["TrivialSkillLineRankHigh"])
-        if line not in PROFESSIONS or g <= 0 or not names.get(spell) or spell in recipes:
+        if (line not in PROFESSIONS or g <= 0 or not names.get(spell) or spell in recipes
+                or int(r["TradeSkillCategoryID"]) not in categories):
             continue
         recipes[spell] = {"p": line, "n": names[spell], "y": min(y, g), "g": g}
 

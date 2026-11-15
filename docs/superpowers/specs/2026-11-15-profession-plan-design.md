@@ -129,8 +129,12 @@ Per recipe: `{ prof, yellow, grey, learn = skill or nil, output, yield, reagents
   price while **Recipe items** is on. Reagents must all be priced (`UnitCost`; a
   reagent with neither AH nor vendor price makes the recipe unusable for routes).
 - **Learn skill when unknown** (trainer recipe never seen at a trainer): estimate it
-  as `yellow − 10`, clamped to ≥ 1, shown with `~`. *(My call: a sensible guess; the
-  first trainer visit replaces it.)*
+  as `yellow − (grey − yellow)`, clamped to ≥ 1, shown with `~`. Classic trainer
+  recipes are orange for as long as they are yellow and green together (Rough
+  Sharpening Stone 1/15/55, Coyote Steak 50/90/130). The first trainer visit replaces it.
+- **Trainer recipes Forever doesn't offer:** once trainers of a profession have been
+  read, a trainer recipe they didn't list whose estimated learn skill is at or below
+  the highest requirement they listed is not used.
 - **Skill-up chance:** 1 below yellow (orange); `(grey − s) / (grey − yellow)` from
   yellow to grey. Expected crafts for one point = 1 / chance.
 - **Cost of a point** with recipe r = expected crafts × r's reagent cost (per-unit
