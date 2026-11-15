@@ -18,6 +18,8 @@ local frame, scrollBox, profDropdown, fromBox, toBox, itemsCheck, minDropdown, k
 local tabs = {}
 -- Session state: the open tab and profession, and skill boxes the user typed into.
 local state = { tab = "level", prof = nil, from = nil, to = nil, open = {} }
+local WARN_ICON = "|TInterface\\DialogFrame\\UI-Dialog-Icon-AlertNew:14:14|t "
+local NAIVE = "Sales are counted naively: every crafted item sells at the chosen price source today, with no undercutting, no deposits lost to expired auctions and nothing left unsold. Selling many of one item pushes its price down."
 local ARROW_ICON = "Interface\\ChatFrame\\ChatFrameExpandArrow" -- points right; turned down when open
 local pending = false
 -- Reagent costs and sale values for the current refresh (see Cost.lua).
@@ -175,6 +177,17 @@ local function showTooltip(row)
             GameTooltip:AddLine(("%d × %s"):format(m.crafts, m.recipe.n), 1, 1, 1)
         end
     end
+    if d.flood then
+        local f = d.flood
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(f.listed > 0
+            and ("Makes %d to sell, %d listed now (%d%%): selling them all at this price is unlikely."):format(f.items, f.listed, math.floor(f.share * 100 + 0.5))
+            or ("Makes %d to sell and none are listed now: there may be few buyers."):format(f.items),
+            1, 0.4, 0.4, true)
+    end
+    if (d.kind == "craft" and d.step.sales > 0) or d.kind == "money" then
+        GameTooltip:AddLine("Sales are counted naively; hover the total at the bottom for what that leaves out.", 0.6, 0.6, 0.6, true)
+    end
     if d.alts then GameTooltip:AddLine("Known by " .. table.concat(d.alts, ", "), 0.6, 0.8, 1, true) end
     if d.openKey then
         GameTooltip:AddLine(state.open[d.openKey] and "Click to hide the reagents it crafts."
@@ -311,7 +324,7 @@ local function initRow(row, d)
         local last = ns.Skill.Color(d.recipe, s.to - 1)
         local colors = COLORS[s.color] .. s.color .. "|r"
         if last ~= s.color then colors = colors .. GREY .. "-|r" .. COLORS[last] .. last .. "|r" end
-        row.Name:SetText(("%s ×%d  (%s)"):format(d.recipe.n, s.crafts, colors))
+        row.Name:SetText(("%s%s ×%d  (%s)"):format(d.flood and WARN_ICON or "", d.recipe.n, s.crafts, colors))
         row.Money:SetText(costMoney(s.cost))
         row.Queue:SetShown(canQueue(d.recipe))
     elseif d.kind == "made" then
@@ -435,6 +448,12 @@ local function levelRows()
         if s.kind == "craft" then
             d.current = rank ~= nil and rank >= s.from and rank < s.to
             d.alts = ns.Knowledge.Alts(s.recipe)
+            if s.sales > 0 and cost:SoldTo(s.recipe) == "ah" then
+                local items = math.floor(s.crafts * (s.recipe.c or 1) + 0.5)
+                local listed = ns.Prices.Listed(s.recipe.o)
+                local share = ns.Money.Flood(items, listed, ns.settings.floodWarn)
+                if share then d.flood = { items = items, listed = listed == "none" and 0 or listed, share = share } end
+            end
             if s.made and #s.made > 0 then d.openKey = s.recipe.id .. ":" .. s.from end
         end
         rows[#rows + 1] = d
@@ -453,6 +472,10 @@ local function levelRows()
         summary = ("Total %s · to buy %s"):format(money(route.total), money(toBuy(route)))
     end
     if route.unknownCost then summary = summary .. GREY .. " + ?|r" end
+    local flooded = 0
+    for _, d in ipairs(rows) do if d.flood then flooded = flooded + 1 end end
+    if flooded > 0 then summary = WARN_ICON .. summary end
+    if route.sales > 0 then summary = summary .. GREY .. " (?)|r" end
     frame.Summary:SetText(summary)
     local message
     if route.stuck then
@@ -503,7 +526,7 @@ local function moneyRows()
         rows[#rows + 1] = { kind = "money", row = m, recipe = m.recipe, dim = not m.known, queueCount = 1,
             alts = not m.known and ns.Knowledge.Alts(m.recipe) or nil, where = wheres[m.recipe] }
     end
-    frame.Summary:SetText(("%d recipes · profit per craft after the 5%% AH cut"):format(#rows))
+    frame.Summary:SetText(("%d recipes · profit per craft after the 5%% AH cut %s(?)|r"):format(#rows, GREY))
     return rows, #rows == 0 and "No recipe makes that much. Lower the minimum, or scan at the auction house." or nil
 end
 
@@ -726,6 +749,21 @@ local function create()
     frame.Summary:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 9)
     frame.Summary:SetJustifyH("RIGHT")
     frame.Summary:SetWordWrap(false)
+    -- Hovering the summary explains what the profit and sales figures leave out.
+    local hover = CreateFrame("Frame", nil, frame)
+    hover:SetAllPoints(frame.Summary)
+    hover:EnableMouse(true)
+    hover:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(state.tab == "level" and "Route total" or "Profit per craft")
+        GameTooltip:AddLine(NAIVE, 1, 1, 1, true)
+        if state.tab == "level" then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(WARN_ICON .. "marks a step that makes many more than are listed (Routes: warn when selling more than, in /prof options).", 0.8, 0.8, 0.8, true)
+        end
+        GameTooltip:Show()
+    end)
+    hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
     frame.Footer = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     frame.Footer:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 12, 9)
     frame.Footer:SetPoint("RIGHT", frame.Summary, "LEFT", -12, 0)

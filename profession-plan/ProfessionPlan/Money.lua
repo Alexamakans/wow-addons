@@ -15,6 +15,16 @@ function Money.CraftCost(recipe, price)
     return total
 end
 
+-- Whether selling `items` is a large share of what the auction house lists: the share
+-- (items / listed, math.huge when none are listed) when it is above pct percent, else
+-- nil. listed: a number, "none" (the scan missed it) or nil (no data: no warning).
+function Money.Flood(items, listed, pct)
+    if not pct or pct <= 0 or items <= 0 or listed == nil then return nil end
+    local n = listed == "none" and 0 or listed
+    local share = n > 0 and items / n or math.huge
+    if share * 100 > pct then return share end
+end
+
 -- opts = { recipes, cost(itemID), value(recipe) -> what one craft's items fetch or nil,
 -- listed(itemID), known(recipe), learn(recipe) -> cost, how, minProfit }. Rows best profit first; unpriced ones last,
 -- and only while minProfit is 0.

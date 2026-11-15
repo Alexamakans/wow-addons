@@ -158,6 +158,18 @@ function Cost:Value(recipe, sell)
     return math.max(ah, vendor) * (recipe.c or 1)
 end
 
+-- Where one craft's items are counted as sold: "ah", "vendor" or nil (not counted or
+-- no price), by the same choice as Value.
+function Cost:SoldTo(recipe, sell)
+    sell = sell or self.ctx.sell
+    if not recipe.o or sell == "none" then return nil end
+    local ah = (sell == "best" or sell == "ah") and self.ctx.sale(recipe.o)
+    ah = ah and ah * AH_CUT or 0
+    local vendor = (sell == "best" or sell == "vendor") and recipe.v or 0
+    if ah <= 0 and vendor <= 0 then return nil end
+    return ah > vendor and "ah" or "vendor"
+end
+
 -- Adds to `into` the bought items `n` of itemID come down to, crafting what is cheaper
 -- to craft. have(itemID) -> units on hand, used up once (track them in `left`).
 -- prefer = { [recipe] = true }: reagents made by these recipes are crafted (the route

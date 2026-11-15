@@ -342,5 +342,14 @@ test("prices: buying from the listings walks them, then the rest and the vendor"
     eq(P.ListingUnit(5, nil, nil, nil, nil), nil)
 end)
 
+test("money: a step selling a large share of the listings is flagged", function()
+    local M = load("Money").Money
+    eq(M.Flood(10, 100, 25), nil, "10% of the listings")
+    near(M.Flood(62, 100, 25), 0.62)
+    eq(M.Flood(5, "none", 25), math.huge, "none listed")
+    eq(M.Flood(62, nil, 25), nil, "no data, no warning")
+    eq(M.Flood(62, 10, 0), nil, "off")
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

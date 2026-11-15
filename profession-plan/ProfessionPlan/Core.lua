@@ -13,6 +13,7 @@ ns.DEFAULTS = {
     perCraft = 1,             -- routes: copper each craft counts as costing (more = fewer crafts)
     sellCrafted = "best",     -- routes count crafted items as sold: "best" of AH and vendor, "ah", "vendor", "none"
     saleSource = "curLow",    -- and for crafted items
+    floodWarn = 25,           -- routes: warn when a step sells more than this % of what's listed (0 = off)
     migrated = 0,             -- settings migrations run (1: reagentSource curHigh -> listings)
     windowPoint = "CENTER",
     windowX = 0,

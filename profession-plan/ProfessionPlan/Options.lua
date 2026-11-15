@@ -13,6 +13,8 @@ ns.SOURCES = {
 ns.REAGENT_SOURCES = { { "listings", "Buying now (the listings)" } }
 for _, s in ipairs(ns.SOURCES) do ns.REAGENT_SOURCES[#ns.REAGENT_SOURCES + 1] = s end
 
+ns.FLOOD_WARN = { { 0, "Off" }, { 10, "10%" }, { 25, "25%" }, { 50, "50%" }, { 100, "100%" } }
+
 ns.SELL_CHOICES = {
     { "best", "Best of AH and vendor" },
     { "ah", "On the auction house" },
@@ -59,6 +61,8 @@ ns.OnLoaded(function()
         "Count each craft as costing this much more when choosing recipes, so a route with fewer crafts wins over a slightly cheaper one with many. Totals still show real costs.", refresh)
     o:Dropdown("sellCrafted", "Routes: crafted items are sold", ns.SELL_CHOICES,
         "Take what the crafted items fetch off a route's cost, so it picks recipes that sell well. The auction price is after the 5% cut; the vendor price is what a merchant pays. Make money uses the same choice (Best of both when this is Not counted).", refresh)
+    o:Dropdown("floodWarn", "Routes: warn when selling more than", ns.FLOOD_WARN,
+        "Mark a route step whose crafted items, counted as sold on the auction house, are more than this share of how many the latest scan listed. Selling that many would push the price down, so the step's sales are unlikely.", refresh)
     o:Button("Excluded recipes", "Clear", clearExcluded,
         "Let routes use every recipe you excluded again (right-click a route step to exclude one).")
     o:End()
