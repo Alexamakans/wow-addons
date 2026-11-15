@@ -182,6 +182,24 @@ local function create()
     frame.Footer:SetPoint("BOTTOMLEFT", 12, 9)
     frame.Footer:SetJustifyH("LEFT")
 
+    -- Moves the plain key's action into EmoteWheel, or back (KeyGuard.lua).
+    frame.KeyFix = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    frame.KeyFix:SetSize(70, 20)
+    frame.KeyFix:SetPoint("LEFT", frame.Footer, "RIGHT", 6, 0)
+    frame.KeyFix:SetScript("OnClick", function(self)
+        local ok
+        if self.undo then ok = ns.KeyGuard.Undo() else ok = ns.KeyGuard.Move() end
+        if not ok then UIErrorsFrame:AddMessage("EmoteWheel: can't change key bindings in combat.", 1, 0.1, 0.1) end
+        Editor:Refresh()
+    end)
+    frame.KeyFix:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(self.undo and "Undo" or "Move")
+        GameTooltip:AddLine(self.tooltip, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    frame.KeyFix:SetScript("OnLeave", GameTooltip_Hide)
+
     local reset = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     reset:SetSize(80, 20)
     reset:SetPoint("BOTTOMRIGHT", -8, 4)
@@ -232,8 +250,31 @@ function Editor:Refresh()
     scrollBox:SetDataProvider(CreateDataProvider(data), ScrollBoxConstants.RetainScrollPosition)
 
     local key = boundKey()
-    frame.Footer:SetText(key and ("Hold |cffffd100%s|r for the wheel."):format(key)
-        or "No key yet: bind |cffffd100Emote wheel|r in Options > Keybindings > EmoteWheel.")
+    local text = key and ("Hold |cffffd100%s|r for the wheel."):format(key)
+        or "No key yet: bind |cffffd100Emote wheel|r in Options > Keybindings > EmoteWheel."
+    local KG, fix = ns.KeyGuard, frame.KeyFix
+    local base, _, label = KG.Conflict()
+    local moved = KG.Moved()
+    fix:Hide()
+    if base then
+        text = ("|cffff5050%s also does %s (%s).|r"):format(key, label, KG.KeyText(base))
+        fix.undo = false
+        fix:SetText("Fix")
+        fix.tooltip = ("The game does %s whenever %s is pressed, even with a modifier held. "
+            .. "Fix moves it from your key bindings into EmoteWheel: %s still does %s, "
+            .. "and %s only opens the wheel. If you turn EmoteWheel off, press Undo first "
+            .. "or bind %s again."):format(label, KG.KeyText(base), KG.KeyText(base), label, key, label)
+        fix:Show()
+    elseif moved then
+        local plain = KG.BaseKey()
+        local name = _G["BINDING_NAME_" .. moved] or moved
+        text = ("%s: the wheel. %s: %s, through EmoteWheel."):format(key, KG.KeyText(plain), name)
+        fix.undo = true
+        fix:SetText("Undo")
+        fix.tooltip = ("Bind %s to %s in your key bindings again, as before Fix."):format(KG.KeyText(plain), name)
+        fix:Show()
+    end
+    frame.Footer:SetText(text)
 end
 
 function Editor:Toggle()

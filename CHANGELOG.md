@@ -9,6 +9,7 @@ version from the first one.
 **EmoteWheel** (new)
 - Hold a key (bind it under Keybindings > EmoteWheel) for a ping-style wheel of emotes, release over one to do it. Tap the key instead and the wheel stays open for a click.
 - `/emotewheel`: choose 1 to 16 emotes from all of the game's emotes, and their order.
+- With the wheel on a modified key (Shift+Mouse5) and the ping on the plain key (Mouse5), the game does both. `/emotewheel` offers **Fix**: EmoteWheel takes over the ping on Mouse5, only while Shift is up. **Undo** puts the binding back.
 
 **ProfessionPlan** (new)
 - `/prof`: the cheapest way to level a crafting profession, step by step, priced from AuctionValue, with the recipes to learn and the ranks to train on the way. Knows every recipe, including the ones you haven't learned.

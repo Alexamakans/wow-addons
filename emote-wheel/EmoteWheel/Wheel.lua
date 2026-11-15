@@ -238,6 +238,10 @@ function Wheel:Open()
         UIErrorsFrame:AddMessage("EmoteWheel: no emotes chosen. Type /emotewheel to pick some.", 1, 0.1, 0.1)
         return
     end
+    local clash, _, label = ns.KeyGuard.Conflict()
+    if clash then
+        UIErrorsFrame:AddMessage(("EmoteWheel: this key also does %s. Fix it in /emotewheel."):format(label), 1, 0.82, 0)
+    end
     frame:SetScale(ns.settings.scale)
     layout()
     local x, y = GetCursorPosition()
