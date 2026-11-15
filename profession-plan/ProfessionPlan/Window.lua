@@ -61,16 +61,18 @@ local function defaultTo(from, maxRank)
     return ns.MAX_SKILL
 end
 
--- How to get a recipe, for a learn row or a Make money row: "Train (1s)", "Pattern: X
--- (vendor 50s)", "Recipe item: not seen for sale".
-local function learnText(recipe, cost, how, where)
+-- Where a recipe is learned: "trainer", "Pattern: X (vendor)", "Pattern: X (not seen
+-- for sale)". withCost adds the cost (Make money rows; route rows have a cost column).
+local function learnText(recipe, cost, how, where, withCost)
+    local text
     if how == "item" then
-        local name = itemName(recipe.i)
-        if cost then return ("%s (%s %s)"):format(name, where == "vendor" and "vendor" or "AH", money(cost)) end
-        return name .. GREY .. " (not seen for sale)|r"
+        text = itemName(recipe.i) .. GREY .. (cost and (" (" .. (where == "vendor" and "vendor" or "AH") .. ")")
+            or " (not seen for sale)") .. "|r"
+    else
+        text = "trainer"
     end
-    if cost then return "Train (" .. money(cost) .. ")" end
-    return "Train" .. GREY .. " (cost unknown)|r"
+    if withCost and cost then text = text .. " " .. money(cost) end
+    return text
 end
 
 -- Tooltips -------------------------------------------------------------------------------
@@ -215,13 +217,13 @@ local function initRow(row, d)
     elseif d.kind == "learn" then
         local s = d.step
         row.Left:SetText("")
-        row.Name:SetText(YELLOW .. "Learn " .. d.recipe.n .. ":|r " .. learnText(d.recipe, s.cost, s.how, s.info.where))
+        row.Name:SetText(YELLOW .. "Learn|r " .. d.recipe.n .. GREY .. " · |r" .. learnText(d.recipe, s.cost, s.how, s.info.where))
         row.Money:SetText(money(s.cost))
     elseif d.kind == "rank" then
         local s = d.step
         row.Left:SetText(tostring(s.cap))
         row.Name:SetText(YELLOW .. ("Train %s %s|r"):format(s.name, ns.ProfessionName(currentProf()) or "")
-            .. (s.cost and "" or GREY .. " (cost unknown until a trainer is visited)|r"))
+            .. (s.cost and "" or GREY .. " · cost known once a trainer is visited|r"))
         row.Money:SetText(money(s.cost))
     elseif d.kind == "money" then
         local m = d.row
@@ -229,7 +231,7 @@ local function initRow(row, d)
         row.Left:SetJustifyH("RIGHT")
         local name = d.recipe.n
         if not m.known then
-            local how = learnText(d.recipe, m.learnCost, m.how, d.where)
+            local how = learnText(d.recipe, m.learnCost, m.how, d.where, true)
             if d.alts then how = "known by " .. d.alts[1] .. (#d.alts > 1 and " +" .. (#d.alts - 1) or "") end
             name = GREY .. name .. "  · " .. how .. "|r"
         end
@@ -245,6 +247,7 @@ local function initRow(row, d)
         row.Queue:SetShown(canQueue(d.recipe))
     end
     if d.kind ~= "money" then row.Left:SetJustifyH("LEFT") end
+    row.Name:SetPoint("RIGHT", d.kind == "money" and row.Extra or row.Money, "LEFT", -6, 0)
 end
 
 -- Building the rows ------------------------------------------------------------------------
@@ -300,8 +303,8 @@ local function levelRows()
         end
         rows[#rows + 1] = d
     end
-    local summary = ("Route %s · To buy after bags %s"):format(money(route.total), money(toBuy(route)))
-    if route.unknownCost then summary = summary .. GREY .. " (+ unknown learn costs)|r" end
+    local summary = ("Total %s · to buy %s"):format(money(route.total), money(toBuy(route)))
+    if route.unknownCost then summary = summary .. GREY .. " + ?|r" end
     frame.Summary:SetText(summary)
     local message
     if route.stuck then
@@ -344,7 +347,7 @@ local function moneyRows()
         rows[#rows + 1] = { kind = "money", row = m, recipe = m.recipe, dim = not m.known, queueCount = 1,
             alts = not m.known and ns.Knowledge.Alts(m.recipe) or nil, where = wheres[m.recipe] }
     end
-    frame.Summary:SetText(("%d recipes · profit per craft after the 5%% cut"):format(#rows))
+    frame.Summary:SetText(("%d recipes · profit per craft after the 5%% AH cut"):format(#rows))
     return rows, #rows == 0 and "No recipe makes that much. Lower the minimum, or scan at the auction house." or nil
 end
 
@@ -360,6 +363,7 @@ function Window:Refresh()
     aboveCheck:SetEnabled(not ns.settings.onlyKnown)
     profDropdown:GenerateMenu()
 
+    frame.Summary:SetText("")
     local rows, message
     if level then rows, message = levelRows() else rows, message = moneyRows() end
     scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
@@ -370,7 +374,7 @@ function Window:Refresh()
     if not AuctionValueAPI then
         footer = RED .. "AuctionValue is not loaded: no prices.|r"
     else
-        footer = "Last full scan: " .. (last and ago(last) or "never")
+        footer = "Scanned " .. (last and ago(last) or "never")
     end
     if #rows > 0 and message then footer = footer .. "  ·  " .. YELLOW .. message .. "|r" end
     frame.Footer:SetText(footer)
@@ -540,9 +544,6 @@ local function create()
     aboveCheck:SetPoint("LEFT", knownCheck.text, "RIGHT", 10, 0)
     frame.moneyWidgets = { minLabel, minDropdown, knownCheck, aboveCheck }
 
-    frame.Summary = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    frame.Summary:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -16, -60)
-    frame.Summary:SetJustifyH("RIGHT")
 
     frame.Inset:ClearAllPoints()
     frame.Inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -TOP + 8)
@@ -563,9 +564,14 @@ local function create()
     frame.Empty:SetPoint("CENTER")
     frame.Empty:SetWidth(WIDTH - 60)
 
+    -- The tab's summary on the right of the footer, the scan age and messages on the left.
+    frame.Summary = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    frame.Summary:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 9)
+    frame.Summary:SetJustifyH("RIGHT")
+    frame.Summary:SetWordWrap(false)
     frame.Footer = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     frame.Footer:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 12, 9)
-    frame.Footer:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 9)
+    frame.Footer:SetPoint("RIGHT", frame.Summary, "LEFT", -12, 0)
     frame.Footer:SetJustifyH("LEFT")
     frame.Footer:SetWordWrap(false)
 end

@@ -36,9 +36,13 @@ end
 
 -- Known recipes -----------------------------------------------------------------------
 
+-- Known by this character: recorded from its profession window here or by CraftPlanner
+-- (which lists this character first).
 function Knowledge.Known(recipe)
     local mine = ns.data and ns.data.known[guid()]
     if mine and mine[recipe.id] then return true end
+    local names = CraftPlannerAPI and CraftPlannerAPI.Knows and CraftPlannerAPI.Knows(recipe.id)
+    if names and ns.SameName(names[1], ns.PlayerFullName()) then return true end
     return IsPlayerSpell ~= nil and IsPlayerSpell(recipe.id) or false
 end
 
