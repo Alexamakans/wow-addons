@@ -129,6 +129,21 @@ hooksecurefunc("TakeTaxiNode", function(slot)
     watch()
 end)
 
+-- The routes the flight map offers are the game's own: remember them all (Routes).
+-- On the next frame, once the map has its nodes.
+ns.On("TAXIMAP_OPENED", function()
+    C_Timer.After(0, function()
+        if not ns.data then return end
+        local bySlot, current = mapNodes()
+        if not bySlot or not current then return end
+        local signature = ns.FlightMasters.Signature(current.nodeID)
+        for slot in pairs(bySlot) do
+            local nodes = Flight.RouteTo(slot)
+            if nodes then ns.Routes.Save(ns.data, signature, nodes) end
+        end
+    end)
+end)
+
 ns.On("PLAYER_LOGOUT", function()
     if not flight then return end
     local now = GetTime()
