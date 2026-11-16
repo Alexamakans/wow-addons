@@ -4,7 +4,7 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top: the package takes its
 version from the first one.
 
-## Version 6 (unreleased)
+## Version 6 (2026-11-16)
 
 - **VendorFinder**: fixed a Lua error the first time `/find` opened the window in a session.
 - **Notes**: fixed a Lua error the first time the notes window opened in a session.
