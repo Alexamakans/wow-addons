@@ -16,9 +16,11 @@ A World of Warcraft: Forever addon (interface 16001) that shows how long a fligh
 
 ## Route planner
 
-`/flighteta` (or `/feta`) opens a map of your continent with its flight masters; the buttons at the top switch between Kalimdor and the Eastern Kingdoms. Right-click a flight master for the start (it starts at the one nearest you), left-click one for the destination. The route is drawn on the map, and the side panel lists each leg's time (`~` an estimate, `(span)` legs timed together, `not timed`) and the total.
+`/flighteta` (or `/feta`) opens a map of your continent with the flight masters you've discovered; the buttons at the top switch between Kalimdor and the Eastern Kingdoms. Drag the bottom-right corner to make it bigger or smaller. Right-click a flight master for the start (it starts at the one nearest you), left-click one for the destination. The route is drawn on the map, and the side panel lists each leg's time (`~` an estimate, `(span)` legs timed together, `not timed`) and the total.
 
 Routes are never guessed: the planner shows the route the game itself gave when you last opened the flight map at the start. Which route the game picks depends on which flight masters you've discovered, so a route is only shown while you have the same ones discovered as when it was seen; other characters on the account with the same ones use it too. Otherwise the panel says to open the flight map at the start.
+
+Which flight masters you've discovered is learned from the flight map (the game says all of them are discovered everywhere else), so each character has to open a flight master's map once on each continent, and again after discovering new ones, before the planner shows them.
 
 The option **Show undiscovered flight masters on the planner** adds them to the map, greyed out. They can be picked, but no route to them is known.
 

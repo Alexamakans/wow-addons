@@ -120,3 +120,14 @@ map drawing are checked in game.
   route through one lists it in the panel, and its line skips it.
 - Start defaults to the discovered flight master nearest the player.
 - Left-click = destination, right-click = start.
+
+## Changes after the first in-game test (2026-11-16)
+
+- `GetTaxiNodesForMap` calls every flight master discovered on Forever (38 of 38 on
+  Kalimdor, 36 of 36 on the Eastern Kingdoms; Forever's world map has no flight point
+  provider). Discovered flight masters now come from the flight map: at
+  `TAXIMAP_OPENED` its nodes are saved per character and continent
+  (`FlightETAData.known[guid][continent]`), and the signature is built from them.
+  Before a character has opened a flight map on a continent, the planner says to.
+- The map was too small: the window now opens 900 px wide (map) and can be resized
+  by its corner; the width is saved (`plannerMapWidth`).

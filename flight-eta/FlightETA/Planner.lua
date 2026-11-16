@@ -6,7 +6,8 @@ local _, ns = ...
 local Planner = {}
 ns.Planner = Planner
 
-local MAP_W, PANEL_W, PIN, PIN_PICKED = 600, 250, 14, 20
+local PANEL_W, PIN, PIN_PICKED = 250, 14, 20
+local MIN_MAP_W, MAX_MAP_W = 400, 1800 -- the map's width, set by resizing the window
 -- The flight map's white pin, tinted: start green, destination gold, others white,
 -- undiscovered grey.
 local ICON = "Interface\\TaxiFrame\\UI-Taxi-Icon-White"
@@ -53,8 +54,9 @@ local function drawArt()
     local layer = C_Map.GetMapArtLayers(mapID)
     layer = layer and layer[1]
     if not layer then return end
-    local scale = MAP_W / layer.layerWidth
-    canvas:SetSize(MAP_W, layer.layerHeight * scale)
+    local width = ns.settings.plannerMapWidth
+    local scale = width / layer.layerWidth
+    canvas:SetSize(width, layer.layerHeight * scale)
     local textures = C_Map.GetMapArtLayerTextures(mapID, 1) or {}
     local cols = math.ceil(layer.layerWidth / layer.tileWidth)
     local rows = math.ceil(layer.layerHeight / layer.tileHeight)
@@ -174,6 +176,11 @@ local function partText(p)
 end
 
 local function panelText(r)
+    if not ns.FlightMasters.HasKnown(mapID) then
+        local info = C_Map.GetMapInfo(mapID)
+        return ("Open a flight master's map in %s first: that's where FlightETA learns which "
+            .. "flight masters you've discovered and their routes."):format(info and info.name or "this continent")
+    end
     if not (start and dest) or start == dest then
         return "Right-click a flight master to set the start, left-click to set the destination."
     end
@@ -258,7 +265,7 @@ local function create()
 
     canvas = CreateFrame("Frame", nil, frame.Inset)
     canvas:SetPoint("TOPLEFT", 4, -4)
-    canvas:SetSize(MAP_W, MAP_W * 2 / 3)
+    canvas:SetSize(ns.settings.plannerMapWidth, ns.settings.plannerMapWidth * 2 / 3)
     canvas:SetClipsChildren(true) -- the last row and column of tiles run past the art
 
     panel = frame.Inset:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
@@ -267,6 +274,34 @@ local function create()
     panel:SetJustifyH("LEFT")
     panel:SetJustifyV("TOP")
     panel:SetSpacing(2)
+
+    -- Drag the corner to resize: the width sets the map's size, the height follows it.
+    frame:SetResizable(true)
+    frame:SetResizeBounds(MIN_MAP_W + PANEL_W + 20, 200, MAX_MAP_W + PANEL_W + 20, 2000)
+    local grabber = CreateFrame("Button", nil, frame)
+    grabber:SetSize(16, 16)
+    grabber:SetPoint("BOTTOMRIGHT", -4, 4)
+    grabber:SetFrameLevel(frame:GetFrameLevel() + 10)
+    grabber:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grabber:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    grabber:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    grabber:SetScript("OnMouseDown", function()
+        frame.sizing = true
+        frame:StartSizing("BOTTOMRIGHT")
+    end)
+    grabber:SetScript("OnMouseUp", function()
+        frame:StopMovingOrSizing()
+        frame.sizing = false
+        Planner:Refresh()
+    end)
+    frame:SetScript("OnSizeChanged", function(_, width)
+        if not frame.sizing then return end
+        local w = math.floor(math.max(MIN_MAP_W, math.min(MAX_MAP_W, width - PANEL_W - 20)))
+        if w == ns.settings.plannerMapWidth then return end
+        ns.settings.plannerMapWidth = w
+        drawArt()
+        Planner:Redraw()
+    end)
 
     frame:SetScript("OnShow", function()
         showContinent(ns.FlightMasters.PlayerContinent() or mapID or ns.FlightMasters.CONTINENTS[1].mapID)
@@ -279,12 +314,18 @@ function Planner:Refresh()
     nodes = ns.FlightMasters.List(mapID, ns.settings.showUndiscovered)
     if dest and not nodeOf(dest) then dest = nil end
     if start and not nodeOf(start) then start = nil end
+    Planner:Redraw()
+    if frame.sizing then return end
+    -- Tall enough for the map and for the panel's text, whichever is taller.
+    frame:SetSize(canvas:GetWidth() + PANEL_W + 20, math.max(canvas:GetHeight(), panel:GetStringHeight()) + 66)
+end
+
+-- Pins, the route and the panel, at the canvas's current size.
+function Planner:Redraw()
     local r = route()
     drawPins()
     drawRoute(r)
     panel:SetText(panelText(r))
-    -- Tall enough for the map and for the panel's text, whichever is taller.
-    frame:SetSize(MAP_W + PANEL_W + 20, math.max(canvas:GetHeight(), panel:GetStringHeight()) + 66)
 end
 
 function Planner:Toggle()

@@ -129,14 +129,26 @@ hooksecurefunc("TakeTaxiNode", function(slot)
     watch()
 end)
 
--- The routes the flight map offers are the game's own: remember them all (Routes).
--- On the next frame, once the map has its nodes.
+-- The flight map lists exactly the flight masters the character has discovered (the
+-- game's other sources call them all discovered): remember them, per continent. Its
+-- routes are the game's own: remember them all (Routes). On the next frame, once the
+-- map has its nodes.
 ns.On("TAXIMAP_OPENED", function()
     C_Timer.After(0, function()
         if not ns.data then return end
         local bySlot, current = mapNodes()
         if not bySlot or not current then return end
-        local signature = ns.FlightMasters.Signature(current.nodeID)
+        local byContinent = {}
+        for _, node in pairs(bySlot) do
+            local pos = ns.Nodes[node.nodeID]
+            if pos then
+                byContinent[pos.c] = byContinent[pos.c] or {}
+                table.insert(byContinent[pos.c], node.nodeID)
+            end
+        end
+        local guid = UnitGUID("player")
+        for continent, ids in pairs(byContinent) do ns.Routes.SetKnown(ns.data, guid, continent, ids) end
+        local signature = ns.FlightMasters.Signature()
         for slot in pairs(bySlot) do
             local nodes = Flight.RouteTo(slot)
             if nodes then ns.Routes.Save(ns.data, signature, nodes) end

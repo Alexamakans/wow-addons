@@ -96,6 +96,19 @@ test("routes: only under the same discovered set", function()
     eq(table.concat(R.Get(d, A, 1, 7), ">"), "1>7")
 end)
 
+test("routes: a character's discovered flight masters, per continent", function()
+    local R = load("Routes").Routes
+    local d = R.Init({})
+    eq(next(R.Known(d, "Player-1-A")), nil, "nothing known before a flight map")
+    R.SetKnown(d, "Player-1-A", 1, { 25, 23 })
+    R.SetKnown(d, "Player-1-A", 0, { 11 })
+    R.SetKnown(d, "Player-1-A", 1, { 25, 23, 29 }) -- a new discovery replaces the list
+    local k = R.Known(d, "Player-1-A")
+    eq(k[29], true); eq(k[11], true); eq(k[38], nil)
+    eq(next(R.Known(d, "Player-1-B")), nil, "per character")
+    eq(R.Signature(R.KnownList(d, "Player-1-A")), "11,23,25,29")
+end)
+
 -- Tracker ------------------------------------------------------------------------
 
 -- Stops on a line along x, 1000 yd apart; stopY moves stops 2 and 3 off the line.

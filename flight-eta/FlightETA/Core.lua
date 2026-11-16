@@ -7,6 +7,7 @@ ns.DEFAULTS = {
     showBar = true,     -- countdown bar while flying
     mapTooltips = true, -- ETA line in the flight map's tooltips
     showUndiscovered = false, -- undiscovered flight masters on the /flighteta map
+    plannerMapWidth = 900,    -- the /flighteta map's width; drag the window's corner
     barPoint = "TOP",
     barX = 0,
     barY = -120,

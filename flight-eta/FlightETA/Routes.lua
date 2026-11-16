@@ -2,12 +2,16 @@
 --   data.routes[signature]["from>to"] = { from, stop…, to }
 -- The game's route depends on which flight masters the character has discovered, so a
 -- route is kept under that set (its signature) and only used under the same set.
+--   data.known[guid][continent] = { nodeID… }: the flight masters a character has
+-- discovered, as the flight map last listed them. The game's other sources call every
+-- flight master discovered on Forever, so the flight map is the only one to trust.
 local _, ns = ...
 local Routes = {}
 ns.Routes = Routes
 
 function Routes.Init(data)
     data.routes = data.routes or {}
+    data.known = data.known or {}
     return data
 end
 
@@ -38,4 +42,32 @@ end
 function Routes.Get(data, signature, from, to)
     local set = data.routes[signature]
     return set and set[from .. ">" .. to] or nil
+end
+
+-- Replaces a character's discovered flight masters on one continent.
+function Routes.SetKnown(data, guid, continent, nodeIDs)
+    local byContinent = data.known[guid]
+    if not byContinent then
+        byContinent = {}
+        data.known[guid] = byContinent
+    end
+    local copy = {}
+    for i, id in ipairs(nodeIDs) do copy[i] = id end
+    byContinent[continent] = copy
+end
+
+-- A character's discovered flight masters on every continent, as a list.
+function Routes.KnownList(data, guid)
+    local list = {}
+    for _, ids in pairs(data.known[guid] or {}) do
+        for _, id in ipairs(ids) do list[#list + 1] = id end
+    end
+    return list
+end
+
+-- The same as a set: { [nodeID] = true }.
+function Routes.Known(data, guid)
+    local set = {}
+    for _, id in ipairs(Routes.KnownList(data, guid)) do set[id] = true end
+    return set
 end
