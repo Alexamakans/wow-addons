@@ -153,6 +153,11 @@ local function savePosition()
     ns.settings.windowPoint, ns.settings.windowX, ns.settings.windowY = point, x, y
 end
 
+local function setFor(name, unit)
+    forPlayer = name and { name = name, unit = unit or ns.Position.GroupUnit(name) } or nil
+    frame:SetTitle(forPlayer and ("VendorFinder — for " .. name) or "VendorFinder")
+end
+
 local function create()
     frame = CreateFrame("Frame", "VendorFinderFrame", UIParent, "ButtonFrameTemplate")
     ButtonFrameTemplate_HidePortrait(frame)
@@ -247,11 +252,6 @@ function Window:Refresh()
     frame.Empty:SetShown(#rows == 0)
     local _, note = origin()
     frame.Footer:SetText(status ~= "" and status or note or "")
-end
-
-local function setFor(name, unit)
-    forPlayer = name and { name = name, unit = unit or ns.Position.GroupUnit(name) } or nil
-    frame:SetTitle(forPlayer and ("VendorFinder — for " .. name) or "VendorFinder")
 end
 
 -- Opens the window with a note in its footer.

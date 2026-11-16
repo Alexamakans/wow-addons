@@ -25,10 +25,26 @@ magic = setmetatable({}, {
 local function client(saved)
     local env, scripts, printed, settings = {}, {}, {}, {}
     local errors = {} -- reported by event handlers (Common.lua runs each on its own)
-    -- Frames get only the events they registered, as in the game.
+    -- Frames get only the events they registered, as in the game. As in the game, a new
+    -- frame is shown and Hide runs OnHide (so a window hidden while it's being built runs
+    -- it before the rest exists). OnShow isn't run: windows refresh there, which means
+    -- nothing on stub data.
     local function frame()
-        local f = setmetatable({ events = {} }, { __index = function() return magic end })
-        function f:SetScript(name, fn) if name == "OnEvent" then scripts[#scripts + 1] = { frame = self, fn = fn } end end
+        local f = setmetatable({ events = {}, handlers = {}, shown = true }, { __index = function() return magic end })
+        function f:SetScript(name, fn)
+            if name == "OnEvent" then scripts[#scripts + 1] = { frame = self, fn = fn } end
+            self.handlers[name] = fn
+        end
+        function f:SetShown(show)
+            show = not not show
+            if show == self.shown then return end
+            self.shown = show
+            local fn = not show and self.handlers.OnHide
+            if fn then fn(self) end
+        end
+        function f:Show() self:SetShown(true) end
+        function f:Hide() self:SetShown(false) end
+        function f:IsShown() return self.shown end
         function f:HookScript() end
         function f:RegisterEvent(event) self.events[event] = true end
         function f:UnregisterEvent(event) self.events[event] = nil end
@@ -474,6 +490,32 @@ for _, a in ipairs(ADDONS) do
         end
     end)
 end
+
+-- A local used above its declaration reads a global instead, nil in the game; the stub
+-- client hides that by answering every unknown global. Lowercase globals that aren't Lua's
+-- or the game's are that mistake.
+local KNOWN_LOWERCASE = {}
+for name in ([[assert error geterrorhandler getmetatable hooksecurefunc ipairs issecretvalue
+    math next pairs pcall print rawget rawset select setmetatable string strtrim table time
+    tonumber tostring type unpack wipe xpcall bit coroutine date debugstack format gsub
+    securecall securecallfunction strsplit strjoin tinsert tremove sort floor max min]]):gmatch("%S+") do
+    KNOWN_LOWERCASE[name] = true
+end
+test("addon code reads no undeclared lowercase globals", function()
+    local files = io.popen("ls */*/*.lua")
+    local bad = {}
+    for file in files:lines() do
+        if file:find("/tests/", 1, true) then goto continue end
+        local listing = io.popen("luajit -bl '" .. file .. "'")
+        for name in listing:read("*a"):gmatch('GGET[^\n]-"([a-z][%w_]*)"') do
+            if not KNOWN_LOWERCASE[name] then bad[#bad + 1] = file .. ": " .. name end
+        end
+        listing:close()
+        ::continue::
+    end
+    files:close()
+    eq(table.concat(bad, ", "), "")
+end)
 
 realPrint(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

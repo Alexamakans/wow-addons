@@ -64,8 +64,9 @@ local function create()
         self:StopMovingOrSizing()
         saveLayout()
     end)
-    -- Closing with the X while typing must give the keyboard back.
-    frame:SetScript("OnHide", function() editor:ClearFocus() end)
+    -- Closing with the X while typing must give the keyboard back. (The Hide just below
+    -- runs this before the editor exists.)
+    frame:SetScript("OnHide", function() if editor then editor:ClearFocus() end end)
     frame:Hide()
     table.insert(UISpecialFrames, "NotesFrame") -- Esc closes it (when not typing)
 
