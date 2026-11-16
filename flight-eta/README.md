@@ -14,6 +14,14 @@ A World of Warcraft: Forever addon (interface 16001) that shows how long a fligh
 - Each leg keeps its last 5 timings and uses the middle one (the median), so one odd flight doesn't throw it off.
 - A flight that lands somewhere other than its last stop doesn't record its last leg.
 
+## Route planner
+
+`/flighteta` (or `/feta`) opens a map of your continent with its flight masters; the buttons at the top switch between Kalimdor and the Eastern Kingdoms. Right-click a flight master for the start (it starts at the one nearest you), left-click one for the destination. The route is drawn on the map, and the side panel lists each leg's time (`~` an estimate, `(span)` legs timed together, `not timed`) and the total.
+
+Routes are never guessed: the planner shows the route the game itself gave when you last opened the flight map at the start. Which route the game picks depends on which flight masters you've discovered, so a route is only shown while you have the same ones discovered as when it was seen; other characters on the account with the same ones use it too. Otherwise the panel says to open the flight map at the start.
+
+The option **Show undiscovered flight masters on the planner** adds them to the map, greyed out. They can be picked, but no route to them is known.
+
 ## Frequent Flier
 
 The legacy talent Frequent Flier makes the flight path mount 20% faster. Every timing remembers whether the character had it:
@@ -32,7 +40,7 @@ Timings are saved for your whole account: every character uses them. They aren't
 
 ## Options
 
-Esc → Options → AddOns → **FlightETA**: the countdown bar on/off, the flight map ETAs on/off, and a button that moves the bar back to its default position.
+Esc → Options → AddOns → **FlightETA**: the countdown bar on/off, the flight map ETAs on/off, undiscovered flight masters on the planner, and a button that moves the bar back to its default position.
 
 ## Install
 

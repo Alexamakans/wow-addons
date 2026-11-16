@@ -16,3 +16,5 @@ Flight.lua
 Bar.lua
 MapTooltip.lua
 Options.lua
+Planner.lua
+Commands.lua

@@ -6,6 +6,7 @@ ns.COLOR = "80c0ff"
 ns.DEFAULTS = {
     showBar = true,     -- countdown bar while flying
     mapTooltips = true, -- ETA line in the flight map's tooltips
+    showUndiscovered = false, -- undiscovered flight masters on the /flighteta map
     barPoint = "TOP",
     barX = 0,
     barY = -120,
