@@ -79,6 +79,23 @@ test("timings: time format", function()
     eq(T.FormatTime(3725), "1:02:05"); eq(T.FormatTime(-3), "0:00")
 end)
 
+-- Routes -------------------------------------------------------------------------
+
+test("routes: only under the same discovered set", function()
+    local R = load("Routes").Routes
+    eq(R.Signature({ 5, 1, 3, 1 }), "1,3,5")
+    local d = R.Init({})
+    eq(type(d.routes), "table")
+    local A = R.Signature({ 1, 3, 5 })
+    R.Save(d, A, { 1, 4, 7 })
+    eq(R.Init(d).routes[A] ~= nil, true, "Init keeps routes")
+    eq(table.concat(R.Get(d, A, 1, 7), ">"), "1>4>7")
+    eq(R.Get(d, A, 7, 1), nil)
+    eq(R.Get(d, R.Signature({ 1, 3, 5, 9 }), 1, 7), nil, "a new discovery hides it")
+    R.Save(d, A, { 1, 7 })
+    eq(table.concat(R.Get(d, A, 1, 7), ">"), "1>7")
+end)
+
 -- Tracker ------------------------------------------------------------------------
 
 -- Stops on a line along x, 1000 yd apart; stopY moves stops 2 and 3 off the line.

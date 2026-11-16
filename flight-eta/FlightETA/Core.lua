@@ -17,7 +17,7 @@ local FREQUENT_FLIER = 1225490
 
 -- Account-wide: every character on the account flies the same paths.
 ns.OnLoaded(function()
-    FlightETAData = ns.Timings.Init(FlightETAData or {})
+    FlightETAData = ns.Routes.Init(ns.Timings.Init(FlightETAData or {}))
     ns.data = FlightETAData
 end)
 
