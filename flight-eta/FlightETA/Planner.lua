@@ -33,7 +33,7 @@ end
 local function names(list)
     local out = {}
     for i, id in ipairs(list) do out[i] = ns.NodeName(id) end
-    return table.concat(out, " → ")
+    return table.concat(out, " to ")
 end
 
 local function notKnownText()
@@ -184,7 +184,7 @@ local function panelText(r)
     if not (start and dest) or start == dest then
         return "Right-click a flight master to set the start, left-click to set the destination."
     end
-    local out = { ("|cffffd100%s → %s|r"):format(ns.NodeName(start), ns.NodeName(dest)), "" }
+    local out = { ("|cffffd100%s to %s|r"):format(ns.NodeName(start), ns.NodeName(dest)), "" }
     if not r then
         out[#out + 1] = notKnownText()
         return table.concat(out, "\n")
