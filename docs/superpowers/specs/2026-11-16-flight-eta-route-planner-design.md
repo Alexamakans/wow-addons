@@ -131,3 +131,11 @@ map drawing are checked in game.
   Before a character has opened a flight map on a continent, the planner says to.
 - The map was too small: the window now opens 900 px wide (map) and can be resized
   by its corner; the width is saved (`plannerMapWidth`).
+- The flight map lists every flight master of the faction too, but marks undiscovered
+  ones `Unreachable` (2026-11-17: 22 Horde Kalimdor stops listed, 11 reachable, routes
+  to exactly the 10 reachable ones). Discovered = not `Unreachable`.
+- Working routes out from the DB2 was tested against those 10 real routes and
+  rejected: cheapest cost matched 2, path length 6, fewest stops 6, straight-line
+  distance 5. E.g. Shadowprey -> Freewind Post goes via Thunder Bluff and Camp Taurajo
+  (~11,700 yd) though Camp Mojache (~9,100 yd) is reachable. Seen routes only, as
+  designed.

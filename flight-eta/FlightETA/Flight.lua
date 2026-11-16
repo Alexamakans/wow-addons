@@ -129,21 +129,23 @@ hooksecurefunc("TakeTaxiNode", function(slot)
     watch()
 end)
 
--- The flight map lists exactly the flight masters the character has discovered (the
--- game's other sources call them all discovered): remember them, per continent. Its
--- routes are the game's own: remember them all (Routes). On the next frame, once the
--- map has its nodes.
+-- The flight map shows which flight masters the character has discovered (Routes.
+-- Discovered; the game's other sources call them all discovered): remember them, per
+-- continent. Its routes are the game's own: remember them all (Routes). On the next
+-- frame, once the map has its nodes.
 ns.On("TAXIMAP_OPENED", function()
     C_Timer.After(0, function()
         if not ns.data then return end
         local bySlot, current = mapNodes()
         if not bySlot or not current then return end
+        local list = {}
+        for _, node in pairs(bySlot) do list[#list + 1] = node end
         local byContinent = {}
-        for _, node in pairs(bySlot) do
-            local pos = ns.Nodes[node.nodeID]
+        for _, id in ipairs(ns.Routes.Discovered(list, Enum.FlightPathState.Unreachable)) do
+            local pos = ns.Nodes[id]
             if pos then
                 byContinent[pos.c] = byContinent[pos.c] or {}
-                table.insert(byContinent[pos.c], node.nodeID)
+                table.insert(byContinent[pos.c], id)
             end
         end
         local guid = UnitGUID("player")

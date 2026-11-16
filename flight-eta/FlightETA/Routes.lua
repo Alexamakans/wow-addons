@@ -3,8 +3,9 @@
 -- The game's route depends on which flight masters the character has discovered, so a
 -- route is kept under that set (its signature) and only used under the same set.
 --   data.known[guid][continent] = { nodeID… }: the flight masters a character has
--- discovered, as the flight map last listed them. The game's other sources call every
--- flight master discovered on Forever, so the flight map is the only one to trust.
+-- discovered, from the flight map. The game's other sources call every flight master
+-- discovered on Forever; the flight map lists them all too, but marks the undiscovered
+-- ones unreachable (seen 2026-11-17: all 22 Horde Kalimdor stops listed, 11 reachable).
 local _, ns = ...
 local Routes = {}
 ns.Routes = Routes
@@ -70,4 +71,16 @@ function Routes.Known(data, guid)
     local set = {}
     for _, id in ipairs(Routes.KnownList(data, guid)) do set[id] = true end
     return set
+end
+
+-- The discovered flight masters among the flight map's nodes ({ nodeID, state }): the
+-- ones not marked unreachable, sorted. A discovered flight master cut off from every
+-- other discovered one would be unreachable too; no route can go through it then.
+function Routes.Discovered(mapNodes, unreachable)
+    local ids = {}
+    for _, node in ipairs(mapNodes) do
+        if node.state ~= unreachable then ids[#ids + 1] = node.nodeID end
+    end
+    table.sort(ids)
+    return ids
 end

@@ -109,6 +109,13 @@ test("routes: a character's discovered flight masters, per continent", function(
     eq(R.Signature(R.KnownList(d, "Player-1-A")), "11,23,25,29")
 end)
 
+test("routes: the flight map's unreachable flight masters aren't discovered", function()
+    local R = load("Routes").Routes
+    local UNREACHABLE = 2
+    local nodes = { { nodeID = 38, state = 0 }, { nodeID = 22, state = 1 }, { nodeID = 53, state = UNREACHABLE } }
+    eq(table.concat(R.Discovered(nodes, UNREACHABLE), ","), "22,38")
+end)
+
 -- Tracker ------------------------------------------------------------------------
 
 -- Stops on a line along x, 1000 yd apart; stopY moves stops 2 and 3 off the line.
