@@ -67,30 +67,41 @@ local function slice(nodes, i, j)
     return out
 end
 
--- The ETA of a trip through nodes, in seconds, and whether any part is an estimate.
--- Each leg: its own timing (same status, else converted), else the reverse leg's (an
--- estimate), else the longest span starting there. Nil when any part is untimed.
-function Timings.Trip(data, nodes, ff)
-    local total, estimated = 0, false
+-- A trip through nodes split into the parts its time comes from, in order:
+-- { nodes = {…}, seconds = n or nil, estimated = bool, span = bool }. Each leg: its own
+-- timing (same status, else converted), else the reverse leg's (an estimate), else the
+-- longest span starting there. An untimed leg has no seconds; the walk goes on after it.
+function Timings.Parts(data, nodes, ff)
+    local parts = {}
     local i = 1
     while i < #nodes do
         local a, b = nodes[i], nodes[i + 1]
         local t, est = timeOf(data.legs[a .. ">" .. b], ff)
         if not t then
             t = timeOf(data.legs[b .. ">" .. a], ff)
-            est = true
+            est = t ~= nil
         end
-        local step = 1
+        local step, span = 1, false
         if not t then
             for j = #nodes, i + 2, -1 do
                 t, est = timeOf(data.spans[Timings.Key(slice(nodes, i, j))], ff)
-                if t then step = j - i; break end
+                if t then step, span = j - i, true; break end
             end
         end
-        if not t then return nil end
-        total = total + t
-        estimated = estimated or est
+        parts[#parts + 1] = { nodes = slice(nodes, i, i + step), seconds = t, estimated = est or false, span = span }
         i = i + step
+    end
+    return parts
+end
+
+-- The ETA of a trip through nodes, in seconds, and whether any part is an estimate.
+-- Nil when any part is untimed.
+function Timings.Trip(data, nodes, ff)
+    local total, estimated = 0, false
+    for _, part in ipairs(Timings.Parts(data, nodes, ff)) do
+        if not part.seconds then return nil end
+        total = total + part.seconds
+        estimated = estimated or part.estimated
     end
     return total, estimated
 end

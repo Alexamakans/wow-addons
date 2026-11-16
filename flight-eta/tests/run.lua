@@ -25,6 +25,8 @@ local function load(...)
     return ns
 end
 
+local function joined(r) return table.concat(r.nodes, ">") end
+
 -- Timings ------------------------------------------------------------------------
 
 test("timings: median of the last 5, per Frequent Flier status", function()
@@ -53,6 +55,22 @@ test("timings: trips sum legs; spans fill missing legs; reverse is an estimate",
     T.Record(d, { 3, 4, 5 }, false, 90)
     eq(d.spans["3>4>5"].base[1], 90)
     eq((T.Trip(d, { 1, 2, 3, 4, 5 }, false)), 160)
+end)
+
+test("timings: parts list each leg, span and untimed leg", function()
+    local T = load("Timings").Timings
+    local d = T.Init({})
+    T.Record(d, { 1, 2 }, false, 30)
+    T.Record(d, { 3, 2 }, false, 40)
+    T.Record(d, { 3, 4, 5 }, false, 90)
+    local parts = T.Parts(d, { 1, 2, 3, 4, 5, 6 }, false)
+    eq(#parts, 4)
+    eq(joined(parts[1]), "1>2"); eq(parts[1].seconds, 30); eq(parts[1].estimated, false); eq(parts[1].span, false)
+    eq(joined(parts[2]), "2>3"); eq(parts[2].seconds, 40); eq(parts[2].estimated, true); eq(parts[2].span, false)
+    eq(joined(parts[3]), "3>4>5"); eq(parts[3].seconds, 90); eq(parts[3].span, true)
+    eq(joined(parts[4]), "5>6"); eq(parts[4].seconds, nil)
+    eq((T.Trip(d, { 1, 2, 3, 4, 5 }, false)), 160)
+    eq(T.Trip(d, { 1, 2, 3, 4, 5, 6 }, false), nil)
 end)
 
 test("timings: time format", function()
@@ -88,8 +106,6 @@ local function fly(tracker, toX, skip)
     end
     return records, toX / 50
 end
-
-local function joined(r) return table.concat(r.nodes, ">") end
 
 test("tracker: legs split at the closest approach to each stop", function()
     local ns = load("Tracker")
