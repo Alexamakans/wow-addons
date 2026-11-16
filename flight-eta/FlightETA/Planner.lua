@@ -7,7 +7,9 @@ local Planner = {}
 ns.Planner = Planner
 
 local MAP_W, PANEL_W, PIN, PIN_PICKED = 600, 250, 14, 20
-local ICON = "Interface\\TaxiFrame\\UI-Taxi-Icon-"
+-- The flight map's white pin, tinted: start green, destination gold, others white,
+-- undiscovered grey.
+local ICON = "Interface\\TaxiFrame\\UI-Taxi-Icon-White"
 
 local frame, canvas, panel
 local tiles, pins, lines = {}, {}, {}
@@ -121,9 +123,18 @@ local function drawPins()
     for i, n in ipairs(nodes) do
         local pin = getPin(i)
         pin.node = n
-        local color = n.nodeID == start and "Green" or n.nodeID == dest and "Yellow"
-            or n.discovered and "White" or "Gray"
-        pin.Icon:SetTexture(ICON .. color)
+        pin.Icon:SetTexture(ICON)
+        if n.nodeID == start then
+            pin.Icon:SetVertexColor(0.2, 1, 0.2)
+        elseif n.nodeID == dest then
+            pin.Icon:SetVertexColor(1, 0.82, 0)
+        elseif n.discovered then
+            pin.Icon:SetVertexColor(1, 1, 1)
+        else
+            pin.Icon:SetVertexColor(0.5, 0.5, 0.5)
+        end
+        pin.Icon:SetDesaturated(not n.discovered)
+        pin:SetAlpha(n.discovered and 1 or 0.6)
         local size = (n.nodeID == start or n.nodeID == dest) and PIN_PICKED or PIN
         pin:SetSize(size, size)
         pin:ClearAllPoints()
@@ -248,6 +259,7 @@ local function create()
     canvas = CreateFrame("Frame", nil, frame.Inset)
     canvas:SetPoint("TOPLEFT", 4, -4)
     canvas:SetSize(MAP_W, MAP_W * 2 / 3)
+    canvas:SetClipsChildren(true) -- the last row and column of tiles run past the art
 
     panel = frame.Inset:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     panel:SetPoint("TOPLEFT", canvas, "TOPRIGHT", 12, -4)
@@ -267,11 +279,12 @@ function Planner:Refresh()
     nodes = ns.FlightMasters.List(mapID, ns.settings.showUndiscovered)
     if dest and not nodeOf(dest) then dest = nil end
     if start and not nodeOf(start) then start = nil end
-    frame:SetSize(MAP_W + PANEL_W + 20, canvas:GetHeight() + 66)
     local r = route()
     drawPins()
     drawRoute(r)
     panel:SetText(panelText(r))
+    -- Tall enough for the map and for the panel's text, whichever is taller.
+    frame:SetSize(MAP_W + PANEL_W + 20, math.max(canvas:GetHeight(), panel:GetStringHeight()) + 66)
 end
 
 function Planner:Toggle()
