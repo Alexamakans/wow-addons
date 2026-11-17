@@ -6,7 +6,7 @@ local _, ns = ...
 local FlightLog = {}
 ns.FlightLog = FlightLog
 
-FlightLog.KEEP = 500
+FlightLog.KEEP = 10000
 
 function FlightLog.Init(data)
     data.log = data.log or {}

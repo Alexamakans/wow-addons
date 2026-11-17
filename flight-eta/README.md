@@ -26,7 +26,7 @@ The option **Show undiscovered flight masters on the planner** adds them to the 
 
 ## Saved data
 
-Besides timings and routes, FlightETA keeps a log of your last 500 flights (route, date, time taken, price, Frequent Flier) and, with every timing, route and price, the game build and date it was seen, plus your reputation standing with the flight master when a price was seen. Nothing shows these yet; they're kept for features to come.
+Besides timings and routes, FlightETA keeps a log of your last 10,000 flights (route, date, time taken, price, Frequent Flier) and, with every timing, route and price, the game build and date it was seen, plus your reputation standing with the flight master when a price was seen. Nothing shows these yet; they're kept for features to come.
 
 ## Frequent Flier
 
