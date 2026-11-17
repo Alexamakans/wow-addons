@@ -139,3 +139,6 @@ map drawing are checked in game.
   distance 5. E.g. Shadowprey -> Freewind Post goes via Thunder Bluff and Camp Taurajo
   (~11,700 yd) though Camp Mojache (~9,100 yd) is reachable. Seen routes only, as
   designed.
+- The game gives `GetNumRoutes` = 1 for an undiscovered (`Unreachable`) flight master
+  one hop away (2026-11-17: Camp Mojache from Shadowprey), so `Flight.RouteTo` returns
+  nil for unreachable nodes; no route to them is saved or shown in tooltips.

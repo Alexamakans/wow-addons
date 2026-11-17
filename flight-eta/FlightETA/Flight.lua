@@ -28,10 +28,12 @@ local function mapNodes()
 end
 
 -- The node IDs of the trip to a flight map slot, from here, with every stop on the
--- way, and the destination's name. Nil for where we are or an unreachable node.
+-- way, and the destination's name. Nil for where we are or an unreachable node: the
+-- game gives a one-hop route to an undiscovered flight master next to us all the same.
 function Flight.RouteTo(slot)
     local bySlot, current = mapNodes()
     if not bySlot or not current or not bySlot[slot] then return nil end
+    if bySlot[slot].state == Enum.FlightPathState.Unreachable then return nil end
     local nodes = { current.nodeID }
     for hop = 1, GetNumRoutes(slot) or 0 do
         local stop = bySlot[TaxiGetNodeSlot(slot, hop, false)]
