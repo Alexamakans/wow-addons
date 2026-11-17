@@ -54,7 +54,7 @@ Esc → Options → AddOns → **ProfessionPlan**, or `/prof options`: Recipe it
 ```sh
 # into an empty scratch directory: SkillLineAbility, SpellName, SpellReagents, SpellEffect,
 # ItemEffect, ItemXItemEffect, ItemSparse and TradeSkillCategory as <Table>.csv from
-# https://wago.tools/db2/<Table>/csv?build=1.60.1.70790
+# https://wago.tools/db2/<Table>/csv?build=1.60.1.70938
 python3 -I scripts/gen-recipes.py <that directory>
 ```
 

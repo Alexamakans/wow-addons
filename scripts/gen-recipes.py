@@ -2,8 +2,8 @@
 """Writes profession-plan/ProfessionPlan/RecipeData.lua: every crafting recipe.
 
 Usage: python3 -I scripts/gen-recipes.py <csvdir>
-<csvdir> holds these DB2 tables of build 1.60.1.70790, each downloaded from
-https://wago.tools/db2/<Table>/csv?build=1.60.1.70790 as <Table>.csv (download them
+<csvdir> holds these DB2 tables of build 1.60.1.70938, each downloaded from
+https://wago.tools/db2/<Table>/csv?build=1.60.1.70938 as <Table>.csv (download them
 into an empty scratch directory first):
 SkillLineAbility, SpellName, SpellReagents, SpellEffect, ItemEffect, ItemXItemEffect,
 ItemSparse, TradeSkillCategory.
@@ -97,7 +97,7 @@ def main(d):
                 rec["l"] = rank
 
     lines = [
-        "-- Every crafting recipe, generated from the DB2 tables of build 1.60.1.70790 by",
+        "-- Every crafting recipe, generated from the DB2 tables of build 1.60.1.70938 by",
         "-- scripts/gen-recipes.py; don't edit. ns.RecipeData[spellID] = { p = skill line,",
         "-- n = name, y = turns yellow, g = turns grey, l = skill needed to learn it (recipe",
         "-- items only), o = item made, c = items per craft, v = what a vendor pays for one,",

@@ -25,7 +25,7 @@ local MAINHAND = 16         -- INVSLOT_MAINHAND
 local TICK = 1              -- seconds between checks for lure expiry and the like
 
 -- Lures, best first. Bonus to Fishing, and the Fishing skill needed
--- (RequiredSkillRank in ItemSparse, build 1.60.1.70790).
+-- (RequiredSkillRank in ItemSparse, builds 1.60.1.70790 and 70938).
 ns.LURES = {
     { item = 6533, bonus = 100, skill = 100 }, -- Aquadynamic Fish Attractor
     { item = 6532, bonus = 75, skill = 100 },  -- Bright Baubles

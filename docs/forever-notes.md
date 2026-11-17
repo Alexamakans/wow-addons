@@ -23,7 +23,7 @@ Facts verified on WoW Forever (interface 16001; build 1.60.1.70790 until 2026-11
 
 - Secret values exist: check with `issecretvalue`, or `ns.IsSecret`. Reading auras while they're secret is an error, so check `C_Secrets.ShouldAurasBeSecret()` first.
 - `GetCoinTextureString` doesn't exist. Use `GetMoneyString(copper, true)`. (2026-11-17)
-- `TaxiNodeCost(slot)` still gives the price in a `hooksecurefunc("TakeTaxiNode", ...)` post-hook (2026-11-17: 45 copper for Thunder Bluff to Orgrimmar, same as at the open map). `GetBuildInfo()` reported build 70938 that day. TaxiNodes is byte-identical between 70790 and 70938.
+- `TaxiNodeCost(slot)` still gives the price in a `hooksecurefunc("TakeTaxiNode", ...)` post-hook (2026-11-17: 45 copper for Thunder Bluff to Orgrimmar, same as at the open map). `GetBuildInfo()` reported build 70938 that day. TaxiNodes is byte-identical between 70790 and 70938; the recipe tables are not (142 recipes changed: vendor prices, grey thresholds, 5 bags need one more cloth).
 - At a flight master with the map open (2026-11-17): `UnitReaction("npc", "player")` is the player's reputation standing with the flight master's faction (Tal, Thunder Bluff: 6 at Honored); `UnitGUID("npc")` is the flight master's creature GUID. `GetBuildInfo()`'s second value is the build number (Blizzard's settings code reads it).
 - Inline icons that render (2026-11-17): `Interface\RaidFrame\ReadyCheck-Ready` / `ReadyCheck-NotReady` (green check / red cross) and atlases `UI-LFG-ReadyMark` / `UI-LFG-DeclineMark`. `C_Spell.GetSpellLink(id)` gives a working `[Spell]` link.
 - The default font has no `→`, which shows as a box. `…` renders. (2026-11-17)
