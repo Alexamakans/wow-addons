@@ -4,6 +4,7 @@
 
 - `ns.Print`, `ns.Debug` (only while the `debug` setting is on), `ns.OnOff`, `ns.PrintHelp`: chat output, prefixed with the addon's name in `ns.COLOR` (light blue by default).
 - `ns.IsSecret(v)`: whether the game is hiding a value from addons.
+- `ns.ParseColor(hex)`: r, g, b (0 to 1) from an `"AARRGGBB"` (how `Options:ColorSwatch` stores a colour) or `"RRGGBB"` string, with or without `#`; nil if it isn't one.
 - `ns.RealmID(guid)`: the realm number from a `Player-<realm>-<hex>` GUID, or nil for anything else.
 - `ns.FullName(first, surname)`: the display name, `first` + the game's surname separator (a space if unknown) + `surname`, or just `first` when the surname is nil or empty. `ns.PlayerFullName()` is the logged-in character's.
 - **Character names are always first + surname on Forever.** The game finds a character only by both (whispers, mail, `/invite`), so never name one by `UnitName` or a menu's `name` alone:

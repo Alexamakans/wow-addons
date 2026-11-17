@@ -170,6 +170,14 @@ test("common: RealmID parses player GUIDs", function()
     eq(ns.RealmID(nil), nil)
 end)
 
+test("common: ParseColor reads the swatch's AARRGGBB and RRGGBB", function()
+    local ParseColor = common("Demo", {}).ParseColor
+    local r, g, b = ParseColor("ffffd100")
+    eq(r, 1); eq(math.floor(g * 100), 81); eq(b, 0)
+    eq((ParseColor("#00ff66")), 0)
+    eq(ParseColor("nothex"), nil); eq(ParseColor("12345"), nil); eq(ParseColor(nil), nil)
+end)
+
 test("common: FuzzyScore tiers rank exact > prefix > word-start > substring > subsequence", function()
     local Score = common("Demo", {}).FuzzyScore
     local a, b = Score("linen cloth", "Linen Cloth"), Score("linen", "Linen Cloth")

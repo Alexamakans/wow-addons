@@ -185,12 +185,8 @@ test("group members' plates draw one strata above the rest", function()
     eq(ns.Plates.Above("TOOLTIP"), "TOOLTIP")
 end)
 
-test("colours parse from the swatch's AARRGGBB and from RRGGBB", function()
+test("a broken border colour falls back to the default", function()
     setup()
-    local r, g, b = ns.ParseColor("ffffd100")
-    eq(r, 1); eq(math.floor(g * 100), 81); eq(b, 0)
-    r = ns.ParseColor("#00ff66"); eq(r, 0)
-    eq(ns.ParseColor("nothex"), nil); eq(ns.ParseColor("12345"), nil); eq(ns.ParseColor(nil), nil)
     ns.settings.borderColor = "garbage"
     eq(ns.BorderColor(), 1, "falls back to the default gold")
 end)

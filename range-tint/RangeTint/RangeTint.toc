@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: RangeTint
+## Notes: Action button icons turn red while your target is out of range.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: RangeTintSettings
+
+Common.lua
+Core.lua
+Range.lua
+Options.lua
+Commands.lua

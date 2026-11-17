@@ -12,15 +12,6 @@ ns.DEFAULTS = {
 
 ns.BORDER_SIZE = 2
 
--- r, g, b (0-1) from an "AARRGGBB" or "RRGGBB" hex string; nil if it isn't one.
-function ns.ParseColor(hex)
-    if type(hex) ~= "string" then return nil end
-    hex = hex:gsub("^#", "")
-    if #hex == 8 then hex = hex:sub(3) end
-    if #hex ~= 6 or hex:find("[^%x]") then return nil end
-    return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
-end
-
 -- The border colour setting as r, g, b, falling back to the default.
 function ns.BorderColor()
     local r, g, b = ns.ParseColor(ns.settings.borderColor)
