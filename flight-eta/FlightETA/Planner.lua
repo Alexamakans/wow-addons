@@ -225,12 +225,17 @@ local function setColor(fs, color)
 end
 
 -- A row of the timeline: a stop (pin icon, name) or a leg (line, time). Hover: the full
--- name, or why a time is an estimate.
+-- name, or why a time is an estimate. The rows sit in a scroll frame (timeline) that
+-- fills the panel under the header down to the map's bottom; a thin bar shows when they
+-- don't fit, and the mouse wheel scrolls them.
 local rows = {}
+local timeline
+local SCROLL_W = 12  -- room kept at the right for the scroll bar
+local MIN_TIMELINE = 3 * ROW_H
 local function getRow(i)
     if rows[i] then return rows[i] end
-    local row = CreateFrame("Frame", nil, panel)
-    row:SetSize(PANEL_W - 20, ROW_H)
+    local row = CreateFrame("Frame", nil, timeline.child)
+    row:SetSize(PANEL_W - 20 - SCROLL_W, ROW_H)
     row:EnableMouse(true)
     row.Icon = row:CreateTexture(nil, "ARTWORK")
     row.Icon:SetTexture(ICON)
@@ -255,12 +260,28 @@ local function getRow(i)
     return row
 end
 
-local function drawRows(list, top)
+-- The rows from top (px under the panel's top) down; key: the route shown, a new one
+-- scrolls back to the top. Returns the panel height used.
+local function drawRows(list, top, key)
     for _, row in ipairs(rows) do row:Hide() end
+    local content = #list * ROW_H
+    local height = math.max(MIN_TIMELINE, canvas:GetHeight() - top - 6)
+    timeline:ClearAllPoints()
+    timeline:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -top)
+    timeline:SetSize(PANEL_W - 20 - SCROLL_W, height)
+    timeline.child:SetSize(PANEL_W - 20 - SCROLL_W, math.max(1, content))
+    if key ~= timeline.key then
+        timeline.key = key
+        timeline:SetVerticalScroll(0)
+    end
+    local range = math.max(0, content - height)
+    if timeline:GetVerticalScroll() > range then timeline:SetVerticalScroll(range) end
+    timeline.bar:SetShown(range > 0.5)
+    timeline:SetShown(#list > 0)
     for i, r in ipairs(list) do
         local row = getRow(i)
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -(top + (i - 1) * ROW_H))
+        row:SetPoint("TOPLEFT", timeline.child, "TOPLEFT", 0, -((i - 1) * ROW_H))
         local stop = r.kind == "stop"
         row.Icon:SetShown(stop)
         row.Line:SetShown(not stop or r.skipped)
@@ -278,7 +299,7 @@ local function drawRows(list, top)
         end
         row:Show()
     end
-    return top + #list * ROW_H
+    return top + math.min(content, height)
 end
 
 -- Fills the panel and returns its height.
@@ -331,7 +352,7 @@ local function drawPanel(m, ff, message)
     p.FF:SetPoint("TOPLEFT", 0, -y)
     p.FF:Show()
     y = y + 18 + 8
-    return drawRows(m.rows, y)
+    return drawRows(m.rows, y, start .. ">" .. dest)
 end
 
 local function ffNote()
@@ -343,6 +364,18 @@ local function createPanel()
     panel = CreateFrame("Frame", nil, frame.Inset)
     panel:SetPoint("TOPLEFT", canvas, "TOPRIGHT", 12, -4)
     panel:SetSize(PANEL_W - 20, 10)
+    timeline = CreateFrame("ScrollFrame", nil, panel)
+    timeline.child = CreateFrame("Frame", nil, timeline)
+    timeline.child:SetSize(1, 1)
+    timeline:SetScrollChild(timeline.child)
+    timeline.bar = CreateFrame("EventFrame", nil, timeline, "MinimalScrollBar")
+    timeline.bar:SetPoint("TOPLEFT", timeline, "TOPRIGHT", 2, 0)
+    timeline.bar:SetPoint("BOTTOMLEFT", timeline, "BOTTOMRIGHT", 2, 0)
+    timeline.bar:Hide()
+    ScrollUtil.InitScrollFrameWithScrollBar(timeline, timeline.bar) -- also the mouse wheel
+    timeline:SetPanExtent(2 * ROW_H)
+    timeline:EnableMouseWheel(true)
+    timeline:Hide()
     panel.Title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     panel.Title:SetPoint("TOPLEFT")
     panel.Title:SetWidth(PANEL_W - 24)
@@ -490,7 +523,7 @@ function Planner:Refresh()
     if start and not nodeOf(start) then start = nil end
     local height = Planner:Redraw()
     if frame.sizing then return end
-    -- Tall enough for the map and for the panel, whichever is taller.
+    -- As tall as the map (the timeline scrolls), or the panel's header and a few rows if taller.
     frame:SetSize(canvas:GetWidth() + PANEL_W + 20, math.max(canvas:GetHeight(), height) + 70)
 end
 
