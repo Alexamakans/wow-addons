@@ -5,7 +5,7 @@ A World of Warcraft: Forever addon (interface 16001) that shows how long a fligh
 ## What you see
 
 - **Flight map:** hover a destination. Its tooltip gets a line: `ETA 2:35`, `ETA ~2:35` (an estimate, see below), or `ETA not timed yet`.
-- **In flight:** a bar shows the destination and the time left. If part of the trip has never been timed, it shows how long you've been flying instead (`timing… 0:48`). Drag the bar to move it.
+- **In flight:** a bar shows the destination and the time left. If part of the trip has never been timed, it shows how long you've been flying instead (`0:48 so far`). Drag the bar to move it.
 
 ## How it learns
 
@@ -16,17 +16,22 @@ A World of Warcraft: Forever addon (interface 16001) that shows how long a fligh
 
 ## Route planner
 
-`/flighteta` (or `/feta`) opens a map of your continent with the flight masters you've discovered; the buttons at the top switch between Kalimdor and the Eastern Kingdoms. Drag the bottom-right corner to make it bigger or smaller. Right-click a flight master for the start (it starts at the one nearest you), left-click one for the destination. The route is drawn on the map, with the total time beside the destination. The side panel shows the total time in large text, the price the game asked at the start's flight master, a [Frequent Flier] link (hover it for what the talent does) with a green check or red cross for whether this character has it, and the stops in order with each leg's time between them (scroll with the mouse wheel when they don't fit). `~` marks an estimate and `--:--` a leg not timed yet; hover either to see why (converted for Frequent Flier, which halves prices, timed only in the other direction, legs timed together, or another character's price: reputation discounts differ). Hover a stop for its full name.
+`/flighteta` (or `/feta`) opens a map of your continent's discovered flight masters; the buttons at the top switch continent, and the bottom-right corner resizes it.
 
-Routes are never guessed: the planner shows the route the game itself gave when you last opened the flight map at the start. Which route the game picks depends on which flight masters you've discovered, so a route is only shown while you have the same ones discovered as when it was seen; other characters on the account with the same ones use it too. Otherwise the panel says to open the flight map at the start.
+- **Pick:** right-click a flight master for the start (it defaults to the one nearest you), left-click one for the destination.
+- **Map:** the route, with the total time beside the destination.
+- **Panel:** the total time, the price, a [Frequent Flier] link (hover for the talent) with a check or cross for whether you have it, and the stops with each leg's time. The stops scroll with the mouse wheel when they don't fit.
+- **Marks:** `~` is an estimate and `--:--` a leg not timed yet; hover them for why. Hover a stop for its full name.
 
-Which flight masters you've discovered is learned from the flight map (the game says all of them are discovered everywhere else), so each character has to open a flight master's map once on each continent, and again after discovering new ones, before the planner shows them.
+Routes are never guessed: the planner shows the route the game gave at the start's flight map. The game's choice depends on which flight masters you've discovered, so a route is shown only while you have the same ones (any character on the account with the same ones shares it).
 
-The option **Show undiscovered flight masters on the planner** adds them to the map, greyed out. They can be picked, but no route to them is known.
+Your discovered flight masters are only readable from the flight map, so open one once per continent per character, and again after discovering new ones.
+
+The option **Show undiscovered flight masters on the planner** adds them greyed out; their routes aren't known.
 
 ## Saved data
 
-Besides timings and routes, FlightETA keeps a log of your last 10,000 flights (route, date, time taken, price, Frequent Flier) and, with every timing, route and price, the game build and date it was seen, plus your reputation standing with the flight master when a price was seen. Nothing shows these yet; they're kept for features to come.
+FlightETA also keeps a log of your last 10,000 flights, and stamps every timing, route and price with the game build and date (prices also with your reputation standing). Nothing shows these yet; they're for features to come.
 
 ## Frequent Flier
 

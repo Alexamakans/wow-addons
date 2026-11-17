@@ -4,15 +4,15 @@ local Model = {}
 ns.PlannerModel = Model
 
 local LEG_TIPS = {
-    ff = "Timed with the other Frequent Flier status, converted.",
-    reverse = "Only timed in the other direction.",
-    ["reverse-ff"] = "Only timed in the other direction. Timed with the other Frequent Flier status, converted.",
-    span = "Timed as one trip; the stops in between weren't passed close enough to split.",
-    untimed = "Not timed yet.",
+    ff = "Converted from the other Frequent Flier status.",
+    reverse = "Timed in the other direction only.",
+    ["reverse-ff"] = "Timed in the other direction only, and converted from the other Frequent Flier status.",
+    span = "Several legs timed as one.",
+    untimed = "Fly this leg to time it.",
 }
 local COST_TIPS = {
-    other = "Another character's price; reputation discounts differ.",
-    ff = "Seen with the other Frequent Flier status, converted.",
+    other = "Another character's price; reputation changes it.",
+    ff = "Converted from the other Frequent Flier status.",
 }
 
 -- "Thunder Bluff, Mulgore" -> "Thunder Bluff".

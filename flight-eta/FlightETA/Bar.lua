@@ -60,7 +60,7 @@ function Bar:Set(remaining, elapsed, estimated)
     else
         frame:SetMinMaxValues(0, 1)
         frame:SetValue(0)
-        setText(("%s  timing… %s"):format(name, T.FormatTime(elapsed)))
+        setText(("%s  %s so far"):format(name, T.FormatTime(elapsed)))
     end
 end
 

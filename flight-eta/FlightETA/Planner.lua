@@ -290,7 +290,7 @@ local function drawRows(list, top, key)
             row.Text:SetText(r.name)
             setColor(row.Text, r.skipped and GREY)
             row.Time:SetText("")
-            row.tipTitle, row.tip = r.full, r.skipped and "Passed on the way; timed as part of the span." or nil
+            row.tipTitle, row.tip = r.full, r.skipped and "Passed on the way." or nil
         else
             row.Text:SetText("")
             row.Time:SetText(r.time)
@@ -356,8 +356,8 @@ local function drawPanel(m, ff, message)
 end
 
 local function ffNote()
-    return ns.HasFrequentFlier() and "You have it: times and prices include it."
-        or "You don't have it: times and prices are without it."
+    return ns.HasFrequentFlier() and "You have it; times and prices include it."
+        or "You don't have it."
 end
 
 local function createPanel()
@@ -534,12 +534,12 @@ function Planner:Redraw()
     if not ns.FlightMasters.HasKnown(mapID) then
         drawRoute(nil)
         local info = C_Map.GetMapInfo(mapID)
-        return drawPanel(nil, nil, ("Open a flight master's map in %s first: that's where FlightETA learns "
-            .. "which flight masters you've discovered and their routes."):format(info and info.name or "this continent"))
+        return drawPanel(nil, nil, ("Open a flight master's map in %s first, so FlightETA "
+            .. "learns your flight masters and routes."):format(info and info.name or "this continent"))
     end
     if not (start and dest) or start == dest then
         drawRoute(nil)
-        return drawPanel(nil, nil, "Right-click a flight master to set the start, left-click to set the destination.")
+        return drawPanel(nil, nil, "Right-click a flight master for the start, left-click for the destination.")
     end
     local r = route()
     local m, ff = model(r)

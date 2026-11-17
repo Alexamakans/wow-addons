@@ -200,7 +200,7 @@ test("planner model: ok route", function()
     eq(m.title, "Thunder Bluff to Ratchet"); eq(m.state, "ok"); eq(m.total, "~3:38"); eq(m.cost, "297c"); eq(m.costTip, nil)
     eq(kinds(m.rows), "Thunder Bluff|1:26|Camp Taurajo|~1:20|Crossroads|0:52|Ratchet")
     eq(m.rows[1].full, "Thunder Bluff, Mulgore")
-    eq(m.rows[4].tip, "Only timed in the other direction.")
+    eq(m.rows[4].tip, "Timed in the other direction only.")
     eq(m.rows[4].from, 2); eq(m.rows[4].to, 3)
 end)
 
@@ -211,13 +211,13 @@ test("planner model: span, untimed leg, no price, unknown route", function()
     eq(m.state, "untimed"); eq(m.total, nil); eq(m.cost, nil)
     eq(kinds(m.rows), "Thunder Bluff|2:46|Camp Taurajo|Crossroads|--:--|Ratchet")
     eq(m.rows[3].skipped, true)
-    eq(m.rows[5].tip, "Not timed yet.")
+    eq(m.rows[5].tip, "Fly this leg to time it.")
     local u = M.Build({ startName = nameOf(1), destName = nameOf(4), nameOf = nameOf, money = money,
         cost = 10, costWhy = "other" })
     eq(u.state, "unknown"); eq(#u.rows, 0); eq(u.cost, nil, "no route, no price")
     local c = M.Build({ startName = nameOf(1), destName = nameOf(2), route = { 1, 2 }, nameOf = nameOf, money = money,
         parts = { { nodes = { 1, 2 }, seconds = 60, estimated = false } }, cost = 10, costWhy = "other" })
-    eq(c.cost, "~10c"); eq(c.costTip, "Another character's price; reputation discounts differ.")
+    eq(c.cost, "~10c"); eq(c.costTip, "Another character's price; reputation changes it.")
 end)
 
 test("planner model: short names", function()
@@ -228,7 +228,7 @@ test("planner model: short names", function()
     eq(select("#", M.ShortName("Moonglade")), 1, "one value")
     local tip = M.Build({ startName = "A", destName = "B", route = { 1, 2 }, nameOf = nameOf, money = money,
         parts = { { nodes = { 1, 2 }, seconds = 60, estimated = true, why = "reverse-ff" } } }).rows[2].tip
-    eq(tip, "Only timed in the other direction. Timed with the other Frequent Flier status, converted.")
+    eq(tip, "Timed in the other direction only, and converted from the other Frequent Flier status.")
 end)
 
 -- Tracker ------------------------------------------------------------------------
