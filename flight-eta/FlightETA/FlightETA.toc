@@ -9,6 +9,7 @@ Common.lua
 Nodes.lua
 Timings.lua
 Routes.lua
+FlightLog.lua
 FlightMasters.lua
 Tracker.lua
 Core.lua

@@ -53,7 +53,7 @@ test("timings: trips sum legs; spans fill missing legs; reverse is an estimate",
     eq(t, 70); eq(est, true)
     eq(T.Trip(d, { 1, 2, 3, 4 }, false), nil, "no partial sum")
     T.Record(d, { 3, 4, 5 }, false, 90)
-    eq(d.spans["3>4>5"].base[1], 90)
+    eq(d.spans["3>4>5"].base[1].s, 90)
     eq((T.Trip(d, { 1, 2, 3, 4, 5 }, false)), 160)
 end)
 
@@ -81,6 +81,16 @@ test("timings: parts say why an estimate is one", function()
     T.Record(d, { 3, 4 }, true, 50)
     local parts = T.Parts(d, { 1, 2, 3, 4 }, false)
     eq(parts[1].why, nil); eq(parts[2].why, "reverse"); eq(parts[3].why, "ff")
+end)
+
+test("timings: samples carry the build and date; old bare samples still count", function()
+    local T = load("Timings").Timings
+    local d = T.Init({})
+    d.legs["1>2"] = { base = { 50, 70 } } -- saved before stamps
+    T.Record(d, { 1, 2 }, false, 60, { b = "70790", t = 1000 })
+    local last = d.legs["1>2"].base[3]
+    eq(last.s, 60); eq(last.b, "70790"); eq(last.t, 1000)
+    eq(T.Trip(d, { 1, 2 }, false), 60)
 end)
 
 test("timings: time format", function()
@@ -146,6 +156,25 @@ test("routes: cost as seen, per character and Frequent Flier status", function()
     eq(select(3, R.Cost(R.Get(d, "s", 1, 7), "A", false)), nil)
     eq(select(3, R.Cost(R.Get(d, "s", 1, 7), "A", true)), "ff")
     eq(select(3, R.Cost(R.Get(d, "s", 1, 7), "C", false)), "other")
+end)
+
+test("routes: routes and prices carry the build, date and reaction", function()
+    local R = load("Routes").Routes
+    local d = R.Init({})
+    R.Save(d, "s", { 1, 7 }, { guid = "A", copper = 800, ff = false, reaction = 6 }, { b = "70790", t = 1000 })
+    local r = R.Get(d, "s", 1, 7)
+    eq(r.b, "70790"); eq(r.t, 1000)
+    eq(r.costs.A.b, "70790"); eq(r.costs.A.t, 1000); eq(r.costs.A.reaction, 6)
+    eq(R.Cost(r, "A", false), 800)
+end)
+
+-- Flight log ----------------------------------------------------------------------
+
+test("flight log: newest last, capped", function()
+    local L = load("FlightLog").FlightLog
+    local d = L.Init({})
+    for i = 1, L.KEEP + 3 do L.Add(d, { nodes = { 1, 2 }, seconds = i }) end
+    eq(#d.log, L.KEEP); eq(d.log[1].seconds, 4); eq(d.log[L.KEEP].seconds, L.KEEP + 3)
 end)
 
 -- Planner model ------------------------------------------------------------------

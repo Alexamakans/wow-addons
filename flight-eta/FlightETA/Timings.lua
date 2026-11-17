@@ -1,7 +1,9 @@
 -- Saved flight timings and trip ETAs. Pure Lua.
---   data.legs[key]  = { ff = {seconds…}, base = {seconds…} }   key "from>to"
+--   data.legs[key]  = { ff = {sample…}, base = {sample…} }   key "from>to"
 --   data.spans[key] = the same, for legs timed together          key "a>b>c…"
 -- "ff" timings were flown with Frequent Flier (+20% flight speed), "base" without.
+-- A sample is { s = seconds, b = build, t = time() } (Core's ns.Stamp), or a bare
+-- number of seconds when saved before samples had stamps.
 local _, ns = ...
 local Timings = {}
 ns.Timings = Timings
@@ -23,7 +25,8 @@ local function status(ff)
     return ff and "ff" or "base"
 end
 
-function Timings.Record(data, nodes, ff, seconds)
+-- stamp (optional): { b = build, t = time() }.
+function Timings.Record(data, nodes, ff, seconds, stamp)
     local into = #nodes == 2 and data.legs or data.spans
     local key = Timings.Key(nodes)
     local entry = into[key]
@@ -36,14 +39,14 @@ function Timings.Record(data, nodes, ff, seconds)
         list = {}
         entry[status(ff)] = list
     end
-    list[#list + 1] = seconds
+    list[#list + 1] = { s = seconds, b = stamp and stamp.b, t = stamp and stamp.t }
     while #list > KEEP do table.remove(list, 1) end
 end
 
 function Timings.Median(list)
     if not list or #list == 0 then return nil end
     local sorted = {}
-    for i, v in ipairs(list) do sorted[i] = v end
+    for i, v in ipairs(list) do sorted[i] = type(v) == "table" and v.s or v end
     table.sort(sorted)
     local n = #sorted
     if n % 2 == 1 then return sorted[(n + 1) / 2] end

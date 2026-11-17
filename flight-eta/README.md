@@ -24,6 +24,10 @@ Which flight masters you've discovered is learned from the flight map (the game 
 
 The option **Show undiscovered flight masters on the planner** adds them to the map, greyed out. They can be picked, but no route to them is known.
 
+## Saved data
+
+Besides timings and routes, FlightETA keeps a log of your last 500 flights (route, date, time taken, price, Frequent Flier) and, with every timing, route and price, the game build and date it was seen, plus your reputation standing with the flight master when a price was seen. Nothing shows these yet; they're kept for features to come.
+
 ## Frequent Flier
 
 The legacy talent Frequent Flier makes the flight path mount 20% faster. Every timing remembers whether the character had it:

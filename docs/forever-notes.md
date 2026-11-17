@@ -23,6 +23,7 @@ Facts verified on WoW Forever (interface 16001, build 1.60.1.70790), in game or 
 
 - Secret values exist: check with `issecretvalue`, or `ns.IsSecret`. Reading auras while they're secret is an error, so check `C_Secrets.ShouldAurasBeSecret()` first.
 - `GetCoinTextureString` doesn't exist. Use `GetMoneyString(copper, true)`. (2026-11-17)
+- At a flight master with the map open (2026-11-17): `UnitReaction("npc", "player")` is the player's reputation standing with the flight master's faction (Tal, Thunder Bluff: 6 at Honored); `UnitGUID("npc")` is the flight master's creature GUID. `GetBuildInfo()`'s second value is the build number (Blizzard's settings code reads it).
 - Inline icons that render (2026-11-17): `Interface\RaidFrame\ReadyCheck-Ready` / `ReadyCheck-NotReady` (green check / red cross) and atlases `UI-LFG-ReadyMark` / `UI-LFG-DeclineMark`. `C_Spell.GetSpellLink(id)` gives a working `[Spell]` link.
 - The default font has no `→`, which shows as a box. `…` renders. (2026-11-17)
 - The objective tracker keeps its Edit Mode height, so anchoring to its bottom overlaps quests. Anchor below the last module that is shown and has content (`GetContentsHeight() > 0`). Hook `ObjectiveTrackerFrame.NineSlice`'s `SetPoint`, plus OnShow and OnHide; hooking `Update` misses most layouts. See `craft-planner/CraftPlanner/Tracker.lua`. (2026-11-13)

@@ -56,7 +56,7 @@ local function position()
 end
 
 local function record(records)
-    for _, r in ipairs(records) do ns.Timings.Record(ns.data, r.nodes, flight.ff, r.seconds) end
+    for _, r in ipairs(records) do ns.Timings.Record(ns.data, r.nodes, flight.ff, r.seconds, ns.Stamp()) end
 end
 
 local function updateBar(now)
@@ -71,6 +71,15 @@ local function begin(f, now)
     updateBar(now)
 end
 
+-- The flight log's entry (FlightLog), written on landing.
+local function log(now)
+    local entry = flight.log
+    if not entry then return end
+    entry.seconds = now - flight.startT
+    entry.resumed = flight.resumed or nil
+    ns.FlightLog.Add(ns.data, entry)
+end
+
 local function finish()
     flight = nil
     ns.data.flight = nil
@@ -82,12 +91,15 @@ local function tick()
     if pending and not flight then
         if UnitOnTaxi("player") then
             local last = ns.Nodes[pending.nodes[#pending.nodes]]
+            local ff, stamp = ns.HasFrequentFlier(), ns.Stamp()
             begin({
                 tracker = ns.Tracker.New(pending.nodes, ns.Nodes, now),
-                ff = ns.HasFrequentFlier(),
+                ff = ff,
                 name = pending.name,
                 continent = last and last.c,
                 startT = now,
+                log = { guid = UnitGUID("player"), nodes = { unpack(pending.nodes) }, at = stamp.t, b = stamp.b,
+                    copper = pending.copper, ff = ff },
             }, now)
             pending = nil
         elseif now - pending.at > TAKEOFF_WAIT then
@@ -110,6 +122,7 @@ local function tick()
             updateBar(now)
         else
             record(flight.tracker:Land(now, position()))
+            log(now)
             finish()
         end
     end
@@ -127,7 +140,9 @@ hooksecurefunc("TakeTaxiNode", function(slot)
     if flight or not ns.data then return end
     local nodes, name = Flight.RouteTo(slot)
     if not nodes then return end
-    pending = { nodes = nodes, name = name, at = GetTime() }
+    local copper = TaxiNodeCost and TaxiNodeCost(slot)
+    if type(copper) ~= "number" or ns.IsSecret(copper) then copper = nil end
+    pending = { nodes = nodes, name = name, at = GetTime(), copper = copper }
     watch()
 end)
 
@@ -153,15 +168,19 @@ ns.On("TAXIMAP_OPENED", function()
         local guid = UnitGUID("player")
         for continent, ids in pairs(byContinent) do ns.Routes.SetKnown(ns.data, guid, continent, ids) end
         local signature = ns.FlightMasters.Signature()
-        local ff = ns.HasFrequentFlier()
+        local ff, stamp = ns.HasFrequentFlier(), ns.Stamp()
+        -- The flight master's reaction to the player: their reputation standing with its
+        -- faction (honored = 6, checked in game), which discounts prices.
+        local reaction = UnitReaction and UnitReaction("npc", "player")
+        if type(reaction) ~= "number" or ns.IsSecret(reaction) then reaction = nil end
         for slot in pairs(bySlot) do
             local nodes = Flight.RouteTo(slot)
             if nodes then
                 -- The price the game shows, reputation and Frequent Flier included.
                 local copper = TaxiNodeCost and TaxiNodeCost(slot)
                 local cost = type(copper) == "number" and not ns.IsSecret(copper)
-                    and { guid = guid, copper = copper, ff = ff } or nil
-                ns.Routes.Save(ns.data, signature, nodes, cost)
+                    and { guid = guid, copper = copper, ff = ff, reaction = reaction } or nil
+                ns.Routes.Save(ns.data, signature, nodes, cost, stamp)
             end
         end
     end)
@@ -173,6 +192,7 @@ ns.On("PLAYER_LOGOUT", function()
     local saved = flight.tracker:Save(now, time(), UnitGUID("player"))
     saved.ff, saved.name, saved.continent = flight.ff, flight.name, flight.continent
     saved.total = now - flight.startT
+    saved.log = flight.log
     ns.data.flight = saved
 end)
 
@@ -193,6 +213,8 @@ ns.On("PLAYER_ENTERING_WORLD", function(_, isReloadingUi)
             ff = saved.ff,
             name = saved.name,
             continent = saved.continent,
+            log = saved.log,
+            resumed = true,
             -- Take-off: the segment's start, less the segments flown before it.
             startT = now - tracker:Elapsed(now) - ((saved.total or saved.elapsed) - saved.elapsed),
         },

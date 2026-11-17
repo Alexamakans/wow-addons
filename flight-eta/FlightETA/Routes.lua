@@ -38,9 +38,12 @@ local function sameStops(a, b)
 end
 
 -- Saves the game's route; cost (optional) is the price the game showed for it:
--- { guid, copper, ff }. Each character's price is kept while the stops stay the same.
---   route.costs[guid] = { copper = n, ff = bool }
-function Routes.Save(data, signature, nodes, cost)
+-- { guid, copper, ff, reaction }, reaction being the flight master's UnitReaction to
+-- the player (may follow reputation, which discounts prices; unused so far). Each
+-- character's price is kept while the stops stay the same. stamp (optional):
+-- { b = build, t = time() }, kept on the route and on the price.
+--   route.costs[guid] = { copper = n, ff = bool, reaction = n, b, t }
+function Routes.Save(data, signature, nodes, cost, stamp)
     local set = data.routes[signature]
     if not set then
         set = {}
@@ -53,8 +56,12 @@ function Routes.Save(data, signature, nodes, cost)
     if prev and sameStops(prev, nodes) then
         for guid, c in pairs(prev.costs or {}) do costs[guid] = c end
     end
-    if cost then costs[cost.guid] = { copper = cost.copper, ff = cost.ff } end
+    local b, t = stamp and stamp.b, stamp and stamp.t
+    if cost then
+        costs[cost.guid] = { copper = cost.copper, ff = cost.ff, reaction = cost.reaction, b = b, t = t }
+    end
     copy.costs = costs
+    copy.b, copy.t = b, t
     set[key] = copy
 end
 

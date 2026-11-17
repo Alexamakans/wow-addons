@@ -19,9 +19,16 @@ local FREQUENT_FLIER = 1225490
 
 -- Account-wide: every character on the account flies the same paths.
 ns.OnLoaded(function()
-    FlightETAData = ns.Routes.Init(ns.Timings.Init(FlightETAData or {}))
+    FlightETAData = ns.FlightLog.Init(ns.Routes.Init(ns.Timings.Init(FlightETAData or {})))
     ns.data = FlightETAData
 end)
+
+-- When and on which game build something was seen, saved with timings, routes, prices
+-- and the flight log so data from before a patch can be told apart.
+function ns.Stamp()
+    local _, build = GetBuildInfo()
+    return { b = build, t = time() }
+end
 
 function ns.HasFrequentFlier()
     if IsPlayerSpell and IsPlayerSpell(FREQUENT_FLIER) then return true end
