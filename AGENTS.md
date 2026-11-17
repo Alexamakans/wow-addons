@@ -1,6 +1,6 @@
 # AGENTS.md
 
-World of Warcraft addons for **WoW Forever only**: interface `16001`, build `1.60.1.70790`. Classic-era content on a modern (12.x) client. It is neither retail nor Classic.
+World of Warcraft addons for **WoW Forever only**: interface `16001`, build `1.60.1.70938` (generated data may be from an older build: its header says which). Classic-era content on a modern (12.x) client. It is neither retail nor Classic.
 
 Verified Forever facts and how to check new ones: **`docs/forever-notes.md`**. Read it before touching game APIs, and add to it whatever you verify.
 

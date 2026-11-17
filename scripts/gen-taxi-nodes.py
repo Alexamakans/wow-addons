@@ -2,7 +2,7 @@
 """Writes flight-eta/FlightETA/Nodes.lua: every flight path stop's world position.
 
 Usage: python3 -I scripts/gen-taxi-nodes.py <TaxiNodes.csv>
-The CSV comes from https://wago.tools/db2/TaxiNodes/csv?build=1.60.1.70790
+The CSV comes from https://wago.tools/db2/TaxiNodes/csv?build=1.60.1.70938
 (download it into an empty scratch directory first).
 """
 import csv
@@ -24,7 +24,7 @@ def main(path):
     lines = [
         "-- Flight path stops: ns.Nodes[nodeID] = { c = continent, x, y } in world yards.",
         "-- x and y are UnitPosition(\"player\")'s first two values. Generated from the",
-        "-- TaxiNodes DB2 of build 1.60.1.70790 by scripts/gen-taxi-nodes.py; don't edit.",
+        "-- TaxiNodes DB2 of build 1.60.1.70938 by scripts/gen-taxi-nodes.py; don't edit.",
         "local _, ns = ...",
         "",
         "ns.Nodes = {",

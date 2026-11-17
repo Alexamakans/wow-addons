@@ -1,6 +1,6 @@
 -- Flight path stops: ns.Nodes[nodeID] = { c = continent, x, y } in world yards.
 -- x and y are UnitPosition("player")'s first two values. Generated from the
--- TaxiNodes DB2 of build 1.60.1.70790 by scripts/gen-taxi-nodes.py; don't edit.
+-- TaxiNodes DB2 of build 1.60.1.70938 by scripts/gen-taxi-nodes.py; don't edit.
 local _, ns = ...
 
 ns.Nodes = {

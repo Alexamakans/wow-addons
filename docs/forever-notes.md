@@ -1,6 +1,6 @@
 # WoW Forever notes
 
-Facts verified on WoW Forever (interface 16001, build 1.60.1.70790), in game or from Forever's own UI source. Add to this file whenever something new is verified, with the date. Remove an entry if it turns out wrong.
+Facts verified on WoW Forever (interface 16001; build 1.60.1.70790 until 2026-11-13, 1.60.1.70938 since), in game or from Forever's own UI source. Add to this file whenever something new is verified, with the date. Remove an entry if it turns out wrong.
 
 ## How to check
 
@@ -9,7 +9,7 @@ Facts verified on WoW Forever (interface 16001, build 1.60.1.70790), in game or 
   Then search with `git grep HEAD -- Interface`, which also finds files that aren't checked out.
   - The API docs are in `Interface/AddOns/Blizzard_APIDocumentationGenerated`.
   - The game type is `camelot`. In `.toc` files, lines tagged `[AllowLoadGameType camelot]` and files under `Camelot/` load. Files only in a `_Mainline` `.toc`, or tagged `[ExcludeLoadGameType camelot]`, don't.
-- **Game data (DB2):** `https://wago.tools/db2/<Table>/csv?build=1.60.1.70790`.
+- **Game data (DB2):** `https://wago.tools/db2/<Table>/csv?build=1.60.1.70938`. Forever's builds are wago's product `wowf` (`https://wago.tools/api/builds`); an unknown build gets HTTP 400, not other data. When the game reports a new build (`select(2, GetBuildInfo())`), re-download the tables generated data comes from and compare.
 - **In-game checks:** chat escapes every `|` the user types, so a `/run` line that prints texture or link codes must build them with `"\124"`, e.g. `local p="\124" print(p.."TInterface\\RaidFrame\\ReadyCheck-Ready:16"..p.."t")`.
 - **Server answers about items:** `_forever_/Logs/Hotfix.log`, e.g. `DBReply Table ItemSparse RecID N VALIDATION_RESULT_INVALID`.
 
@@ -23,7 +23,7 @@ Facts verified on WoW Forever (interface 16001, build 1.60.1.70790), in game or 
 
 - Secret values exist: check with `issecretvalue`, or `ns.IsSecret`. Reading auras while they're secret is an error, so check `C_Secrets.ShouldAurasBeSecret()` first.
 - `GetCoinTextureString` doesn't exist. Use `GetMoneyString(copper, true)`. (2026-11-17)
-- `TaxiNodeCost(slot)` still gives the price in a `hooksecurefunc("TakeTaxiNode", ...)` post-hook (2026-11-17: 45 copper for Thunder Bluff to Orgrimmar, same as at the open map). `GetBuildInfo()` reported build 70938 that day, newer than the 70790 this repo targets.
+- `TaxiNodeCost(slot)` still gives the price in a `hooksecurefunc("TakeTaxiNode", ...)` post-hook (2026-11-17: 45 copper for Thunder Bluff to Orgrimmar, same as at the open map). `GetBuildInfo()` reported build 70938 that day. TaxiNodes is byte-identical between 70790 and 70938.
 - At a flight master with the map open (2026-11-17): `UnitReaction("npc", "player")` is the player's reputation standing with the flight master's faction (Tal, Thunder Bluff: 6 at Honored); `UnitGUID("npc")` is the flight master's creature GUID. `GetBuildInfo()`'s second value is the build number (Blizzard's settings code reads it).
 - Inline icons that render (2026-11-17): `Interface\RaidFrame\ReadyCheck-Ready` / `ReadyCheck-NotReady` (green check / red cross) and atlases `UI-LFG-ReadyMark` / `UI-LFG-DeclineMark`. `C_Spell.GetSpellLink(id)` gives a working `[Spell]` link.
 - The default font has no `→`, which shows as a box. `…` renders. (2026-11-17)
