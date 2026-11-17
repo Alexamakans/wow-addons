@@ -200,7 +200,11 @@ local function drawRoute(r, total)
     etaLabel:SetSize(etaLabel.Text:GetStringWidth() + 10, 18)
     local x, y = pinXY(d)
     etaLabel:ClearAllPoints()
-    etaLabel:SetPoint("LEFT", canvas, "TOPLEFT", x + PIN_PICKED / 2 + 4, y)
+    if x + PIN_PICKED / 2 + 4 + etaLabel:GetWidth() > canvas:GetWidth() then -- no room on the right
+        etaLabel:SetPoint("RIGHT", canvas, "TOPLEFT", x - PIN_PICKED / 2 - 4, y)
+    else
+        etaLabel:SetPoint("LEFT", canvas, "TOPLEFT", x + PIN_PICKED / 2 + 4, y)
+    end
     etaLabel:Show()
 end
 
@@ -232,7 +236,7 @@ local function getRow(i)
     row.Icon:SetTexture(ICON)
     row.Icon:SetSize(12, 12)
     row.Icon:SetPoint("LEFT", 2, 0)
-    row.Line = row:CreateTexture(nil, "ARTWORK")
+    row.Line = row:CreateTexture(nil, "ARTWORK", nil, -1) -- under the stop's icon
     row.Line:SetColorTexture(1, 0.82, 0.2, 0.9)
     row.Line:SetSize(2, ROW_H)
     row.Line:SetPoint("LEFT", 7, 0)
@@ -321,12 +325,18 @@ local function drawPanel(m, ff, message)
     end
     local link = C_Spell.GetSpellLink and C_Spell.GetSpellLink(FREQUENT_FLIER)
     p.FF.Text:SetText((link or "Frequent Flier") .. " " .. (ff and CHECK or CROSS))
+    p.FF.hasLink = link ~= nil
     p.FF:SetSize(PANEL_W - 20, 18)
     p.FF:ClearAllPoints()
     p.FF:SetPoint("TOPLEFT", 0, -y)
     p.FF:Show()
     y = y + 18 + 8
     return drawRows(m.rows, y)
+end
+
+local function ffNote()
+    return ns.HasFrequentFlier() and "You have it: times and prices include it."
+        or "You don't have it: times and prices are without it."
 end
 
 local function createPanel()
@@ -359,11 +369,14 @@ local function createPanel()
     panel.FF:SetScript("OnHyperlinkEnter", function(self, link)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:SetHyperlink(link)
-        GameTooltip:AddLine(ns.HasFrequentFlier() and "You have it: times and prices include it."
-            or "You don't have it: times and prices are without it.", 0.6, 0.8, 1, true)
+        GameTooltip:AddLine(ffNote(), 0.6, 0.8, 1, true)
         GameTooltip:Show()
     end)
     panel.FF:SetScript("OnHyperlinkLeave", hideTooltip)
+    panel.FF:SetScript("OnEnter", function(self) -- only without a link: the link has its own
+        if not self.hasLink then tooltip(self, { "Frequent Flier", ffNote() }) end
+    end)
+    panel.FF:SetScript("OnLeave", hideTooltip)
 end
 
 -- Window -----------------------------------------------------------------------
@@ -478,7 +491,7 @@ function Planner:Refresh()
     local height = Planner:Redraw()
     if frame.sizing then return end
     -- Tall enough for the map and for the panel, whichever is taller.
-    frame:SetSize(canvas:GetWidth() + PANEL_W + 20, math.max(canvas:GetHeight(), height) + 66)
+    frame:SetSize(canvas:GetWidth() + PANEL_W + 20, math.max(canvas:GetHeight(), height) + 70)
 end
 
 -- Pins, the route and the panel, at the canvas's current size. Returns the panel's

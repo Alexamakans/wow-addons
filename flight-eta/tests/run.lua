@@ -81,6 +81,8 @@ test("timings: parts say why an estimate is one", function()
     T.Record(d, { 3, 4 }, true, 50)
     local parts = T.Parts(d, { 1, 2, 3, 4 }, false)
     eq(parts[1].why, nil); eq(parts[2].why, "reverse"); eq(parts[3].why, "ff")
+    T.Record(d, { 5, 4 }, true, 60)
+    eq(T.Parts(d, { 4, 5 }, false)[1].why, "reverse-ff", "reverse and converted")
 end)
 
 test("timings: samples carry the build and date; old bare samples still count", function()
@@ -223,6 +225,10 @@ test("planner model: short names", function()
     eq(M.ShortName("Thunder Bluff, Mulgore"), "Thunder Bluff")
     eq(M.ShortName("Moonglade"), "Moonglade")
     eq(M.ShortName("#1234"), "#1234")
+    eq(select("#", M.ShortName("Moonglade")), 1, "one value")
+    local tip = M.Build({ startName = "A", destName = "B", route = { 1, 2 }, nameOf = nameOf, money = money,
+        parts = { { nodes = { 1, 2 }, seconds = 60, estimated = true, why = "reverse-ff" } } }).rows[2].tip
+    eq(tip, "Only timed in the other direction. Timed with the other Frequent Flier status, converted.")
 end)
 
 -- Tracker ------------------------------------------------------------------------

@@ -6,7 +6,8 @@ ns.PlannerModel = Model
 local LEG_TIPS = {
     ff = "Timed with the other Frequent Flier status, converted.",
     reverse = "Only timed in the other direction.",
-    span = "Timed together with the next leg (the stop in between wasn't passed close enough to split).",
+    ["reverse-ff"] = "Only timed in the other direction. Timed with the other Frequent Flier status, converted.",
+    span = "Timed as one trip; the stops in between weren't passed close enough to split.",
     untimed = "Not timed yet.",
 }
 local COST_TIPS = {
@@ -16,7 +17,7 @@ local COST_TIPS = {
 
 -- "Thunder Bluff, Mulgore" -> "Thunder Bluff".
 function Model.ShortName(name)
-    return (name:match("^([^,]+),") or name):gsub("^%s+", ""):gsub("%s+$", "")
+    return ((name:match("^([^,]+),") or name):gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
 local function stopRow(a, id, skipped)
