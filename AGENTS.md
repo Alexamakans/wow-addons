@@ -12,6 +12,7 @@ Never assume an API, global, texture, glyph, event or behaviour works on Forever
 - **Check game data at this build**: `https://wago.tools/db2/<Table>/csv?build=1.60.1.70790`. Download into an empty scratch directory and read it with `python3 -I`.
 - **If the source can't settle it, ask the user to check in game** with a short `/run ... print(...)` line before building on it. List anything unverified as "needs an in-game check" when reporting.
 - **Offline stubs prove nothing about the client.** Only stub a game function after confirming it exists on Forever.
+- **Prefer what the repo already uses.** A game function another addon here already calls has been proven in game. Reuse it before reaching for one that only appears in docs or retail code.
 
 ### Known Forever facts (verified)
 
@@ -19,7 +20,6 @@ Never assume an API, global, texture, glyph, event or behaviour works on Forever
 - Most item names load from the server, and about 133 never do. Show every item name through `ns.ItemName(itemID, onLoaded)`.
 - Auction house purchases, commodities included, always arrive by mail, never in bags.
 - Secret values exist (`issecretvalue`): check `ns.IsSecret(v)`. Before reading auras, check `C_Secrets.ShouldAurasBeSecret()`.
-- `GetCoinTextureString` doesn't exist: use `GetMoneyString(copper, true)`.
 - The default font has no `→`; `…` works. Keep in-game text ASCII unless a glyph is known to render.
 - The world map shows no flight points. Away from a flight master, `C_TaxiMap.GetTaxiNodesForMap` reports every flight master as discovered.
 - The flight master's map (`C_TaxiMap.GetAllTaxiNodes`) lists every flight master of your faction, undiscovered ones as `Unreachable`. `GetNumRoutes` still returns 1 for an unreachable neighbour, so check the state first.
