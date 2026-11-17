@@ -49,6 +49,7 @@ local function client(saved)
         function f:RegisterEvent(event) self.events[event] = true end
         function f:UnregisterEvent(event) self.events[event] = nil end
         function f:GetName() return "Stub" end
+        function f:GetFrameLevel() return 1 end
         function f:GetText() return "" end
         return f
     end
