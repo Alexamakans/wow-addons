@@ -1,0 +1,35 @@
+# WoW Forever notes
+
+Facts verified on WoW Forever (interface 16001, build 1.60.1.70790), in game or from Forever's own UI source. Add to this file whenever something new is verified, with the date. Remove an entry if it turns out wrong.
+
+## How to check
+
+- **UI source:** `Gethe/wow-ui-source`, branch `forever`. Clone it sparse into a scratch directory:
+  `git clone --depth 1 -b forever --filter=blob:none --sparse https://github.com/Gethe/wow-ui-source`
+  Then search with `git grep HEAD -- Interface`, which also finds files that aren't checked out.
+  - The API docs are in `Interface/AddOns/Blizzard_APIDocumentationGenerated`.
+  - The game type is `camelot`. In `.toc` files, lines tagged `[AllowLoadGameType camelot]` and files under `Camelot/` load. Files only in a `_Mainline` `.toc`, or tagged `[ExcludeLoadGameType camelot]`, don't.
+- **Game data (DB2):** `https://wago.tools/db2/<Table>/csv?build=1.60.1.70790`.
+- **Server answers about items:** `_forever_/Logs/Hotfix.log`, e.g. `DBReply Table ItemSparse RecID N VALIDATION_RESULT_INVALID`.
+
+## Characters and items
+
+- Every character is "First Last". The game finds a character only by both names (whispers, mail, `/invite`). Unit menus carry `name` + `surname`, not a realm. Use `ns.UnitFullName`, `ns.MenuFullName`, `ns.SameName` and `ns.SplitLeadingName`. Never use `UnitName` or a menu's `name` alone.
+- Most item names aren't in the client's files: they load from the server on request. About 133 items (mostly Season of Discovery recipe outputs) never get a name. An ID the client doesn't know gets no answer at all. Show every item name through `ns.ItemName(itemID, onLoaded)`. (2026-11-13)
+- Auction house purchases, commodities included, always arrive by mail, never in bags. (2026-11-10)
+
+## Client and UI
+
+- Secret values exist: check with `issecretvalue`, or `ns.IsSecret`. Reading auras while they're secret is an error, so check `C_Secrets.ShouldAurasBeSecret()` first.
+- `GetCoinTextureString` doesn't exist. Use `GetMoneyString(copper, true)`. (2026-11-17)
+- The default font has no `→`, which shows as a box. `…` renders. (2026-11-17)
+- The objective tracker keeps its Edit Mode height, so anchoring to its bottom overlaps quests. Anchor below the last module that is shown and has content (`GetContentsHeight() > 0`). Hook `ObjectiveTrackerFrame.NineSlice`'s `SetPoint`, plus OnShow and OnHide; hooking `Update` misses most layouts. See `craft-planner/CraftPlanner/Tracker.lua`. (2026-11-13)
+- Ping: `GameEvent.HandleGlobalMouseEvent` toggles the ping listener when the bare mouse button matches the saved ping binding, whatever modifiers are held. `C_Ping.TogglePingListener` is restricted. See `emote-wheel/`. (2026-11-15)
+
+## Maps and flight paths
+
+- Continent maps: Kalimdor `1414`, Eastern Kingdoms `1415`.
+- The world map shows no flight points. Away from a flight master, `C_TaxiMap.GetTaxiNodesForMap` reports every flight master as discovered. (2026-11-17)
+- At a flight master, `C_TaxiMap.GetAllTaxiNodes` lists every flight master of your faction, undiscovered ones with state `Unreachable`. `GetNumRoutes` still returns 1 for an unreachable neighbour, so check the state first. (2026-11-17)
+- The game's multi-stop routes can't be derived from the `TaxiPath` DB2. Cheapest cost, shortest distance and fewest stops each failed against real routes. Use only routes the game reported. (2026-11-17)
+- `TaxiNodeCost(slot)` is the price the game shows, with reputation and Frequent Flier discounts included.
