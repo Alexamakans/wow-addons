@@ -6,7 +6,7 @@ version from the first one.
 
 ## Unreleased
 
-- **RangeTint** (new): action button icons turn red while your target is out of their range. The colour can be changed in the options.
+- **RangeTint** (new): action button icons turn red while your target is out of their range. The colour is set in the options.
 - **FlightETA**: route planner. `/flighteta` (or `/feta`) opens a resizable continent map: right-click a flight master for the start, left-click one for the destination. It shows the game's own route, each leg's time, the total and the price, with a [Frequent Flier] link and a check or cross for whether you have it; hover a `~` estimate for why. Routes and your discovered flight masters are learned when you open a flight map. Option to show undiscovered flight masters, greyed out.
 - **FlightETA**: the in-flight bar shows `0:48 so far` for a trip not timed yet. Flights are now logged (last 10,000) for features to come.
 - **ProfessionPlan**: recipe data updated for the game's 2026-11-13 patch: five bags need one more cloth, 19 recipes turn grey sooner, Tanning Rack is learnable at 125, and new vendor prices.

@@ -3,8 +3,8 @@ local _, ns = ...
 
 local function help()
     ns.PrintHelp({
-        "/rangetint — status",
-        "/rangetint toggle — turn the tint on or off",
+        "/rangetint — is the tint on?",
+        "/rangetint toggle || on || off — turn the tint on or off",
         "/rangetint options — open the options window",
     })
 end
@@ -19,7 +19,6 @@ SlashCmdList.RANGETINT = function(msg)
     elseif cmd == "toggle" or cmd == "on" or cmd == "off" then
         if cmd == "toggle" then s.enabled = not s.enabled else s.enabled = cmd == "on" end
         ns.Print("out-of-range tint " .. ns.OnOff(s.enabled))
-        ns.Range.Clear()
         ns.Range.Refresh()
     elseif cmd == "options" or cmd == "config" then
         ns.Options:Open()

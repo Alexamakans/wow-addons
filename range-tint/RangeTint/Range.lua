@@ -56,27 +56,15 @@ local function hook(button)
     end)
 end
 
-function Range.Buttons()
-    local list = {}
-    local frames = ActionBarButtonEventsFrame and ActionBarButtonEventsFrame.frames
-    if frames then
-        for _, button in pairs(frames) do list[#list + 1] = button end
-    end
-    return list
-end
-
+-- Every action bar button registers with ActionBarButtonEventsFrame.
 function Range.Update()
-    for _, button in ipairs(Range.Buttons()) do
+    local frames = ActionBarButtonEventsFrame and ActionBarButtonEventsFrame.frames
+    for _, button in pairs(frames or {}) do
         hook(button)
         if hooked[button] then
             if wanted(button) then tint(button) else untint(button) end
         end
     end
-end
-
--- Untint everything, e.g. when turned off.
-function Range.Clear()
-    for button in pairs(tinted) do untint(button) end
 end
 
 local elapsed = 0
@@ -90,9 +78,9 @@ ticker:SetScript("OnUpdate", function(_, dt)
 end)
 
 -- Checks run only while there's a target: without one nothing is out of range.
+-- Also applies a changed setting: turned off untints, a new colour re-tints.
 function Range.Refresh()
-    local active = ns.settings and ns.settings.enabled and UnitExists("target")
-    ticker:SetShown(active and true or false)
+    ticker:SetShown(ns.settings and ns.settings.enabled and UnitExists("target") or false)
     Range.Update()
 end
 

@@ -29,6 +29,7 @@ Facts verified on WoW Forever (interface 16001; build 1.60.1.70790 until 2026-11
 - The default font has no `→`, which shows as a box. `…` renders. (2026-11-17)
 - The objective tracker keeps its Edit Mode height, so anchoring to its bottom overlaps quests. Anchor below the last module that is shown and has content (`GetContentsHeight() > 0`). Hook `ObjectiveTrackerFrame.NineSlice`'s `SetPoint`, plus OnShow and OnHide; hooking `Update` misses most layouts. See `craft-planner/CraftPlanner/Tracker.lua`. (2026-11-13)
 - Range (2026-11-17): `C_ActionBar.IsActionInRange(slot)` works with a hostile target selected. It returns `true`/`false` for ranged actions and `nil` for slots without range. `hooksecurefunc("ActionButton_UpdateRangeIndicator", fn)` fires with `(button, checksRange, inRange)`. With no target, every call was `false false`; the call has not yet been seen with a target selected. Blizzard's code only turns the hotkey text red, never the icon.
+- Tinting action button icons from an addon (`button.icon:SetVertexColor`, re-applied in a `hooksecurefunc(button, "UpdateUsable", ...)` hook) causes no taint errors in combat, and the tint follows stance/form bar swaps instantly. See `range-tint/`. (2026-11-17)
 - Ping: `GameEvent.HandleGlobalMouseEvent` toggles the ping listener when the bare mouse button matches the saved ping binding, whatever modifiers are held. `C_Ping.TogglePingListener` is restricted. See `emote-wheel/`. (2026-11-15)
 
 ## Maps and flight paths

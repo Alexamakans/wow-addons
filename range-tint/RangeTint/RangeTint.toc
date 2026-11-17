@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: RangeTint
-## Notes: Action button icons turn red while your target is out of range.
+## Notes: Action button icons turn red while your target is out of their range.
 ## Author: Alexamakans
 ## Version: 0.1.0
 ## SavedVariables: RangeTintSettings
