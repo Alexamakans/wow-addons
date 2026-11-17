@@ -52,3 +52,9 @@ unchanged.
 
 Exact fonts, sizes and spacing; row pooling; how the panel scrolls if a route is
 taller than the window (the window already grows to fit the panel).
+
+## Change after first in-game look (2026-11-17)
+
+Per-leg time labels on the map were drawn under the pins and cluttered them. Replaced
+(user's suggestion) by one label with the trip's total beside the destination's pin,
+above the pins; nothing when the trip isn't fully timed.

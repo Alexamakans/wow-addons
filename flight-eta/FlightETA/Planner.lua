@@ -164,12 +164,12 @@ local function drawPins()
     end
 end
 
--- Lines between consecutive stops that have pins; a stop off this map is skipped. Each
--- timed leg's time sits at the middle of the leg, from its first stop to its last.
-local labels = {}
-local function drawRoute(r, rows)
+-- Lines between consecutive stops that have pins; a stop off this map is skipped. The
+-- trip's total sits beside the destination's pin, above the pins.
+local etaLabel
+local function drawRoute(r, total)
     for _, l in ipairs(lines) do l:Hide() end
-    for _, l in ipairs(labels) do l:Hide() end
+    if etaLabel then etaLabel:Hide() end
     if not r then return end
     local count = 0
     for i = 1, #r - 1 do
@@ -185,31 +185,23 @@ local function drawRoute(r, rows)
             l:Show()
         end
     end
-    count = 0
-    for _, row in ipairs(rows or {}) do
-        local a, b = nodeOf(row.from), nodeOf(row.to)
-        if row.kind == "leg" and row.time ~= "--:--" and a and b then
-            count = count + 1
-            local label = labels[count]
-            if not label then
-                label = CreateFrame("Frame", nil, canvas)
-                label:SetFrameLevel(canvas:GetFrameLevel() + 3)
-                label.Bg = label:CreateTexture(nil, "BACKGROUND")
-                label.Bg:SetAllPoints()
-                label.Bg:SetColorTexture(0, 0, 0, 0.65)
-                label.Text = label:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                label.Text:SetPoint("CENTER")
-                labels[count] = label
-            end
-            label.Text:SetText(row.time)
-            label:SetSize(label.Text:GetStringWidth() + 8, 14)
-            local ax, ay = pinXY(a)
-            local bx, by = pinXY(b)
-            label:ClearAllPoints()
-            label:SetPoint("CENTER", canvas, "TOPLEFT", (ax + bx) / 2, (ay + by) / 2)
-            label:Show()
-        end
+    local d = nodeOf(dest)
+    if not (total and d) then return end
+    if not etaLabel then
+        etaLabel = CreateFrame("Frame", nil, canvas)
+        etaLabel:SetFrameLevel(canvas:GetFrameLevel() + 8) -- pins are at +5
+        etaLabel.Bg = etaLabel:CreateTexture(nil, "BACKGROUND")
+        etaLabel.Bg:SetAllPoints()
+        etaLabel.Bg:SetColorTexture(0, 0, 0, 0.7)
+        etaLabel.Text = etaLabel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        etaLabel.Text:SetPoint("CENTER")
     end
+    etaLabel.Text:SetText(total)
+    etaLabel:SetSize(etaLabel.Text:GetStringWidth() + 10, 18)
+    local x, y = pinXY(d)
+    etaLabel:ClearAllPoints()
+    etaLabel:SetPoint("LEFT", canvas, "TOPLEFT", x + PIN_PICKED / 2 + 4, y)
+    etaLabel:Show()
 end
 
 -- Panel ------------------------------------------------------------------------
@@ -505,7 +497,7 @@ function Planner:Redraw()
     end
     local r = route()
     local m, ff = model(r)
-    drawRoute(r, m.rows)
+    drawRoute(r, m.total)
     return drawPanel(m, ff)
 end
 
