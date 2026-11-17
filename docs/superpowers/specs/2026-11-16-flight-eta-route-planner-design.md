@@ -142,3 +142,17 @@ map drawing are checked in game.
 - The game gives `GetNumRoutes` = 1 for an undiscovered (`Unreachable`) flight master
   one hop away (2026-11-17: Camp Mojache from Shadowprey), so `Flight.RouteTo` returns
   nil for unreachable nodes; no route to them is saved or shown in tooltips.
+
+## Trip cost (approved 2026-11-17)
+
+- At `TAXIMAP_OPENED`, `TaxiNodeCost(slot)` (the game's own price, reputation and
+  Frequent Flier discounts included) is saved with each route, per character with
+  that character's Frequent Flier status: `route.costs[guid] = { copper, ff }`. Kept
+  while the route's stops are unchanged.
+- Shown in the planner's panel (`Cost  <coins>`) and pin tooltips:
+  - own price, same Frequent Flier status: as is;
+  - own price, other status: ×0.5 (now has it) or ×2 (lost it), with `~`;
+  - only another character's price: theirs, converted the same way, with `~`
+    (reputation discounts differ).
+  - none seen: no cost line.
+- Not summed from the DB2's base prices: they leave out reputation discounts.

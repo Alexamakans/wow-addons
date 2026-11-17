@@ -116,6 +116,24 @@ test("routes: the flight map's unreachable flight masters aren't discovered", fu
     eq(table.concat(R.Discovered(nodes, UNREACHABLE), ","), "22,38")
 end)
 
+test("routes: cost as seen, per character and Frequent Flier status", function()
+    local R = load("Routes").Routes
+    local d = R.Init({})
+    R.Save(d, "s", { 1, 4, 7 }, { guid = "A", copper = 1000, ff = false })
+    local route = R.Get(d, "s", 1, 7)
+    eq(R.Cost(route, "A", false), 1000)
+    local c, est = R.Cost(route, "A", true)
+    eq(c, 500); eq(est, true)
+    c, est = R.Cost(route, "B", false)
+    eq(c, 1000); eq(est, true, "another character's price")
+    R.Save(d, "s", { 1, 4, 7 }, { guid = "B", copper = 900, ff = false })
+    eq(R.Cost(R.Get(d, "s", 1, 7), "A", false), 1000, "kept when the route is the same")
+    eq(R.Cost(R.Get(d, "s", 1, 7), "B", false), 900)
+    R.Save(d, "s", { 1, 7 }, { guid = "B", copper = 800, ff = true })
+    eq(R.Cost(R.Get(d, "s", 1, 7), "A", false), 1600, "a new route drops old prices")
+    eq(R.Cost({ 1, 7 }, "A", false), nil, "no prices seen")
+end)
+
 -- Tracker ------------------------------------------------------------------------
 
 -- Stops on a line along x, 1000 yd apart; stopY moves stops 2 and 3 off the line.

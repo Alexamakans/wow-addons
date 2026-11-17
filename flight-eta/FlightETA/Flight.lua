@@ -153,9 +153,16 @@ ns.On("TAXIMAP_OPENED", function()
         local guid = UnitGUID("player")
         for continent, ids in pairs(byContinent) do ns.Routes.SetKnown(ns.data, guid, continent, ids) end
         local signature = ns.FlightMasters.Signature()
+        local ff = ns.HasFrequentFlier()
         for slot in pairs(bySlot) do
             local nodes = Flight.RouteTo(slot)
-            if nodes then ns.Routes.Save(ns.data, signature, nodes) end
+            if nodes then
+                -- The price the game shows, reputation and Frequent Flier included.
+                local copper = TaxiNodeCost and TaxiNodeCost(slot)
+                local cost = type(copper) == "number" and not ns.IsSecret(copper)
+                    and { guid = guid, copper = copper, ff = ff } or nil
+                ns.Routes.Save(ns.data, signature, nodes, cost)
+            end
         end
     end)
 end)

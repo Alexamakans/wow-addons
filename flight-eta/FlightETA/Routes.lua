@@ -29,15 +29,53 @@ function Routes.Signature(nodeIDs)
     return table.concat(list, ",")
 end
 
-function Routes.Save(data, signature, nodes)
+local function sameStops(a, b)
+    if #a ~= #b then return false end
+    for i = 1, #a do
+        if a[i] ~= b[i] then return false end
+    end
+    return true
+end
+
+-- Saves the game's route; cost (optional) is the price the game showed for it:
+-- { guid, copper, ff }. Each character's price is kept while the stops stay the same.
+--   route.costs[guid] = { copper = n, ff = bool }
+function Routes.Save(data, signature, nodes, cost)
     local set = data.routes[signature]
     if not set then
         set = {}
         data.routes[signature] = set
     end
-    local copy = {}
+    local key = nodes[1] .. ">" .. nodes[#nodes]
+    local prev = set[key]
+    local copy, costs = {}, {}
     for i, id in ipairs(nodes) do copy[i] = id end
-    set[nodes[1] .. ">" .. nodes[#nodes]] = copy
+    if prev and sameStops(prev, nodes) then
+        for guid, c in pairs(prev.costs or {}) do costs[guid] = c end
+    end
+    if cost then costs[cost.guid] = { copper = cost.copper, ff = cost.ff } end
+    copy.costs = costs
+    set[key] = copy
+end
+
+-- A route's price for a character with Frequent Flier status ff: their own price, else
+-- another character's (reputation discounts differ: an estimate). Frequent Flier halves
+-- prices, so a price seen with the other status is converted (an estimate). Returns
+-- copper, estimated; nil when no price was seen.
+function Routes.Cost(route, guid, ff)
+    local costs = route.costs or {}
+    local entry, own = costs[guid], true
+    if not entry then
+        own = false
+        local guids = {}
+        for g in pairs(costs) do guids[#guids + 1] = g end
+        table.sort(guids)
+        entry = guids[1] and costs[guids[1]]
+    end
+    if not entry then return nil end
+    local copper = entry.copper
+    if entry.ff ~= ff then copper = ff and copper / 2 or copper * 2 end
+    return math.floor(copper + 0.5), not own or entry.ff ~= ff
 end
 
 function Routes.Get(data, signature, from, to)

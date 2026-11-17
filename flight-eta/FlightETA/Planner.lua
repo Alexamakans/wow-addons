@@ -47,6 +47,13 @@ local function totalText(r, ff)
     return (estimated and "~" or "") .. ns.Timings.FormatTime(t)
 end
 
+-- The route's price as last seen at a flight master, "~" when estimated; nil if unseen.
+local function costText(r, ff)
+    local copper, estimated = ns.Routes.Cost(r, UnitGUID("player"), ff)
+    if not copper then return nil end
+    return (estimated and "~" or "") .. GetCoinTextureString(copper)
+end
+
 -- Map art ----------------------------------------------------------------------
 
 local function drawArt()
@@ -90,7 +97,10 @@ local function showTooltip(pin)
     if start and start ~= n.nodeID then
         local r = ns.Routes.Get(ns.data, ns.FlightMasters.Signature(), start, n.nodeID)
         if r then
-            GameTooltip:AddLine("ETA " .. totalText(r, ns.HasFrequentFlier()), 1, 1, 1)
+            local ff = ns.HasFrequentFlier()
+            GameTooltip:AddLine("ETA " .. totalText(r, ff), 1, 1, 1)
+            local cost = costText(r, ff)
+            if cost then GameTooltip:AddLine("Cost " .. cost, 1, 1, 1) end
         else
             GameTooltip:AddLine(notKnownText(), 0.6, 0.6, 0.6, true)
         end
@@ -193,10 +203,12 @@ local function panelText(r)
     for _, p in ipairs(ns.Timings.Parts(ns.data, r, ff)) do out[#out + 1] = partText(p) end
     out[#out + 1] = ""
     out[#out + 1] = "Total  " .. totalText(r, ff)
+    local cost = costText(r, ff)
+    out[#out + 1] = "Cost  " .. (cost or "|cff999999not seen yet: open the flight map at the start|r")
     out[#out + 1] = ff and "With Frequent Flier" or "Without Frequent Flier"
     out[#out + 1] = ""
-    out[#out + 1] = "|cff999999~ estimate: converted Frequent Flier status or the other direction. "
-        .. "span: legs timed together.|r"
+    out[#out + 1] = "|cff999999~ estimate: converted Frequent Flier status, the other direction, "
+        .. "or another character's price. span: legs timed together.|r"
     return table.concat(out, "\n")
 end
 
