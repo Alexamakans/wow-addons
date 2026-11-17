@@ -1,10 +1,10 @@
 # Changelog
 
 Changes to the packaged addons (`scripts/package.sh`), newest first. Before packaging
-a new version, add a `## Version N (date)` section at the top: the package takes its
+a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
-## Version 7 (2026-11-17)
+## Unreleased
 
 - **FlightETA**: route planner. `/flighteta` (or `/feta`) opens a resizable continent map: right-click a flight master for the start, left-click one for the destination. It shows the game's own route, each leg's time, the total and the price, with a [Frequent Flier] link and a check or cross for whether you have it; hover a `~` estimate for why. Routes and your discovered flight masters are learned when you open a flight map. Option to show undiscovered flight masters, greyed out.
 - **FlightETA**: the in-flight bar shows `0:48 so far` for a trip not timed yet. Flights are now logged (last 10,000) for features to come.
