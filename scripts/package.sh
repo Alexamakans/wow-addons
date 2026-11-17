@@ -38,54 +38,49 @@ See CHANGELOG.txt for what changed.
 INSTALLING ON WINDOWS
 =====================
 
-1. Close the game completely (not just log out). The game only finds new
-   addons when it starts.
+1. Quit the game fully, not just to character select. It only finds new
+   addons at startup.
 
-2. Open your game folder for WoW Forever. With a default install it is:
+2. Open your WoW Forever folder. With a default install it is:
 
        C:\\Program Files (x86)\\World of Warcraft\\_forever_
 
-   If you installed the game somewhere else: open the Battle.net app, select
-   the game, click the gear icon next to Play and choose "Show in Explorer".
-   Then open the _forever_ folder.
+   Installed elsewhere? In the Battle.net app, click the gear next to Play,
+   choose "Show in Explorer", then open _forever_.
 
-3. Inside _forever_, open the Interface folder, then the AddOns folder.
-   If either folder doesn't exist, create it (right-click > New > Folder),
-   named exactly "Interface" and then "AddOns" inside it.
+3. Inside it, open Interface, then AddOns. Create either folder if it's
+   missing (right-click > New > Folder), spelled exactly like that.
 
-4. Open this zip file. Open its AddOns folder, select every folder inside it
-   (Ctrl+A) and drag them into the game's AddOns folder from step 3.
-   If Windows asks about replacing files, choose "Replace the files in the
-   destination".
+4. In this zip, open the AddOns folder, select everything in it (Ctrl+A) and
+   drag it into the game's AddOns folder. If Windows asks, choose "Replace
+   the files in the destination".
 
-   When done, each addon is its own folder directly inside AddOns, e.g.
+   Each addon must sit directly inside AddOns, e.g.
 
-       ...\\_forever_\\Interface\\AddOns\\Notes\\Notes.toc
+       _forever_\\Interface\\AddOns\\Notes\\Notes.toc
 
-   Not AddOns\\AddOns\\Notes, and not AddOns\\wow-addons\\Notes: the game
-   won't find those.
+   not AddOns\\AddOns\\Notes or AddOns\\wow-addons\\Notes.
 
-5. Start the game. On the character select screen, click "AddOns" (bottom
-   left) to check that they are listed and ticked. If they show as
-   "Out of date", tick "Load out of date AddOns" at the top.
+5. Start the game and click "AddOns" on the character select screen to
+   check they're listed and ticked. If any show as out of date, tick
+   "Load out of date AddOns" at the top of that list.
 
 UPDATING
 ========
 
-Close the game and repeat step 4, replacing the files. Your settings and
-saved data (notes, prices, inventories) are kept: they are stored in the
-_forever_\\WTF folder, not in the addon folders.
+Quit the game and repeat step 4. Your settings and data (notes, prices,
+inventories) are kept: they live in _forever_\\WTF, not in the addon folders.
 
 UNINSTALLING
 ============
 
-Close the game and delete the addon's folder from Interface\\AddOns.
+Quit the game and delete the addon's folder from Interface\\AddOns.
 
 THE ADDONS
 ==========
 
-Install only the ones you want; each folder is a separate addon.
-Most have options under Esc > Options > AddOns.
+Each folder is a separate addon: install only the ones you want. Each has
+options under Esc > Options > AddOns.
 
 ${list}
 QuestieQuiet only does something if you also use the Questie addon.
