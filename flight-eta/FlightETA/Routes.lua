@@ -41,7 +41,7 @@ end
 -- { guid, copper, ff, reaction }, reaction being the flight master's UnitReaction to
 -- the player (may follow reputation, which discounts prices; unused so far). Each
 -- character's price is kept while the stops stay the same. stamp (optional):
--- { b = build, t = time() }, kept on the route and on the price.
+-- { b = build, t = time() } of when last seen, kept on the route and on the price.
 --   route.costs[guid] = { copper = n, ff = bool, reaction = n, b, t }
 function Routes.Save(data, signature, nodes, cost, stamp)
     local set = data.routes[signature]

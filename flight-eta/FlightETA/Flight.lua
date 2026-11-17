@@ -71,11 +71,12 @@ local function begin(f, now)
     updateBar(now)
 end
 
--- The flight log's entry (FlightLog), written on landing.
-local function log(now)
+-- The flight log's entry (FlightLog), written on landing; landed: at the last stop.
+local function log(now, landed)
     local entry = flight.log
     if not entry then return end
     entry.seconds = now - flight.startT
+    entry.landed = landed
     entry.resumed = flight.resumed or nil
     ns.FlightLog.Add(ns.data, entry)
 end
@@ -112,6 +113,12 @@ local function tick()
             ns.data.flight = nil
             resuming = nil
         elseif now > resuming.untilT then
+            -- Not flying after all (it ended while logged out): logged, untimed.
+            local entry = resuming.flight.log
+            if entry then
+                entry.resumed, entry.landed = true, nil
+                ns.FlightLog.Add(ns.data, entry)
+            end
             ns.data.flight = nil
             resuming = nil
         end
@@ -121,8 +128,9 @@ local function tick()
             record(flight.tracker:Sample(now, position()))
             updateBar(now)
         else
-            record(flight.tracker:Land(now, position()))
-            log(now)
+            local x, y = position()
+            record(flight.tracker:Land(now, x, y))
+            log(now, flight.tracker:AtEnd(x, y))
             finish()
         end
     end

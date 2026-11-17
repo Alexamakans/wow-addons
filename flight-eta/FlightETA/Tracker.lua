@@ -85,10 +85,15 @@ function Tracker:Sample(now, x, y)
     return self:advance(nil)
 end
 
+-- Whether x, y is at the last stop (an early landing, a death or a teleport isn't).
+function Tracker:AtEnd(x, y)
+    local last = self.positions[self.nodes[#self.nodes]]
+    return x ~= nil and y ~= nil and last ~= nil and dist2(last, x, y) <= MARGIN * MARGIN
+end
+
 -- On landing at time now: the last segment, only if the flight ended at the last stop.
 function Tracker:Land(now, x, y)
-    local last = self.positions[self.nodes[#self.nodes]]
-    if x == nil or y == nil or not last or dist2(last, x, y) > MARGIN * MARGIN then return {} end
+    if not self:AtEnd(x, y) then return {} end
     return { { nodes = slice(self.nodes, self.segStart, #self.nodes), seconds = now - self.startT } }
 end
 

@@ -294,6 +294,10 @@ test("tracker: landing away from the last stop records nothing for the last segm
     local tr = ns.Tracker.New({ 1, 2, 3, 4 }, stops(), 0)
     local _, tEnd = fly(tr, 2700)
     eq(#tr:Land(tEnd, 2700, 0), 0)
+    eq(tr:AtEnd(2700, 0), false, "landed short")
+    eq(tr:AtEnd(nil, nil), false, "no position")
+    local last = stops()[4]
+    eq(tr:AtEnd(last.x, last.y), true, "at the last stop")
 end)
 
 test("tracker: resume after a login pauses; after a reload the gap counts", function()
