@@ -61,7 +61,8 @@ end
 -- A route's price for a character with Frequent Flier status ff: their own price, else
 -- another character's (reputation discounts differ: an estimate). Frequent Flier halves
 -- prices, so a price seen with the other status is converted (an estimate). Returns
--- copper, estimated; nil when no price was seen.
+-- copper, estimated, why ("other": another character's; "ff": converted); nil when no
+-- price was seen.
 function Routes.Cost(route, guid, ff)
     local costs = route.costs or {}
     local entry, own = costs[guid], true
@@ -75,7 +76,8 @@ function Routes.Cost(route, guid, ff)
     if not entry then return nil end
     local copper = entry.copper
     if entry.ff ~= ff then copper = ff and copper / 2 or copper * 2 end
-    return math.floor(copper + 0.5), not own or entry.ff ~= ff
+    local why = not own and "other" or entry.ff ~= ff and "ff" or nil
+    return math.floor(copper + 0.5), why ~= nil, why
 end
 
 function Routes.Get(data, signature, from, to)

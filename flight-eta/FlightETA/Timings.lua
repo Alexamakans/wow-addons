@@ -68,7 +68,8 @@ local function slice(nodes, i, j)
 end
 
 -- A trip through nodes split into the parts its time comes from, in order:
--- { nodes = {…}, seconds = n or nil, estimated = bool, span = bool }. Each leg: its own
+-- { nodes = {…}, seconds = n or nil, estimated = bool, span = bool, why }; why says what
+-- makes it an estimate: "ff" (other Frequent Flier status, converted), "reverse". Each leg: its own
 -- timing (same status, else converted), else the reverse leg's (an estimate), else the
 -- longest span starting there. An untimed leg has no seconds; the walk goes on after it.
 function Timings.Parts(data, nodes, ff)
@@ -77,18 +78,21 @@ function Timings.Parts(data, nodes, ff)
     while i < #nodes do
         local a, b = nodes[i], nodes[i + 1]
         local t, est = timeOf(data.legs[a .. ">" .. b], ff)
+        local why = est and "ff" or nil
         if not t then
             t = timeOf(data.legs[b .. ">" .. a], ff)
             est = t ~= nil
+            why = t and "reverse" or nil
         end
         local step, span = 1, false
         if not t then
             for j = #nodes, i + 2, -1 do
                 t, est = timeOf(data.spans[Timings.Key(slice(nodes, i, j))], ff)
-                if t then step, span = j - i, true; break end
+                if t then step, span, why = j - i, true, est and "ff" or nil; break end
             end
         end
-        parts[#parts + 1] = { nodes = slice(nodes, i, i + step), seconds = t, estimated = est or false, span = span }
+        parts[#parts + 1] = { nodes = slice(nodes, i, i + step), seconds = t, estimated = est or false, span = span,
+            why = why }
         i = i + step
     end
     return parts

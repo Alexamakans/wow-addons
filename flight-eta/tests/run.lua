@@ -73,6 +73,16 @@ test("timings: parts list each leg, span and untimed leg", function()
     eq(T.Trip(d, { 1, 2, 3, 4, 5, 6 }, false), nil)
 end)
 
+test("timings: parts say why an estimate is one", function()
+    local T = load("Timings").Timings
+    local d = T.Init({})
+    T.Record(d, { 1, 2 }, false, 30)
+    T.Record(d, { 3, 2 }, false, 40)
+    T.Record(d, { 3, 4 }, true, 50)
+    local parts = T.Parts(d, { 1, 2, 3, 4 }, false)
+    eq(parts[1].why, nil); eq(parts[2].why, "reverse"); eq(parts[3].why, "ff")
+end)
+
 test("timings: time format", function()
     local T = load("Timings").Timings
     eq(T.FormatTime(75), "1:15"); eq(T.FormatTime(5), "0:05")
@@ -132,6 +142,10 @@ test("routes: cost as seen, per character and Frequent Flier status", function()
     R.Save(d, "s", { 1, 7 }, { guid = "B", copper = 800, ff = true })
     eq(R.Cost(R.Get(d, "s", 1, 7), "A", false), 1600, "a new route drops old prices")
     eq(R.Cost({ 1, 7 }, "A", false), nil, "no prices seen")
+    R.Save(d, "s", { 1, 7 }, { guid = "A", copper = 800, ff = false })
+    eq(select(3, R.Cost(R.Get(d, "s", 1, 7), "A", false)), nil)
+    eq(select(3, R.Cost(R.Get(d, "s", 1, 7), "A", true)), "ff")
+    eq(select(3, R.Cost(R.Get(d, "s", 1, 7), "C", false)), "other")
 end)
 
 -- Tracker ------------------------------------------------------------------------
