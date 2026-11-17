@@ -148,6 +148,53 @@ test("routes: cost as seen, per character and Frequent Flier status", function()
     eq(select(3, R.Cost(R.Get(d, "s", 1, 7), "C", false)), "other")
 end)
 
+-- Planner model ------------------------------------------------------------------
+
+local NAMES = { [1] = "Thunder Bluff, Mulgore", [2] = "Camp Taurajo, The Barrens", [3] = "Crossroads, The Barrens",
+    [4] = "Ratchet, The Barrens" }
+local function nameOf(id) return NAMES[id] or ("#" .. id) end
+local function money(c) return c .. "c" end
+local function kinds(rows)
+    local out = {}
+    for i, r in ipairs(rows) do out[i] = r.kind == "stop" and r.name or r.time end
+    return table.concat(out, "|")
+end
+
+test("planner model: ok route", function()
+    local M = load("Timings", "PlannerModel").PlannerModel
+    local m = M.Build({ startName = nameOf(1), destName = nameOf(4), route = { 1, 2, 3, 4 }, nameOf = nameOf,
+        parts = { { nodes = { 1, 2 }, seconds = 86, estimated = false }, { nodes = { 2, 3 }, seconds = 80, estimated = true, why = "reverse" },
+            { nodes = { 3, 4 }, seconds = 52, estimated = false } },
+        cost = 297, money = money })
+    eq(m.title, "Thunder Bluff to Ratchet"); eq(m.state, "ok"); eq(m.total, "~3:38"); eq(m.cost, "297c"); eq(m.costTip, nil)
+    eq(kinds(m.rows), "Thunder Bluff|1:26|Camp Taurajo|~1:20|Crossroads|0:52|Ratchet")
+    eq(m.rows[1].full, "Thunder Bluff, Mulgore")
+    eq(m.rows[4].tip, "Only timed in the other direction.")
+end)
+
+test("planner model: span, untimed leg, no price, unknown route", function()
+    local M = load("Timings", "PlannerModel").PlannerModel
+    local m = M.Build({ startName = nameOf(1), destName = nameOf(4), route = { 1, 2, 3, 4 }, nameOf = nameOf, money = money,
+        parts = { { nodes = { 1, 2, 3 }, seconds = 166, estimated = false, span = true }, { nodes = { 3, 4 } } } })
+    eq(m.state, "untimed"); eq(m.total, nil); eq(m.cost, nil)
+    eq(kinds(m.rows), "Thunder Bluff|2:46|Camp Taurajo|Crossroads|--:--|Ratchet")
+    eq(m.rows[3].skipped, true)
+    eq(m.rows[5].tip, "Not timed yet.")
+    local u = M.Build({ startName = nameOf(1), destName = nameOf(4), nameOf = nameOf, money = money,
+        cost = 10, costWhy = "other" })
+    eq(u.state, "unknown"); eq(#u.rows, 0); eq(u.cost, nil, "no route, no price")
+    local c = M.Build({ startName = nameOf(1), destName = nameOf(2), route = { 1, 2 }, nameOf = nameOf, money = money,
+        parts = { { nodes = { 1, 2 }, seconds = 60, estimated = false } }, cost = 10, costWhy = "other" })
+    eq(c.cost, "~10c"); eq(c.costTip, "Another character's price; reputation discounts differ.")
+end)
+
+test("planner model: short names", function()
+    local M = load("Timings", "PlannerModel").PlannerModel
+    eq(M.ShortName("Thunder Bluff, Mulgore"), "Thunder Bluff")
+    eq(M.ShortName("Moonglade"), "Moonglade")
+    eq(M.ShortName("#1234"), "#1234")
+end)
+
 -- Tracker ------------------------------------------------------------------------
 
 -- Stops on a line along x, 1000 yd apart; stopY moves stops 2 and 3 off the line.
