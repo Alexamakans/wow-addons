@@ -37,7 +37,7 @@ Never assume an API, global, texture, glyph, event or behaviour works on Forever
 - **Windows**: `ButtonFrameTemplate` (hide the portrait and button bar), Esc closes via `UISpecialFrames`, slash commands in `Commands.lua`.
   - A frame is shown when created and `Hide()` runs `OnHide`. Hide it, or set its scripts, only after everything those scripts use exists.
 - **Generated files** (e.g. `flight-eta/FlightETA/Nodes.lua`): edit the generator in `scripts/` and rerun it; never hand-edit the output.
-- **Each addon** lives in `<addon-dir>/<AddonName>/` with a `.toc`, plus `README.md` and `tests/run.lua` next to that folder. Design specs and plans go in `docs/superpowers/`.
+- **Each addon** lives in `<addon-dir>/<AddonName>/` with a `.toc`. `README.md` and, where there are tests, `tests/run.lua` sit next to that folder. Design specs and plans go in `docs/superpowers/`.
 - **Releases**: add a `## Version N (date)` section to the top of `CHANGELOG.md`, then run `scripts/package.sh`, which writes `dist/`.
 
 ## Before calling a change done
