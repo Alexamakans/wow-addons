@@ -10,6 +10,7 @@ Facts verified on WoW Forever (interface 16001, build 1.60.1.70790), in game or 
   - The API docs are in `Interface/AddOns/Blizzard_APIDocumentationGenerated`.
   - The game type is `camelot`. In `.toc` files, lines tagged `[AllowLoadGameType camelot]` and files under `Camelot/` load. Files only in a `_Mainline` `.toc`, or tagged `[ExcludeLoadGameType camelot]`, don't.
 - **Game data (DB2):** `https://wago.tools/db2/<Table>/csv?build=1.60.1.70790`.
+- **In-game checks:** chat escapes every `|` the user types, so a `/run` line that prints texture or link codes must build them with `"\124"`, e.g. `local p="\124" print(p.."TInterface\\RaidFrame\\ReadyCheck-Ready:16"..p.."t")`.
 - **Server answers about items:** `_forever_/Logs/Hotfix.log`, e.g. `DBReply Table ItemSparse RecID N VALIDATION_RESULT_INVALID`.
 
 ## Characters and items
@@ -22,6 +23,7 @@ Facts verified on WoW Forever (interface 16001, build 1.60.1.70790), in game or 
 
 - Secret values exist: check with `issecretvalue`, or `ns.IsSecret`. Reading auras while they're secret is an error, so check `C_Secrets.ShouldAurasBeSecret()` first.
 - `GetCoinTextureString` doesn't exist. Use `GetMoneyString(copper, true)`. (2026-11-17)
+- Inline icons that render (2026-11-17): `Interface\RaidFrame\ReadyCheck-Ready` / `ReadyCheck-NotReady` (green check / red cross) and atlases `UI-LFG-ReadyMark` / `UI-LFG-DeclineMark`. `C_Spell.GetSpellLink(id)` gives a working `[Spell]` link.
 - The default font has no `→`, which shows as a box. `…` renders. (2026-11-17)
 - The objective tracker keeps its Edit Mode height, so anchoring to its bottom overlaps quests. Anchor below the last module that is shown and has content (`GetContentsHeight() > 0`). Hook `ObjectiveTrackerFrame.NineSlice`'s `SetPoint`, plus OnShow and OnHide; hooking `Update` misses most layouts. See `craft-planner/CraftPlanner/Tracker.lua`. (2026-11-13)
 - Ping: `GameEvent.HandleGlobalMouseEvent` toggles the ping listener when the bare mouse button matches the saved ping binding, whatever modifiers are held. `C_Ping.TogglePingListener` is restricted. See `emote-wheel/`. (2026-11-15)
