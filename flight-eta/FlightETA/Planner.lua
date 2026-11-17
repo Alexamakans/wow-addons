@@ -51,7 +51,7 @@ end
 local function costText(r, ff)
     local copper, estimated = ns.Routes.Cost(r, UnitGUID("player"), ff)
     if not copper then return nil end
-    return (estimated and "~" or "") .. GetCoinTextureString(copper)
+    return (estimated and "~" or "") .. GetMoneyString(copper, true)
 end
 
 -- Map art ----------------------------------------------------------------------
