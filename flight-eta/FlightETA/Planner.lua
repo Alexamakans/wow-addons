@@ -30,28 +30,37 @@ local function route()
     return ns.Routes.Get(ns.data, ns.FlightMasters.Signature(), start, dest)
 end
 
-local function names(list)
-    local out = {}
-    for i, id in ipairs(list) do out[i] = ns.NodeName(id) end
-    return table.concat(out, " to ")
-end
+local FREQUENT_FLIER = 1225490
+local CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t"
+local CROSS = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:14|t"
+local ROW_H = 18
+local GREY, PROBLEM = { 0.6, 0.6, 0.6 }, { 0.85, 0.45, 0.4 }
 
 local function notKnownText()
-    return ("Route not known yet: open the flight map at %s."):format(ns.NodeName(start))
+    return ("Open the flight map at %s to learn this route."):format(ns.PlannerModel.ShortName(ns.NodeName(start)))
 end
 
--- The trip's total, as on the flight map: "ETA 2:35", "ETA ~2:35", "ETA not timed yet".
+-- The trip's total for a pin's tooltip: "2:35", "~2:35", "not timed yet".
 local function totalText(r, ff)
     local t, estimated = ns.Timings.Trip(ns.data, r, ff)
     if not t then return "not timed yet" end
     return (estimated and "~" or "") .. ns.Timings.FormatTime(t)
 end
 
--- The route's price as last seen at a flight master, "~" when estimated; nil if unseen.
-local function costText(r, ff)
-    local copper, estimated = ns.Routes.Cost(r, UnitGUID("player"), ff)
-    if not copper then return nil end
-    return (estimated and "~" or "") .. GetMoneyString(copper, true)
+local function money(copper)
+    return GetMoneyString(copper, true)
+end
+
+-- What the panel shows for a route (nil route: not known), PlannerModel.Build.
+local function model(r)
+    local ff = ns.HasFrequentFlier()
+    local copper, _, why
+    if r then copper, _, why = ns.Routes.Cost(r, UnitGUID("player"), ff) end
+    return ns.PlannerModel.Build({
+        startName = ns.NodeName(start), destName = ns.NodeName(dest), route = r,
+        parts = r and ns.Timings.Parts(ns.data, r, ff), nameOf = ns.NodeName,
+        cost = copper, costWhy = why, money = money,
+    }), ff
 end
 
 -- Map art ----------------------------------------------------------------------
@@ -99,8 +108,8 @@ local function showTooltip(pin)
         if r then
             local ff = ns.HasFrequentFlier()
             GameTooltip:AddLine("ETA " .. totalText(r, ff), 1, 1, 1)
-            local cost = costText(r, ff)
-            if cost then GameTooltip:AddLine("Cost " .. cost, 1, 1, 1) end
+            local copper, estimated = ns.Routes.Cost(r, UnitGUID("player"), ff)
+            if copper then GameTooltip:AddLine("Cost " .. (estimated and "~" or "") .. money(copper), 1, 1, 1) end
         else
             GameTooltip:AddLine(notKnownText(), 0.6, 0.6, 0.6, true)
         end
@@ -155,9 +164,12 @@ local function drawPins()
     end
 end
 
--- Lines between consecutive stops that have pins; a stop off this map is skipped.
-local function drawRoute(r)
+-- Lines between consecutive stops that have pins; a stop off this map is skipped. Each
+-- timed leg's time sits at the middle of the leg, from its first stop to its last.
+local labels = {}
+local function drawRoute(r, rows)
     for _, l in ipairs(lines) do l:Hide() end
+    for _, l in ipairs(labels) do l:Hide() end
     if not r then return end
     local count = 0
     for i = 1, #r - 1 do
@@ -173,43 +185,193 @@ local function drawRoute(r)
             l:Show()
         end
     end
+    count = 0
+    for _, row in ipairs(rows or {}) do
+        local a, b = nodeOf(row.from), nodeOf(row.to)
+        if row.kind == "leg" and row.time ~= "--:--" and a and b then
+            count = count + 1
+            local label = labels[count]
+            if not label then
+                label = CreateFrame("Frame", nil, canvas)
+                label:SetFrameLevel(canvas:GetFrameLevel() + 3)
+                label.Bg = label:CreateTexture(nil, "BACKGROUND")
+                label.Bg:SetAllPoints()
+                label.Bg:SetColorTexture(0, 0, 0, 0.65)
+                label.Text = label:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                label.Text:SetPoint("CENTER")
+                labels[count] = label
+            end
+            label.Text:SetText(row.time)
+            label:SetSize(label.Text:GetStringWidth() + 8, 14)
+            local ax, ay = pinXY(a)
+            local bx, by = pinXY(b)
+            label:ClearAllPoints()
+            label:SetPoint("CENTER", canvas, "TOPLEFT", (ax + bx) / 2, (ay + by) / 2)
+            label:Show()
+        end
+    end
 end
 
 -- Panel ------------------------------------------------------------------------
 
-local function partText(p)
-    local text = names(p.nodes) .. "  "
-    if not p.seconds then return text .. "|cff999999not timed|r" end
-    text = text .. (p.estimated and "~" or "") .. ns.Timings.FormatTime(p.seconds)
-    if p.span then text = text .. " (span)" end
-    return text
+local function tooltip(owner, lines)
+    GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
+    for i, line in ipairs(lines) do
+        if i == 1 then GameTooltip:AddLine(line, 1, 1, 1, true) else GameTooltip:AddLine(line, nil, nil, nil, true) end
+    end
+    GameTooltip:Show()
 end
 
-local function panelText(r)
-    if not ns.FlightMasters.HasKnown(mapID) then
-        local info = C_Map.GetMapInfo(mapID)
-        return ("Open a flight master's map in %s first: that's where FlightETA learns which "
-            .. "flight masters you've discovered and their routes."):format(info and info.name or "this continent")
+local function hideTooltip() GameTooltip:Hide() end
+
+local function setColor(fs, color)
+    if color then fs:SetTextColor(color[1], color[2], color[3]) else fs:SetTextColor(1, 1, 1) end
+end
+
+-- A row of the timeline: a stop (pin icon, name) or a leg (line, time). Hover: the full
+-- name, or why a time is an estimate.
+local rows = {}
+local function getRow(i)
+    if rows[i] then return rows[i] end
+    local row = CreateFrame("Frame", nil, panel)
+    row:SetSize(PANEL_W - 20, ROW_H)
+    row:EnableMouse(true)
+    row.Icon = row:CreateTexture(nil, "ARTWORK")
+    row.Icon:SetTexture(ICON)
+    row.Icon:SetSize(12, 12)
+    row.Icon:SetPoint("LEFT", 2, 0)
+    row.Line = row:CreateTexture(nil, "ARTWORK")
+    row.Line:SetColorTexture(1, 0.82, 0.2, 0.9)
+    row.Line:SetSize(2, ROW_H)
+    row.Line:SetPoint("LEFT", 7, 0)
+    row.Text = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    row.Text:SetPoint("LEFT", 20, 0)
+    row.Text:SetPoint("RIGHT", -4, 0)
+    row.Text:SetJustifyH("LEFT")
+    row.Text:SetWordWrap(false)
+    row.Time = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    row.Time:SetPoint("RIGHT", -4, 0)
+    row:SetScript("OnEnter", function(self)
+        if self.tipTitle then tooltip(self, { self.tipTitle, self.tip }) end
+    end)
+    row:SetScript("OnLeave", hideTooltip)
+    rows[i] = row
+    return row
+end
+
+local function drawRows(list, top)
+    for _, row in ipairs(rows) do row:Hide() end
+    for i, r in ipairs(list) do
+        local row = getRow(i)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -(top + (i - 1) * ROW_H))
+        local stop = r.kind == "stop"
+        row.Icon:SetShown(stop)
+        row.Line:SetShown(not stop or r.skipped)
+        row.Icon:SetVertexColor(1, 1, 1)
+        if stop then
+            row.Text:SetText(r.name)
+            setColor(row.Text, r.skipped and GREY)
+            row.Time:SetText("")
+            row.tipTitle, row.tip = r.full, r.skipped and "Passed on the way; timed as part of the span." or nil
+        else
+            row.Text:SetText("")
+            row.Time:SetText(r.time)
+            setColor(row.Time, r.time == "--:--" and GREY)
+            row.tipTitle, row.tip = r.tip and r.time, r.tip
+        end
+        row:Show()
     end
-    if not (start and dest) or start == dest then
-        return "Right-click a flight master to set the start, left-click to set the destination."
+    return top + #list * ROW_H
+end
+
+-- Fills the panel and returns its height.
+local function drawPanel(m, ff, message)
+    local p = panel
+    for _, w in ipairs({ p.Title, p.Total, p.Cost, p.Note, p.FF }) do w:Hide() end
+    if message then
+        p.Note:ClearAllPoints()
+        p.Note:SetPoint("TOPLEFT", 0, 0)
+        p.Note:SetText(message)
+        p.Note:Show()
+        drawRows({}, 0)
+        return p.Note:GetStringHeight()
     end
-    local out = { ("|cffffd100%s to %s|r"):format(ns.NodeName(start), ns.NodeName(dest)), "" }
-    if not r then
-        out[#out + 1] = notKnownText()
-        return table.concat(out, "\n")
+    p.Title:SetText(m.title)
+    p.Title:Show()
+    local y = p.Title:GetStringHeight() + 6
+    p.Total:ClearAllPoints()
+    p.Total:SetPoint("TOPLEFT", 0, -y)
+    if m.state == "ok" then
+        p.Total:SetText(m.total)
+        setColor(p.Total, nil)
+    else
+        p.Total:SetText(m.state == "unknown" and "Route not known" or "Not timed yet")
+        setColor(p.Total, PROBLEM)
     end
-    local ff = ns.HasFrequentFlier()
-    for _, p in ipairs(ns.Timings.Parts(ns.data, r, ff)) do out[#out + 1] = partText(p) end
-    out[#out + 1] = ""
-    out[#out + 1] = "Total  " .. totalText(r, ff)
-    local cost = costText(r, ff)
-    out[#out + 1] = "Cost  " .. (cost or "|cff999999not seen yet: open the flight map at the start|r")
-    out[#out + 1] = ff and "With Frequent Flier" or "Without Frequent Flier"
-    out[#out + 1] = ""
-    out[#out + 1] = "|cff999999~ estimate: converted Frequent Flier status, the other direction, "
-        .. "or another character's price. span: legs timed together.|r"
-    return table.concat(out, "\n")
+    p.Total:Show()
+    if m.cost then
+        p.Cost.Text:SetText(m.cost)
+        p.Cost:SetSize(p.Cost.Text:GetStringWidth(), p.Total:GetStringHeight())
+        p.Cost:ClearAllPoints()
+        p.Cost:SetPoint("TOPRIGHT", p, "TOPRIGHT", -4, -y)
+        p.Cost.tip = m.costTip
+        p.Cost:Show()
+    end
+    y = y + p.Total:GetStringHeight() + 4
+    if m.state == "unknown" then
+        p.Note:ClearAllPoints()
+        p.Note:SetPoint("TOPLEFT", 0, -y)
+        p.Note:SetText(notKnownText())
+        p.Note:Show()
+        drawRows({}, 0)
+        return y + p.Note:GetStringHeight()
+    end
+    local link = C_Spell.GetSpellLink and C_Spell.GetSpellLink(FREQUENT_FLIER)
+    p.FF.Text:SetText((link or "Frequent Flier") .. " " .. (ff and CHECK or CROSS))
+    p.FF:SetSize(PANEL_W - 20, 18)
+    p.FF:ClearAllPoints()
+    p.FF:SetPoint("TOPLEFT", 0, -y)
+    p.FF:Show()
+    y = y + 18 + 8
+    return drawRows(m.rows, y)
+end
+
+local function createPanel()
+    panel = CreateFrame("Frame", nil, frame.Inset)
+    panel:SetPoint("TOPLEFT", canvas, "TOPRIGHT", 12, -4)
+    panel:SetSize(PANEL_W - 20, 10)
+    panel.Title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    panel.Title:SetPoint("TOPLEFT")
+    panel.Title:SetWidth(PANEL_W - 24)
+    panel.Title:SetJustifyH("LEFT")
+    panel.Total = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalHuge")
+    panel.Total:SetJustifyH("LEFT")
+    panel.Cost = CreateFrame("Frame", nil, panel)
+    panel.Cost.Text = panel.Cost:CreateFontString(nil, "ARTWORK", "GameFontHighlightLarge")
+    panel.Cost.Text:SetPoint("RIGHT")
+    panel.Cost:EnableMouse(true)
+    panel.Cost:SetScript("OnEnter", function(self)
+        if self.tip then tooltip(self, { self.Text:GetText(), self.tip }) end
+    end)
+    panel.Cost:SetScript("OnLeave", hideTooltip)
+    panel.Note = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    panel.Note:SetWidth(PANEL_W - 24)
+    panel.Note:SetJustifyH("LEFT")
+    setColor(panel.Note, GREY)
+    -- Frequent Flier: the spell's link (hover for the game's tooltip) and a check or cross.
+    panel.FF = CreateFrame("Frame", nil, panel)
+    panel.FF:SetHyperlinksEnabled(true)
+    panel.FF.Text = panel.FF:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    panel.FF.Text:SetPoint("LEFT")
+    panel.FF:SetScript("OnHyperlinkEnter", function(self, link)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:SetHyperlink(link)
+        GameTooltip:AddLine(ns.HasFrequentFlier() and "You have it: times and prices include it."
+            or "You don't have it: times and prices are without it.", 0.6, 0.8, 1, true)
+        GameTooltip:Show()
+    end)
+    panel.FF:SetScript("OnHyperlinkLeave", hideTooltip)
 end
 
 -- Window -----------------------------------------------------------------------
@@ -280,12 +442,7 @@ local function create()
     canvas:SetSize(ns.settings.plannerMapWidth, ns.settings.plannerMapWidth * 2 / 3)
     canvas:SetClipsChildren(true) -- the last row and column of tiles run past the art
 
-    panel = frame.Inset:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    panel:SetPoint("TOPLEFT", canvas, "TOPRIGHT", 12, -4)
-    panel:SetWidth(PANEL_W - 20)
-    panel:SetJustifyH("LEFT")
-    panel:SetJustifyV("TOP")
-    panel:SetSpacing(2)
+    createPanel()
 
     -- Drag the corner to resize: the width sets the map's size, the height follows it.
     frame:SetResizable(true)
@@ -326,18 +483,30 @@ function Planner:Refresh()
     nodes = ns.FlightMasters.List(mapID, ns.settings.showUndiscovered)
     if dest and not nodeOf(dest) then dest = nil end
     if start and not nodeOf(start) then start = nil end
-    Planner:Redraw()
+    local height = Planner:Redraw()
     if frame.sizing then return end
-    -- Tall enough for the map and for the panel's text, whichever is taller.
-    frame:SetSize(canvas:GetWidth() + PANEL_W + 20, math.max(canvas:GetHeight(), panel:GetStringHeight()) + 66)
+    -- Tall enough for the map and for the panel, whichever is taller.
+    frame:SetSize(canvas:GetWidth() + PANEL_W + 20, math.max(canvas:GetHeight(), height) + 66)
 end
 
--- Pins, the route and the panel, at the canvas's current size.
+-- Pins, the route and the panel, at the canvas's current size. Returns the panel's
+-- height.
 function Planner:Redraw()
-    local r = route()
     drawPins()
-    drawRoute(r)
-    panel:SetText(panelText(r))
+    if not ns.FlightMasters.HasKnown(mapID) then
+        drawRoute(nil)
+        local info = C_Map.GetMapInfo(mapID)
+        return drawPanel(nil, nil, ("Open a flight master's map in %s first: that's where FlightETA learns "
+            .. "which flight masters you've discovered and their routes."):format(info and info.name or "this continent"))
+    end
+    if not (start and dest) or start == dest then
+        drawRoute(nil)
+        return drawPanel(nil, nil, "Right-click a flight master to set the start, left-click to set the destination.")
+    end
+    local r = route()
+    local m, ff = model(r)
+    drawRoute(r, m.rows)
+    return drawPanel(m, ff)
 end
 
 function Planner:Toggle()

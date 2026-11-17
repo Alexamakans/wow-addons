@@ -170,6 +170,7 @@ test("planner model: ok route", function()
     eq(kinds(m.rows), "Thunder Bluff|1:26|Camp Taurajo|~1:20|Crossroads|0:52|Ratchet")
     eq(m.rows[1].full, "Thunder Bluff, Mulgore")
     eq(m.rows[4].tip, "Only timed in the other direction.")
+    eq(m.rows[4].from, 2); eq(m.rows[4].to, 3)
 end)
 
 test("planner model: span, untimed leg, no price, unknown route", function()

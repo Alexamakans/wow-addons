@@ -24,11 +24,17 @@ local function stopRow(a, id, skipped)
     return { kind = "stop", name = Model.ShortName(full), full = full, skipped = skipped }
 end
 
+-- A leg (or span) between two stops: from and to are its first and last node IDs.
 local function legRow(part)
-    if not part.seconds then return { kind = "leg", time = "--:--", tip = LEG_TIPS.untimed } end
+    local row = { kind = "leg", from = part.nodes[1], to = part.nodes[#part.nodes] }
+    if not part.seconds then
+        row.time, row.tip = "--:--", LEG_TIPS.untimed
+        return row
+    end
     local tip = part.span and LEG_TIPS.span or nil
     if part.why then tip = (tip and tip .. " " or "") .. LEG_TIPS[part.why] end
-    return { kind = "leg", time = (part.estimated and "~" or "") .. ns.Timings.FormatTime(part.seconds), tip = tip }
+    row.time, row.tip = (part.estimated and "~" or "") .. ns.Timings.FormatTime(part.seconds), tip
+    return row
 end
 
 -- a = { startName, destName, route, parts, nameOf, cost, costWhy, money } (see the plan).
