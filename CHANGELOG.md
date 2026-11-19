@@ -4,6 +4,10 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
+## Unreleased
+
+- **ItemLock** (new): Alt+click an item in your bags to lock it. Locked items get a padlock and a tooltip line, and right-clicking one at a vendor does nothing, so it can't be sold by accident. `/itemlock` lists locked items to unlock them.
+
 ## Version 7 (2026-11-17)
 
 - **RangeTint** (new): action button icons turn red while your target is out of their range. The colour is set in the options.
