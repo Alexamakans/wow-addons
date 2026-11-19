@@ -20,10 +20,10 @@ local function buys()
     return ns.State and ns.State.ShoppingList(AHPanel.Redraw) or {}
 end
 
--- "×36 still needed", plus who else it's for: " for Ana Smith" when it's all theirs,
+-- "×36", plus who else it's for: " for Ana Smith" when it's all theirs,
 -- " (6 for Ana Smith)" when some is mine; several others are counted, not named.
 local function needText(buy)
-    local text = "×" .. math.floor(buy.count) .. " still needed"
+    local text = "×" .. math.floor(buy.count)
     local others, n = buy.others or {}, 0
     for _, o in ipairs(others) do n = n + o.count end
     if #others == 0 then return text end
