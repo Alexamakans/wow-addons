@@ -35,6 +35,8 @@ Facts verified on WoW Forever (interface 16001; build 1.60.1.70790 until 2026-11
 ## Maps and flight paths
 
 - Continent maps: Kalimdor `1414`, Eastern Kingdoms `1415`.
+- Zone level ranges (2026-11-19): hovering a zone on the world map shows no levels, although Blizzard's `AreaLabelDataProvider` (which calls `C_Map.GetMapLevels`) loads on Forever. Every zone's `UiMap` and `AreaTable` `ContentTuningID` is 0 at build 70938. The Group Finder's ranges come from the `GroupFinderActivity` DB2, category 116 "Quests & Zones" (`MinLevel`, `MaxLevelSuggestion`), with `AreaID` 0, so match zones by name ("Hinterlands" vs map "The Hinterlands"). Deadwind Pass, Moonglade and Shen'dralas have no range.
+- Zone faction (2026-11-19, DB2 only): `AreaTable.FactionGroupMask` is 4 for Horde zones, 2 for Alliance zones and 0 for contested ones. It matches the classic split.
 - The world map shows no flight points. Away from a flight master, `C_TaxiMap.GetTaxiNodesForMap` reports every flight master as discovered. (2026-11-17)
 - At a flight master, `C_TaxiMap.GetAllTaxiNodes` lists every flight master of your faction, undiscovered ones with state `Unreachable`. `GetNumRoutes` still returns 1 for an unreachable neighbour, so check the state first. (2026-11-17)
 - The game's multi-stop routes can't be derived from the `TaxiPath` DB2. Cheapest cost, shortest distance and fewest stops each failed against real routes. Use only routes the game reported. (2026-11-17)
