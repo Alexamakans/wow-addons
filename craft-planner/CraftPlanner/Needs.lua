@@ -239,7 +239,7 @@ function Needs.Compute(input)
 end
 
 -- What other characters' queues still have to buy, for a character that can buy it for them
--- and mail it: { itemID, count, forGuid } rows, by character, then item. soulbound(itemID) is
+-- and mail it: { itemID, count, forGuid, cost, available } rows, by character, then item. soulbound(itemID) is
 -- true for items that can't be mailed, false for items that can, and nil while unknown; only
 -- false is listed.
 function Needs.OthersBuys(result, me, soulbound)
@@ -248,7 +248,8 @@ function Needs.OthersBuys(result, me, soulbound)
         if guid ~= me then
             for _, b in ipairs(c.buys) do
                 if b.count > 0 and soulbound(b.itemID) == false then
-                    rows[#rows + 1] = { itemID = b.itemID, count = b.count, forGuid = guid }
+                    rows[#rows + 1] = { itemID = b.itemID, count = b.count, forGuid = guid,
+                        cost = b.cost, available = b.available }
                 end
             end
         end
@@ -258,4 +259,34 @@ function Needs.OthersBuys(result, me, soulbound)
         return a.itemID < b.itemID
     end)
     return rows
+end
+
+-- The auction house shopping list for `me`: my buys and other characters' mailable ones
+-- (OthersBuys), one row per item: { itemID, count, cost, available, others = { {guid, count} } }.
+-- cost is the sum of the rows' costs, nil if any is unpriced. Highest cost first, unpriced last.
+function Needs.ShoppingList(result, me, soulbound)
+    local list, byItem = {}, {}
+    local function add(b, guid)
+        local row = byItem[b.itemID]
+        if not row then
+            row = { itemID = b.itemID, count = 0, cost = 0, others = {} }
+            byItem[b.itemID] = row
+            list[#list + 1] = row
+        end
+        row.count = row.count + b.count
+        row.cost = row.cost and b.cost and row.cost + b.cost or nil
+        if b.available and (not row.available or b.available > row.available) then row.available = b.available end
+        if guid then row.others[#row.others + 1] = { guid = guid, count = b.count } end
+    end
+    local mine = result.byChar[me]
+    for _, b in ipairs(mine and mine.buys or {}) do
+        if b.count > 0 then add(b) end
+    end
+    for _, b in ipairs(Needs.OthersBuys(result, me, soulbound)) do add(b, b.forGuid) end
+    table.sort(list, function(a, b)
+        if (a.cost == nil) ~= (b.cost == nil) then return a.cost ~= nil end
+        if a.cost ~= b.cost then return a.cost > b.cost end
+        return a.itemID < b.itemID
+    end)
+    return list
 end

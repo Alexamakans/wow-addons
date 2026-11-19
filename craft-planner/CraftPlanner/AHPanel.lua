@@ -1,5 +1,6 @@
 -- AHPanel: the shopping list docked to the right of the auction house. One row per item
--- still to buy; clicking a row (or Next) opens that item's buy page. Purchases arrive by
+-- still to buy, for this character's queue and other characters' (bought here, then mailed;
+-- soulbound items are left out); clicking a row (or Next) opens that item's buy page. Purchases arrive by
 -- mail, so rows count down through State.OnChange once GlobalInventory sees the mail.
 -- It only reads State; listeners redraw and never call ns.Refresh.
 local _, ns = ...
@@ -14,9 +15,21 @@ local current = nil     -- itemID of the row last opened
 local retryItemID = nil -- waiting for ITEM_KEY_ITEM_INFO_RECEIVED before opening this item
 local awaiting = nil    -- { itemID, count }: a commodity whose quantity is filled on its results
 
+-- This character's buys and other characters' mailable ones, one row per item.
 local function buys()
-    local mine = ns.State and ns.State.Mine()
-    return mine and mine.buys or {}
+    return ns.State and ns.State.ShoppingList(AHPanel.Redraw) or {}
+end
+
+-- "×36 still needed", plus who else it's for: " for Ana Smith" when it's all theirs,
+-- " (6 for Ana Smith)" when some is mine; several others are counted, not named.
+local function needText(buy)
+    local text = "×" .. math.floor(buy.count) .. " still needed"
+    local others, n = buy.others or {}, 0
+    for _, o in ipairs(others) do n = n + o.count end
+    if #others == 0 then return text end
+    local whom = #others == 1 and (ns.State.NameOf(others[1].guid) or "?") or (#others .. " characters")
+    if n >= buy.count then return text .. " for " .. whom end
+    return text .. " (" .. math.floor(n) .. " for " .. whom .. ")"
 end
 
 -- Opening an item's buy page -----------------------------------------------------------------
@@ -72,7 +85,9 @@ local function initRow(row, buy)
         row.name:SetWordWrap(false)
         row.need = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         row.need:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -2)
+        row.need:SetPoint("RIGHT", -4, 0)
         row.need:SetJustifyH("LEFT")
+        row.need:SetWordWrap(false)
         row.short = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         row.short:SetPoint("TOPLEFT", row.need, "BOTTOMLEFT", 0, -1)
         row.short:SetJustifyH("LEFT")
@@ -94,7 +109,7 @@ local function initRow(row, buy)
     row.buy = buy
     row.icon:SetTexture(C_Item.GetItemIconByID and C_Item.GetItemIconByID(buy.itemID))
     row.name:SetText(ns.ItemName(buy.itemID, AHPanel.Redraw) or ("item:" .. buy.itemID))
-    row.need:SetText("×" .. math.floor(buy.count) .. " still needed")
+    row.need:SetText(needText(buy))
     row.cost:SetText(buy.cost and GetMoneyString(math.floor(buy.cost), true) or "?")
     local short = buy.available and buy.available < buy.count
     row.short:SetText(short and ("only " .. buy.available .. " listed") or "")

@@ -25,15 +25,7 @@ local function itemName(itemID)
     return ns.ItemName(itemID, Tracker.Redraw) or ("item:" .. itemID)
 end
 
--- Whether an item can't be mailed: it binds when picked up, or is a quest item
--- (Enum.ItemBind OnAcquire = 1, Quest = 4). nil until the item's data has loaded; the
--- tracker is redrawn then.
-local function soulbound(itemID)
-    ns.ItemName(itemID, Tracker.Redraw)
-    local bindType = select(14, C_Item.GetItemInfo(itemID))
-    if bindType == nil then return nil end
-    return bindType == 1 or bindType == 4
-end
+local function soulbound(itemID) return ns.State.Soulbound(itemID, Tracker.Redraw) end
 
 local function recipeName(recipeID)
     local info = C_TradeSkillUI and C_TradeSkillUI.GetRecipeInfo and C_TradeSkillUI.GetRecipeInfo(recipeID)

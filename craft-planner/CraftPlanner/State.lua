@@ -77,6 +77,22 @@ end
 
 function State.Result() return result end
 
+-- Whether an item can't be mailed: it binds when picked up, or is a quest item
+-- (Enum.ItemBind OnAcquire = 1, Quest = 4). nil until the item's data has loaded;
+-- onLoaded (a stable redraw function) runs then.
+function State.Soulbound(itemID, onLoaded)
+    ns.ItemName(itemID, onLoaded)
+    local bindType = select(14, C_Item.GetItemInfo(itemID))
+    if bindType == nil then return nil end
+    return bindType == 1 or bindType == 4
+end
+
+-- This character's auction house shopping list (Needs.ShoppingList).
+function State.ShoppingList(onLoaded)
+    if not result then return {} end
+    return ns.Needs.ShoppingList(result, myGuid(), function(id) return State.Soulbound(id, onLoaded) end)
+end
+
 function State.Mine()
     return result and result.byChar[myGuid()] or newEmpty()
 end

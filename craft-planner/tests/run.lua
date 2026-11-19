@@ -621,5 +621,24 @@ test("needs: other characters' buys, without soulbound ones", function()
     eq(#ns.Needs.OthersBuys(result, B, function() return nil end), 0, "unknown bind type is left out")
 end)
 
+test("needs: the shopping list merges my buys with others' per item", function()
+    local ns = load("Plan", "Needs")
+    local result = needsFor({ queues = {
+        { owner = A, created = 1, entries = { { recipeID = 1, remaining = 5 } } },
+        { owner = C, created = 2, entries = { { recipeID = 3, remaining = 2 } } },
+    } })
+    local bound = { [20] = true, [30] = false }
+    local function soulbound(id) return bound[id] end
+    local list = ns.Needs.ShoppingList(result, A, soulbound)
+    eq(#list, 2)
+    eq(list[1].itemID, 30); eq(list[1].count, 32); eq(list[1].cost, 320) -- highest cost first
+    eq(#list[1].others, 1); eq(list[1].others[1].guid, C); eq(list[1].others[1].count, 2)
+    eq(list[2].itemID, 20); eq(list[2].count, 5); eq(#list[2].others, 0, "my own, bound or not")
+    list = ns.Needs.ShoppingList(result, B, soulbound)
+    eq(#list, 1, "others' soulbound item left out"); eq(list[1].count, 32); eq(#list[1].others, 2)
+    result = needsFor({ unit = function() return nil end })
+    eq(ns.Needs.ShoppingList(result, B, soulbound)[1].cost, nil, "unpriced")
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)
