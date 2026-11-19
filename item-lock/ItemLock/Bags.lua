@@ -7,7 +7,7 @@ local Bags = {}
 ns.Bags = Bags
 
 local LOCK_ICON = "Interface\\PetBattles\\PetBattle-LockIcon"
-local LOCK_SIZE = 14
+local LOCK_SIZE = 18
 local TOOLTIP_LINE = "Locked: can't be sold"
 
 local hookedFrames = {}  -- container frame -> true
