@@ -7,6 +7,7 @@ ns.Panel = Panel
 
 local ROW_HEIGHT = 20
 local frame, scrollBox, status, button, requestedButton
+local BAR_HEIGHT = 52 -- two stacked buttons
 local hiddenThisVisit = false -- closed with its X: stays closed until the mailbox closes
 local keptOpen = false
 
@@ -275,8 +276,7 @@ local STATUS = {
             or "Sent. Loading the next mail…"
     end,
     failed = function(run)
-        return ("|cffff5555Sending failed: press %s to try again|r"):format(
-            run.mode == "requested" and "Send requested" or "Mail items")
+        return "|cffff5555Sending failed: press the same button to try again|r"
     end,
     stuck = function(run)
         if run.stuckReason and run.stuckReason ~= "locked" then
@@ -292,8 +292,7 @@ local STATUS = {
 
 -- Frame -----------------------------------------------------------------------
 
--- The Mail items and Send requested buttons, in the panel's button bar like Open
--- Mail's Reply/Delete/Close.
+-- The Mail items and Send requested buttons, stacked in the panel's button bar.
 local function refreshButtons(plan, req)
     if not button then return end
     local run = ns.Run
@@ -302,7 +301,9 @@ local function refreshButtons(plan, req)
         or run.state == "splitting")
     local failedMail = (run.state == "failed" or run.state == "stuck") and run.api.AttachedCount() > 0
     local reply = run.api.IsReply() and "Not from a reply: open the Send Mail tab itself"
-    button:SetText(("Mail items (%d)"):format(plan.stackCount))
+    local names = {}
+    for _, d in ipairs(plan.dests) do names[#names + 1] = d.name end
+    button:SetText(ns.Plan.SendLabel(names, plan.mailCount, not blocked and ns.settings.destination or nil))
     button.reason = reply
         or (blocked == "no destination" and "Set a default destination with the arrow next to To:")
         or (blocked == "self" and "This character is the default destination")
@@ -313,7 +314,8 @@ local function refreshButtons(plan, req)
 
     requestedButton:SetShown(CraftPlannerAPI ~= nil)
     local mails = req.mailCount
-    requestedButton:SetText(("Send requested (%d)"):format(mails))
+    requestedButton:SetText(#(req.destNames or {}) > 0 and ns.Plan.SendLabel(req.destNames, mails)
+        or ("Send requested (%d)"):format(mails))
     requestedButton.reason = reply
         or (not run.api.CanAttach() and "Open the Send Mail tab")
         or (busy and "Wait for the mail being sent")
@@ -325,8 +327,9 @@ end
 local function build()
     frame = CreateFrame("Frame", "MailStashPanel", MailFrame, "ButtonFrameTemplate")
     ButtonFrameTemplate_HidePortrait(frame)
-    ButtonFrameTemplate_ShowButtonBar(frame)
     frame:SetSize(260, MailFrame:GetHeight())
+    -- A button bar two buttons high: they're stacked, full width.
+    FrameTemplate_SetButtonBarHeight(frame, BAR_HEIGHT)
     frame:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 2, 0)
     frame:SetTitle("MailStash")
     if frame.CloseButton then
@@ -337,24 +340,24 @@ local function build()
     end
 
     button = CreateFrame("Button", "MailStashButton", frame, "UIPanelButtonTemplate")
-    -- The two buttons share the button bar evenly.
-    local half = (frame:GetWidth() - 6 - 6 - 4) / 2
-    button:SetSize(half, 22)
+    button:SetHeight(22)
+    button:SetPoint("BOTTOMLEFT", 8, 4)
     button:SetPoint("BOTTOMRIGHT", -6, 4)
     button:SetMotionScriptsWhileDisabled(true)
     button:SetScript("OnClick", function() ns.Run:Start() end)
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText("Mail items")
-        GameTooltip:AddLine(self.reason or "Load the items listed here into mails, 12 stacks per mail. You press Send for each.",
+        GameTooltip:AddLine(self.reason or "Load the items listed here into mails, 12 stacks per mail; the number is how many mails. You press Send for each.",
             1, 1, 1, true)
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     requestedButton = CreateFrame("Button", "MailStashRequestedButton", frame, "UIPanelButtonTemplate")
-    requestedButton:SetSize(half, 22)
-    requestedButton:SetPoint("RIGHT", button, "LEFT", -4, 0)
+    requestedButton:SetHeight(22)
+    requestedButton:SetPoint("BOTTOMLEFT", button, "TOPLEFT", 0, 2)
+    requestedButton:SetPoint("BOTTOMRIGHT", button, "TOPRIGHT", 0, 2)
     requestedButton:SetMotionScriptsWhileDisabled(true)
     requestedButton:SetScript("OnClick", function() ns.Run:StartRequested() end)
     requestedButton:SetScript("OnEnter", function(self)

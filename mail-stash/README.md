@@ -9,7 +9,7 @@ A World of Warcraft: Forever addon (interface 16001) that adds a **Mail items** 
   - Right-click an item to **Always keep** it, **Send to…** another character, or **Send all <category> to…** another character (Herb (Trade Goods), say).
   - Right-click under Kept to **Always send** an item, or route it. An item routed here by a category rule offers to remove that rule; it says "(all characters)" because the rule is shared.
   - Its X hides it until the mailbox closes; the arrow next to To: can bring it back. **Show the panel with the Send Mail tab** in the options turns it off for good.
-- **Mail items (N)**, in the panel's button bar: N is how many bag stacks would go. It loads the first mail: recipient, subject `Stash 1/3` and up to 12 attachments. Press the normal **Send**. When the mail is out, the next one loads by itself.
+- **Mail items**, the bottom button, labelled **Send to <name> (N)** (or **Send to 2 characters (N)** when items are routed to several): N is how many mails. It loads the first mail: recipient, subject `Stash 1/3` and up to 12 attachments. Press the normal **Send**. When the mail is out, the next one loads by itself.
 - **The arrow next to To:** pick a recipient from your default destination, your routing destinations and your other characters on this realm and faction. "Make … the default" sets the To: box as the default destination. It takes a full name ("First Last"), or a first name that only one of your characters has. A character shows up in the list once it has logged in with MailStash.
 - Typed gold or a C.O.D. amount is cleared when a run starts: gold is never sent.
 - A send the game doesn't answer within 15 seconds counts as failed. If the success arrives later, the run carries on.
@@ -35,7 +35,7 @@ With CraftPlanner installed, reagents this character's craft queue uses, and ite
 
 With CraftPlanner installed, a **Requested** section sits at the top of the panel when other characters' craft queues have asked this one for items. It is grouped by recipient, one row per item with the amount. What can't go from the bags is greyed: "×n in bank — withdraw first" for the part in the bank, "×n not in bags" for the rest.
 
-**Send requested (N)**, next to Mail items (N is how many mails), mails exactly those amounts: subject `Requested 1/2`, up to 12 stacks per mail, one recipient after another (by name). Whole stacks are used where they add up; otherwise the remainder is split off the smallest larger stack into a free bag slot first, one split at a time, and the run carries on once the bags settle. With no free slot in a plain bag the run stops with "Needs a free bag slot to split a stack". The run works from the requests as they were when you pressed the button, less what it has sent since, so nothing goes twice. It is disabled when nothing requested is in the bags, from a Reply, and while a mail is being sent.
+**Send requested**, the button above it, labelled **Send to <name> (N)** the same way (**Send requested (0)** when nothing requested is in the bags), mails exactly those amounts: subject `Requested 1/2`, up to 12 stacks per mail, one recipient after another (by name). Whole stacks are used where they add up; otherwise the remainder is split off the smallest larger stack into a free bag slot first, one split at a time, and the run carries on once the bags settle. With no free slot in a plain bag the run stops with "Needs a free bag slot to split a stack". The run works from the requests as they were when you pressed the button, less what it has sent since, so nothing goes twice. It is disabled when nothing requested is in the bags, from a Reply, and while a mail is being sent.
 
 Pressing Mail items in combat starts the run as soon as combat ends.
 
@@ -63,7 +63,7 @@ Esc → Options → AddOns → MailStash:
 6. With CraftPlanner installed, queued and requested reagents show under Kept as "queued for crafting" / "requested by First Last", and only enough stacks are held to cover the amount. Changing the queue while the mailbox is open updates the list, but not during a run.
 7. Conjured items are left out (read from the "Conjured Item" tooltip line); refundable ones are kept as "refundable" (`GetContainerItemPurchaseInfo().refundSeconds`). Any other item the game won't mail is skipped, and the run carries on.
 8. Typing in To:, picking a name from the arrow, clicking an attachment, or right-clicking a bag item stops the run. The addon's own fills don't.
-9. The panel docks cleanly next to the mailbox with Mail items in its button bar, and the Send Mail tab looks untouched.
+9. The panel docks cleanly next to the mailbox with both buttons stacked in its button bar, and the Send Mail tab looks untouched.
 10. Typed gold or a C.O.D. amount is cleared, and Send Money selected, when a run starts.
 11. The keep categories and tool item IDs catch what they should (class reagents are Miscellaneous → Reagent on Forever).
 12. All 12 attachments land when attached in one go. Items still locked in the bag are waited for, up to about 3 seconds; a reload waits for locked bag slots, up to about 3 seconds. A refused item shows a red error and ends up under Kept as "can't be mailed". If a stack neither attaches nor stays in its slot, or never arrives, the run stops and never retries.

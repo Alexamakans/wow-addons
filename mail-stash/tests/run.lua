@@ -878,5 +878,19 @@ test("requested: the character's own queued reagents are never withdrawn short o
     eq(#plan.batches, 0); eq(#plan.splits, 0); eq(plan.missing[1].count, 30)
 end)
 
+test("button labels name the recipients", function()
+    local P = load("Rules", "Split", "Plan").Plan
+    local plan = P.BuildRequested({ stack(30, 5), stack(765, 20) }, {
+        { itemID = 30, count = 5, toName = "Ana Smith", bags = 5, bank = 0, mail = 0, crafted = 0 },
+        { itemID = 765, count = 20, toName = "Bo Lund", bags = 20, bank = 0, mail = 0, crafted = 0 },
+        { itemID = 999, count = 1, toName = "Cy Dahl", bags = 0, bank = 0, mail = 0, crafted = 0 },
+    })
+    eq(table.concat(plan.destNames, ","), "Ana Smith,Bo Lund", "only recipients something goes to")
+    eq(P.SendLabel({ "Ana Smith" }, 1), "Send to Ana Smith (1)")
+    eq(P.SendLabel({ "Ana Smith", "Bo Lund" }, 3), "Send to 2 characters (3)")
+    eq(P.SendLabel({}, 0, "Bank Alt"), "Send to Bank Alt (0)", "fallback recipient")
+    eq(P.SendLabel({}, 0), "Send (0)")
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

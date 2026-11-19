@@ -197,11 +197,21 @@ function Plan.BuildRequested(stacks, sends, needed)
         end
     end
 
+    plan.destNames = {}
     for _, d in ipairs(dests) do
         plan.mailCount = plan.mailCount + math.ceil((#d.stacks + d.splits) / PER_MAIL)
+        plan.destNames[#plan.destNames + 1] = d.name
     end
     if #plan.splits == 0 then
         for _, d in ipairs(dests) do cut(plan, d.name, d.stacks) end
     end
     return plan
+end
+
+-- A send button's label: "Send to Ana Smith (n)", "Send to 2 characters (n)", or with no
+-- recipient yet "Send to <fallback> (n)", else "Send (n)".
+function Plan.SendLabel(names, n, fallback)
+    local whom = #names == 1 and names[1] or (#names > 1 and (#names .. " characters")) or fallback
+    if whom and whom ~= "" then return ("Send to %s (%d)"):format(whom, n) end
+    return ("Send (%d)"):format(n)
 end
