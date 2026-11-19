@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: ItemLock
+## Notes: Lock items in your bags so a right-click at a vendor can't sell them.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: ItemLockSettings, ItemLockItems
+
+Common.lua
+Core.lua
+Locks.lua
+Bags.lua
+Window.lua
+Options.lua
+Commands.lua
