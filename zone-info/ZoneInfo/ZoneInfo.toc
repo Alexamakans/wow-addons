@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: ZoneInfo
+## Notes: Zone names on the world map show their faction colour and level range.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: ZoneInfoSettings
+
+Common.lua
+Core.lua
+Zones.lua
+Label.lua
+Options.lua
+Commands.lua
