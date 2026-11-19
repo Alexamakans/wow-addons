@@ -25,6 +25,16 @@ local function itemName(itemID)
     return ns.ItemName(itemID, Tracker.Redraw) or ("item:" .. itemID)
 end
 
+-- Whether an item can't be mailed: it binds when picked up, or is a quest item
+-- (Enum.ItemBind OnAcquire = 1, Quest = 4). nil until the item's data has loaded; the
+-- tracker is redrawn then.
+local function soulbound(itemID)
+    ns.ItemName(itemID, Tracker.Redraw)
+    local bindType = select(14, C_Item.GetItemInfo(itemID))
+    if bindType == nil then return nil end
+    return bindType == 1 or bindType == 4
+end
+
 local function recipeName(recipeID)
     local info = C_TradeSkillUI and C_TradeSkillUI.GetRecipeInfo and C_TradeSkillUI.GetRecipeInfo(recipeID)
     return info and info.name
@@ -164,7 +174,17 @@ local function build()
     group("Requested", mine.requests, function(r)
         return { kind = "line", text = itemName(r.itemID) .. " ×" .. r.count .. " from " .. who(r.from) .. (r.crafted and " (crafts)" or "") }
     end)
-    group("To buy", mine.buys, function(b)
+    -- Other characters' buys come after this one's: buying here and mailing works too.
+    local buys = {}
+    for _, b in ipairs(mine.buys) do buys[#buys + 1] = b end
+    local result = ns.State.Result()
+    if result then
+        for _, b in ipairs(ns.Needs.OthersBuys(result, me, soulbound)) do buys[#buys + 1] = b end
+    end
+    group("To buy", buys, function(b)
+        if b.forGuid then
+            return { kind = "line", text = itemName(b.itemID) .. " ×" .. b.count .. " for " .. who(b.forGuid) }
+        end
         local it = mine.items[b.itemID] or {}
         local need = it.need or b.count
         local have = math.max(0, need - b.count)

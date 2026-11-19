@@ -237,3 +237,25 @@ function Needs.Compute(input)
     end
     return { byChar = byChar }
 end
+
+-- What other characters' queues still have to buy, for a character that can buy it for them
+-- and mail it: { itemID, count, forGuid } rows, by character, then item. soulbound(itemID) is
+-- true for items that can't be mailed, false for items that can, and nil while unknown; only
+-- false is listed.
+function Needs.OthersBuys(result, me, soulbound)
+    local rows = {}
+    for guid, c in pairs(result.byChar) do
+        if guid ~= me then
+            for _, b in ipairs(c.buys) do
+                if b.count > 0 and soulbound(b.itemID) == false then
+                    rows[#rows + 1] = { itemID = b.itemID, count = b.count, forGuid = guid }
+                end
+            end
+        end
+    end
+    table.sort(rows, function(a, b)
+        if a.forGuid ~= b.forGuid then return a.forGuid < b.forGuid end
+        return a.itemID < b.itemID
+    end)
+    return rows
+end

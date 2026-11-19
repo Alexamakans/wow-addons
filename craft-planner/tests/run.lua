@@ -605,5 +605,21 @@ test("needs: unknown recipe is skipped", function()
     eq(#a.crafts, 0); eq(#a.buys, 0); eq(#a.entries, 1); eq(a.entries[1].output, nil)
 end)
 
+test("needs: other characters' buys, without soulbound ones", function()
+    local ns = load("Plan", "Needs")
+    local result = needsFor({ queues = {
+        { owner = A, created = 1, entries = { { recipeID = 1, remaining = 5 } } },
+        { owner = C, created = 2, entries = { { recipeID = 3, remaining = 2 } } },
+    } })
+    -- Item 20 binds when picked up; item 30 doesn't bind.
+    local bound = { [20] = true, [30] = false }
+    local rows = ns.Needs.OthersBuys(result, B, function(id) return bound[id] end)
+    eq(#rows, 2)
+    eq(rows[1].itemID, 30); eq(rows[1].count, 30); eq(rows[1].forGuid, A)
+    eq(rows[2].itemID, 30); eq(rows[2].count, 2); eq(rows[2].forGuid, C)
+    eq(#ns.Needs.OthersBuys(result, A, function(id) return bound[id] end), 1, "not my own")
+    eq(#ns.Needs.OthersBuys(result, B, function() return nil end), 0, "unknown bind type is left out")
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

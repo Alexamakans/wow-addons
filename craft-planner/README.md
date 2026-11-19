@@ -23,7 +23,7 @@ A breadcrumb bar (`Name ×N › Name ×N`) appears at the top of the recipe pane
 
 ## Craft queue tracker
 
-A pinned "Craft Queue" tracker under the objective tracker's last shown section (its own frame, so the objective tracker is not tainted), toggled in Options. It lists one block per queued recipe (`Item ×remaining`; left-click opens the recipe if this character knows it, right-click offers Change amount... and Remove) and the groups To craft, To collect, Requested, To buy (`have/need`), To send (by recipient) and To craft for others. Empty groups are hidden; the frame hides when nothing is listed. The arrow in the header collapses it.
+A pinned "Craft Queue" tracker under the objective tracker's last shown section (its own frame, so the objective tracker is not tainted), toggled in Options. It lists one block per queued recipe (`Item ×remaining`; left-click opens the recipe if this character knows it, right-click offers Change amount... and Remove) and the groups To craft, To collect, Requested, To buy (`have/need`; other characters' buys follow as `Item ×count for Name`, since you can buy them here and mail them, leaving out items that bind when picked up and quest items), To send (by recipient) and To craft for others. Empty groups are hidden; the frame hides when nothing is listed. The arrow in the header collapses it.
 
 ## Auction house buy panel
 
