@@ -183,7 +183,7 @@ local function build()
         if (s.bank or 0) > 0 then where[#where + 1] = "bank" end
         if (s.mail or 0) > 0 then where[#where + 1] = "mailbox" end
         local suffix = #where > 0 and (" (" .. table.concat(where, ", ") .. ")") or ""
-        return { kind = "line", text = itemName(s.itemID) .. " ×" .. s.count .. " → " .. who(s.to) .. suffix }
+        return { kind = "line", text = itemName(s.itemID) .. " ×" .. s.count .. " to " .. who(s.to) .. suffix }
     end)
     group("To craft for others", others, function(c)
         return { kind = "line", text = itemName(c.itemID) .. " ×" .. c.crafts .. " for " .. who(c.forGuid) }

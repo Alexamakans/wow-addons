@@ -526,5 +526,28 @@ test("addon code reads no undeclared lowercase globals", function()
     eq(table.concat(bad, ", "), "")
 end)
 
+-- Glyphs the game's default font doesn't have show as boxes (docs/forever-notes.md).
+-- Comments may use them; code may not.
+local MISSING_GLYPHS = { "→" }
+test("addon code shows no glyphs the game font lacks", function()
+    local bad = {}
+    local files = io.popen("ls */*/*.lua")
+    for file in files:lines() do
+        if file:find("/tests/", 1, true) then goto continue end
+        local n = 0
+        for line in io.lines(file) do
+            n = n + 1
+            local comment = line:find("--", 1, true) or #line + 1
+            for _, glyph in ipairs(MISSING_GLYPHS) do
+                local at = line:find(glyph, 1, true)
+                if at and at < comment then bad[#bad + 1] = file .. ":" .. n .. " " .. glyph end
+            end
+        end
+        ::continue::
+    end
+    files:close()
+    eq(table.concat(bad, ", "), "")
+end)
+
 realPrint(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)
