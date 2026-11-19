@@ -74,5 +74,81 @@ test("saved locks survive a reload", function()
     eq(ns.Locks:IsLocked(5), true)
 end)
 
+
+-- Bags: a stub client with one bag frame and one locked item in slot 1.
+local game
+local function newRegion()
+    local r = { shown = true }
+    function r:SetShown(v) self.shown = v and true or false end
+    function r:Show() self.shown = true end
+    function r:Hide() self.shown = false end
+    function r:IsShown() return self.shown end
+    local noop = function() end
+    for _, m in ipairs({ "SetAllPoints", "SetFrameLevel", "RegisterForClicks", "SetScript", "SetPassThroughButtons",
+        "SetPropagateMouseMotion", "SetTexture", "SetSize", "SetPoint", "RegisterEvent" }) do r[m] = noop end
+    return r
+end
+local function setupBags()
+    game = { combat = false, merchantShown = false, items = { [1] = 2589 } }
+    _G.print = function() end
+    _G.ItemLockSettings, _G.ItemLockItems = nil, { [2589] = true }
+    local onEvent
+    _G.CreateFrame = function()
+        local f = newRegion()
+        f.SetScript = function(_, name, fn) if name == "OnEvent" then onEvent = fn end end
+        return f
+    end
+    _G.InCombatLockdown = function() return game.combat end
+    _G.MerchantFrame = { IsShown = function() return game.merchantShown end }
+    _G.C_Container = { GetContainerItemID = function(_, slot) return game.items[slot] end }
+    _G.hooksecurefunc = function(t, name, fn) local o = t[name]; t[name] = function(...) o(...); fn(...) end end
+    _G.EventRegistry, _G.TooltipDataProcessor = nil, nil
+    local button = newRegion()
+    button.GetBagID = function() return 0 end
+    button.GetID = function() return 1 end
+    button.GetFrameLevel = function() return 1 end
+    button.OnModifiedClick = function() end
+    button.CreateTexture = function() return newRegion() end
+    local frame = newRegion()
+    frame.UpdateItems = function() end
+    frame.EnumerateValidItems = function() return ipairs({ button }) end
+    _G.ContainerFrameUtil_EnumerateContainerFrames = function() return ipairs({ frame }) end
+    ns = {}
+    for _, file in ipairs({ "Common", "Core", "Locks", "Bags" }) do
+        assert(loadfile("ItemLock/" .. file .. ".lua"))("ItemLock", ns)
+    end
+    ns.fire = function(event, ...) onEvent(nil, event, ...) end
+    ns.fire("ADDON_LOADED", "ItemLock")
+    return button
+end
+
+test("shield goes up on MERCHANT_SHOW even before the merchant frame shows", function()
+    local button = setupBags()
+    ns.fire("MERCHANT_SHOW")
+    eq(button.ItemLockShield and button.ItemLockShield:IsShown(), true)
+    eq(button.ItemLockIcon:IsShown(), true, "padlock")
+end)
+
+test("closing the vendor in combat drops the shields", function()
+    local button = setupBags()
+    game.merchantShown = true
+    ns.fire("MERCHANT_SHOW")
+    game.combat = true
+    game.merchantShown = false
+    ns.fire("MERCHANT_CLOSED")
+    eq(button.ItemLockShield:IsShown(), false)
+end)
+
+test("a shield skipped in combat appears once combat ends", function()
+    local button = setupBags()
+    game.combat = true
+    game.merchantShown = true
+    ns.fire("MERCHANT_SHOW")
+    eq(button.ItemLockShield, nil, "not created in combat")
+    game.combat = false
+    ns.fire("PLAYER_REGEN_ENABLED")
+    eq(button.ItemLockShield and button.ItemLockShield:IsShown(), true)
+end)
+
 realPrint(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

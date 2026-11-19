@@ -19,9 +19,9 @@ local function itemIDAt(button)
     return C_Container.GetContainerItemID(bag, slot)
 end
 
-local function merchantOpen()
-    return MerchantFrame and MerchantFrame:IsShown() or false
-end
+-- Our own flag, so shields don't depend on the merchant frame having shown first.
+local atMerchant = false
+local function merchantOpen() return atMerchant end
 
 -- The pass-through setters are restricted in combat; a vendor is never open in combat,
 -- so the shield is only ever created (and shown) out of it.
@@ -62,7 +62,8 @@ local function decorate(button)
     if shielded and not button.ItemLockShield and not InCombatLockdown() then
         button.ItemLockShield = makeShield(button)
     end
-    if button.ItemLockShield and not InCombatLockdown() then button.ItemLockShield:SetShown(shielded) end
+    -- Show/Hide on our own frame isn't restricted, so it follows the item even in combat.
+    if button.ItemLockShield then button.ItemLockShield:SetShown(shielded) end
 end
 
 local function decorateFrame(frame)
@@ -105,12 +106,16 @@ ns.OnLoaded(function()
     end
 end)
 
-ns.On("MERCHANT_SHOW", refresh)
+ns.On("MERCHANT_SHOW", function()
+    atMerchant = true
+    refresh()
+end)
 ns.On("MERCHANT_CLOSED", function()
+    atMerchant = false
     -- Hide every shield, shown bag or not, so none outlives the vendor.
-    if InCombatLockdown() then return end
     for button in pairs(hookedButtons) do
         if button.ItemLockShield then button.ItemLockShield:Hide() end
     end
 end)
 ns.On("BAG_UPDATE_DELAYED", refresh)
+ns.On("PLAYER_REGEN_ENABLED", refresh) -- creates shields skipped in combat
