@@ -266,7 +266,8 @@ local STATUS = {
     loading = function() return "Loading the mail…" end,
     splitting = function() return "Splitting a stack…" end,
     loaded = function(run)
-        return run.batch and ("Mail %d/%d to %s is ready: press Send"):format(run.number, run.total, run.batch.dest)
+        -- The recipient is already in the To: field.
+        return run.batch and ("Mail %d/%d ready: press Send"):format(run.number, run.total)
     end,
     sending = function() return "Sending…" end,
     waiting = function(run)
@@ -312,7 +313,7 @@ local function refreshButtons(plan, req)
 
     requestedButton:SetShown(CraftPlannerAPI ~= nil)
     local mails = req.mailCount
-    requestedButton:SetText(("Send requested (%d mail%s)"):format(mails, mails == 1 and "" or "s"))
+    requestedButton:SetText(("Send requested (%d)"):format(mails))
     requestedButton.reason = reply
         or (not run.api.CanAttach() and "Open the Send Mail tab")
         or (busy and "Wait for the mail being sent")
@@ -336,7 +337,9 @@ local function build()
     end
 
     button = CreateFrame("Button", "MailStashButton", frame, "UIPanelButtonTemplate")
-    button:SetSize(104, 22)
+    -- The two buttons share the button bar evenly.
+    local half = (frame:GetWidth() - 6 - 6 - 4) / 2
+    button:SetSize(half, 22)
     button:SetPoint("BOTTOMRIGHT", -6, 4)
     button:SetMotionScriptsWhileDisabled(true)
     button:SetScript("OnClick", function() ns.Run:Start() end)
@@ -350,15 +353,15 @@ local function build()
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     requestedButton = CreateFrame("Button", "MailStashRequestedButton", frame, "UIPanelButtonTemplate")
-    requestedButton:SetSize(142, 22)
-    requestedButton:SetPoint("RIGHT", button, "LEFT", -2, 0)
+    requestedButton:SetSize(half, 22)
+    requestedButton:SetPoint("RIGHT", button, "LEFT", -4, 0)
     requestedButton:SetMotionScriptsWhileDisabled(true)
     requestedButton:SetScript("OnClick", function() ns.Run:StartRequested() end)
     requestedButton:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText("Send requested")
         GameTooltip:AddLine(self.reason or "Mail exactly what your other characters' craft queues asked this one for, "
-            .. "splitting stacks where needed. You press Send for each.", 1, 1, 1, true)
+            .. "splitting stacks where needed. The number is how many mails. You press Send for each.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
     requestedButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -388,11 +391,6 @@ function Panel:Refresh()
     local plan = ns.Run:CurrentPlan()
     local req = ns.Run:CurrentPlan("requested")
     refreshButtons(plan, req)
-    local items = 0
-    for _, d in ipairs(plan.dests) do
-        for _, line in ipairs(d.lines) do items = items + line.count end
-    end
-    frame:SetTitle(("To send — %d items, %d mail%s"):format(items, plan.mailCount, plan.mailCount == 1 and "" or "s"))
     scrollBox:SetDataProvider(CreateDataProvider(rows(plan, ns.Run:Sends(), req)), ScrollBoxConstants.RetainScrollPosition)
     local fn = STATUS[ns.Run.state]
     status:SetText(fn and fn(ns.Run) or "")
