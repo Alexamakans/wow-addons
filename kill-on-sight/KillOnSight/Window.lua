@@ -17,6 +17,7 @@ local expanded = {} -- owner -> true, for the session
 local status = ""
 
 local function redraw() Window:Refresh() end
+local listenForTab -- defined before create(); set up once, out of combat
 
 local function lastSeen(name)
     local s = ns.Store:Sighting(name)
@@ -247,6 +248,35 @@ local function editBox(width, maxLetters)
     return box
 end
 
+-- Tab with no box focused focuses the name box. The window hears every key while it's
+-- open and passes all of them on to the game except that Tab. Changing whether keys
+-- pass on is restricted in combat, so in combat nothing is held back (Tab targets as
+-- usual), and keys are always passed on again on key up and when combat starts.
+local function passKeys(on)
+    if InCombatLockdown() then return end
+    pcall(frame.SetPropagateKeyboardInput, frame, on)
+end
+
+local keysReady = false
+listenForTab = function()
+    if keysReady or InCombatLockdown() then return end
+    pcall(frame.SetPropagateKeyboardInput, frame, true)
+    if not frame:GetPropagateKeyboardInput() then return end -- never risk eating keys
+    frame:SetScript("OnKeyDown", function(_, key)
+        if key == "TAB" and tab == "own" and not InCombatLockdown() then
+            passKeys(false)
+            nameBox:SetFocus()
+        else
+            passKeys(true)
+        end
+    end)
+    frame:SetScript("OnKeyUp", function() passKeys(true) end)
+    frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+    frame:SetScript("OnEvent", function() passKeys(true) end)
+    pcall(frame.EnableKeyboard, frame, true)
+    keysReady = true
+end
+
 local function create()
     frame = CreateFrame("Frame", "KillOnSightFrame", UIParent, "ButtonFrameTemplate")
     ButtonFrameTemplate_HidePortrait(frame)
@@ -330,7 +360,11 @@ local function create()
     frame.Status:SetPoint("TOPLEFT", nameBox, "BOTTOMLEFT", -4, -2)
 
     -- Scripts last: everything they use exists now.
-    frame:SetScript("OnShow", redraw)
+    frame:SetScript("OnShow", function()
+        listenForTab()
+        redraw()
+    end)
+    listenForTab()
 end
 
 local function ownRows()
