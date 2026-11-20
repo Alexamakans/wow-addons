@@ -26,7 +26,7 @@ local function setup(saved)
             SetScript = function(_, name, fn) if name == "OnEvent" then onEvent = fn end end }
     end
     ns = {}
-    for _, file in ipairs({ "Common", "Core", "Store" }) do
+    for _, file in ipairs({ "Common", "Core", "Store", "Codec" }) do
         assert(loadfile("KillOnSight/" .. file .. ".lua"))("KillOnSight", ns)
     end
     Store = ns.Store
@@ -174,6 +174,82 @@ test("OnChange kinds", function()
     Store:Touch("bbbb", "Bob", { guild = true })
     Store:Untag("Ana Smith")
     eq(table.concat(got, ","), "addAna Smith,sightingAna Smith,overlay,sources,delAna Smith")
+end)
+
+test("round trip each message type", function()
+    setup()
+    local C = ns.Codec
+    eq(C.PREFIX, "KOS1")
+    local d = C.Decode(C.Hello("bbbb", 7, "Bob"))
+    eq(d.type, "H"); eq(d.owner, "bbbb"); eq(d.rev, 7); eq(d.label, "Bob")
+    d = C.Decode(C.Query("bbbb")); eq(d.type, "Q"); eq(d.owner, "bbbb")
+    local e = { name = "Ana Smith", reason = "ganked me", added = 55, level = -1, class = "MAGE", race = "Human" }
+    d = C.Decode(C.Add("bbbb", 8, e))
+    eq(d.type, "A"); eq(d.rev, 8); eq(d.entry.name, "Ana Smith"); eq(d.entry.added, 55)
+    eq(d.entry.level, -1); eq(d.entry.class, "MAGE"); eq(d.entry.race, "Human"); eq(d.entry.reason, "ganked me")
+    d = C.Decode(C.Add("bbbb", 9, { name = "Dee Fox", added = 3 }))
+    eq(d.entry.level, nil); eq(d.entry.class, nil); eq(d.entry.reason, nil)
+    d = C.Decode(C.Del("bbbb", 10, "Ana Smith")); eq(d.type, "D"); eq(d.rev, 10); eq(d.name, "Ana Smith")
+    d = C.Decode(C.Sight("bbbb", "Ana Smith", { time = 99, zone = "Elwynn Forest", level = 12, class = "MAGE", race = "Human", by = "x" }))
+    eq(d.type, "S"); eq(d.name, "Ana Smith"); eq(d.sighting.time, 99); eq(d.sighting.zone, "Elwynn Forest")
+    eq(d.sighting.level, 12); eq(d.sighting.class, "MAGE"); eq(d.sighting.by, nil)
+    local chunks = C.Full("bbbb", 4, { e, { name = "Dee Fox", added = 3 } })
+    eq(#chunks, 1)
+    d = C.Decode(chunks[1])
+    eq(d.type, "F"); eq(d.rev, 4); eq(d.i, 1); eq(d.n, 1); eq(#d.entries, 2); eq(d.entries[2].name, "Dee Fox")
+end)
+
+test("separators are stripped", function()
+    setup()
+    local C = ns.Codec
+    eq(C.Clean("a|b~c;d\ne\rf"), "abcdef")
+    local d = C.Decode(C.Add("bbbb", 1, { name = "A|na Smith", added = 1, reason = "a|b~c;d\ne" }))
+    eq(d.entry.reason, "abcde"); eq(d.entry.name, "Ana Smith")
+end)
+
+test("long utf-8 reason is capped on a character boundary", function()
+    setup()
+    local C = ns.Codec
+    local r = C.CapReason(("\195\169"):rep(150))
+    eq(#r, 100)
+    local r2 = C.CapReason("a" .. ("\195\169"):rep(150))
+    eq(#r2, 99)
+end)
+
+test("every message fits 255 bytes", function()
+    setup()
+    local C = ns.Codec
+    local name = ("N"):rep(12) .. " " .. ("S"):rep(12)
+    local e = { name = name, added = 1700000000, level = 60, class = "DEATHKNIGHT", race = "Scourge", reason = ("\195\169"):rep(150) }
+    assert(#C.Add("abcd", 123456, e) <= 255)
+    assert(#C.Sight("abcd", name, { time = 1700000000, zone = ("\195\169"):rep(100), level = 60, class = "DEATHKNIGHT", race = "Scourge" }) <= 255)
+    local list = {}
+    for i = 1, 200 do list[i] = e end
+    local chunks = C.Full("abcd", 123456, list)
+    local total = 0
+    for _, c in ipairs(chunks) do
+        assert(#c <= 255, #c)
+        total = total + #C.Decode(c).entries
+    end
+    eq(total, 200)
+    eq(C.Decode(chunks[#chunks]).i, #chunks); eq(C.Decode(chunks[1]).n, #chunks)
+end)
+
+test("empty list is one chunk", function()
+    setup()
+    local chunks = ns.Codec.Full("bbbb", 2, {})
+    eq(#chunks, 1)
+    local d = ns.Codec.Decode(chunks[1])
+    eq(d.n, 1); eq(#d.entries, 0)
+end)
+
+test("malformed messages decode to nil", function()
+    setup()
+    eq(ns.Codec.Decode("X|1"), nil)
+    eq(ns.Codec.Decode("A|o|notnum|n"), nil)
+    eq(ns.Codec.Decode(""), nil)
+    eq(ns.Codec.Decode(nil), nil)
+    eq(ns.Codec.Decode("H|o|x|Bob"), nil)
 end)
 
 realPrint(("%d passed, %d failed"):format(passed, failed))

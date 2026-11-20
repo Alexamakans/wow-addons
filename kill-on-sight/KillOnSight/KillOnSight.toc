@@ -8,4 +8,5 @@
 Common.lua
 Core.lua
 Store.lua
+Codec.lua
 Options.lua
