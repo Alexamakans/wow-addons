@@ -10,8 +10,12 @@ local MAX_CHUNKS = 64
 local CHUNK_TIMEOUT = 30   -- seconds after a partial set's last chunk
 local FULL_RESEND = 60     -- seconds between full lists per channel+target+rev
 local SIGHT_INTERVAL = 180 -- seconds between sightings of one name
+local REANSWER = 300       -- seconds before an owner's hello is answered again (a relog)
+local GUILD_HELLO_GAP = 20 -- a guild hello this recent already serves every listener
 
-local helloSeen = {}  -- owner -> true: answered (or heard) their hello this session
+local answered = {}   -- owner -> GetTime() we last answered their hello
+local lastGuildHello  -- GetTime() of our last hello queued to the guild
+local guildReplyPending = false
 local pendingQ = {}   -- owner -> { rev }: a guild Q waiting out its random delay
 local fullSent = {}   -- channel:target:rev -> GetTime()
 local chunkSets = {}  -- owner#rev -> { n, got, count, last }
@@ -24,15 +28,49 @@ local function viaOf(channel)
     return { bnet = true }
 end
 
-local function broadcast(msg, priority, expiresAt)
-    if IsInGuild() then Transport:Send("GUILD", nil, msg, priority, expiresAt) end
+local function bnetAll(msg, priority, expiresAt)
     for _, id in ipairs(Transport:BNetTargets()) do
         Transport:Send("BNET", id, msg, priority, expiresAt)
     end
 end
 
+local function broadcast(msg, priority, expiresAt)
+    if IsInGuild() then Transport:Send("GUILD", nil, msg, priority, expiresAt) end
+    bnetAll(msg, priority, expiresAt)
+end
+
 local function hello()
     return Codec.Hello(Store:Owner(), Store:Rev(), ns.PlayerFullName())
+end
+
+local function guildHelloRecent()
+    return lastGuildHello ~= nil and GetTime() - lastGuildHello < GUILD_HELLO_GAP
+end
+
+local function sendGuildHello()
+    lastGuildHello = GetTime()
+    Transport:Send("GUILD", nil, hello(), "high")
+end
+
+-- Answer an owner's hello with ours, after a random delay, once per REANSWER.
+-- Guild answers are broadcasts, so they coalesce: one pending at a time, and none
+-- when we sent one to the guild a moment ago (everyone heard that one).
+local function answerHello(owner, channel, target)
+    local now = GetTime()
+    if answered[owner] and now - answered[owner] < REANSWER then return end
+    answered[owner] = now
+    if channel ~= "GUILD" then
+        C_Timer.After(math.random(1, 5), function()
+            Transport:Send(channel, target, hello(), "high")
+        end)
+        return
+    end
+    if guildReplyPending or guildHelloRecent() then return end
+    guildReplyPending = true
+    C_Timer.After(math.random(1, 5), function()
+        guildReplyPending = false
+        if not guildHelloRecent() then sendGuildHello() end
+    end)
 end
 
 -- Ask owner for its full list: at once through Battle.net; on the guild after a
@@ -131,12 +169,7 @@ function Sync:Handle(msg, channel, target)
     Store:Touch(d.owner, d.type == "H" and d.label or nil, via)
     if d.type == "H" then
         if not known or known.rev < d.rev then query(d.owner, d.rev, channel, target) end
-        if not helloSeen[d.owner] then
-            helloSeen[d.owner] = true
-            C_Timer.After(math.random(1, 5), function()
-                Transport:Send(channel, target, hello(), "high")
-            end)
-        end
+        answerHello(d.owner, channel, target)
     elseif d.type == "F" then
         local p = pendingQ[d.owner]
         if channel == "GUILD" and p and d.rev >= p.rev then pendingQ[d.owner] = nil end
@@ -178,7 +211,8 @@ function Sync:Start()
             broadcast(Codec.Del(Store:Owner(), Store:Rev(), arg), "high")
         end
     end)
-    broadcast(hello(), "high")
+    if IsInGuild() then sendGuildHello() end
+    bnetAll(hello(), "high")
     lastTargets = targetSet()
     -- A friend who just came online in Forever gets our hello.
     ns.On("BN_FRIEND_INFO_CHANGED", function()
