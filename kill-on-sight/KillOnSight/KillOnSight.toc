@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: KillOnSight
+## Notes: Tag players as kill on sight, share lists with Battle.net friends and guildmates, and get an unmissable nameplate and a warning sound when one shows up.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: KillOnSightSettings, KillOnSightDB
+
+Common.lua
+Core.lua
+Store.lua
+Options.lua
