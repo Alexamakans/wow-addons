@@ -592,5 +592,57 @@ test("sighting shared at most every 180 s per target", function()
     eq(Store:Sighting("Cy Jones").by, "Bob Jones"); eq(Store:Sighting("Cy Jones").zone, "Westfall")
 end)
 
+-- Detect ------------------------------------------------------------------------
+
+local sounds, shared, clock
+local function detectSetup(units)
+    units.player = units.player or { first = "Me", last = "Myself" }
+    setup(nil, { "Plates", "Detect" })
+    clock = 0
+    sounds, shared = 0, 0
+    _G.GetTime = function() return clock end
+    _G.GetZoneText = function() return "Elwynn Forest" end
+    _G.SOUNDKIT = { RAID_WARNING = 8959 }
+    _G.PlaySound = function() sounds = sounds + 1 end
+    _G.C_NamePlate = { GetNamePlateForUnit = function() return nil end, GetNamePlates = function() return {} end }
+    _G.UnitIsPlayer = function(u) return units[u].player ~= false end
+    _G.UnitNameUnmodified = function(u) return units[u].first, units[u].last end
+    _G.UnitLevel = function(u) return units[u].level end
+    _G.UnitClass = function(u) return "Warrior", units[u].class end
+    _G.UnitRace = function(u) return "Human", units[u].race end
+    ns.Sync = { ShareSighting = function() shared = shared + 1 end }
+end
+
+test("secret unit fields are skipped", function()
+    detectSetup({ target = { first = "Ana", last = "Smith", level = 60, class = "SECRET", race = "Human" } })
+    _G.issecretvalue = function(v) return v == "SECRET" end
+    local name, info = ns.Detect.UnitInfo("target")
+    eq(name, "Ana Smith"); eq(info.class, nil); eq(info.level, 60); eq(info.race, "Human")
+    _G.issecretvalue = function(v) return v == "Ana" end
+    eq(ns.Detect.UnitInfo("target"), nil, "secret name")
+    _G.issecretvalue = nil
+end)
+
+test("non-players are ignored", function()
+    detectSetup({ target = { player = false, first = "Boar", last = "Wild" } })
+    Store:Tag("Boar Wild")
+    ns.Detect:Check("target")
+    eq(ns.Detect.UnitInfo("target"), nil)
+    eq(sounds, 0); eq(shared, 0)
+end)
+
+test("sound respects cooldown per player", function()
+    detectSetup({ target = { first = "Ana", last = "Smith", level = 60, class = "MAGE", race = "Human" },
+        mouseover = { first = "Bob", last = "Jones", level = 60, class = "ROGUE", race = "Orc" } })
+    Store:Tag("Ana Smith"); Store:Tag("Bob Jones")
+    ns.Detect:Check("target"); clock = 30; ns.Detect:Check("target")
+    eq(sounds, 1, "same player within cooldown")
+    ns.Detect:Check("mouseover")
+    eq(sounds, 2, "different player")
+    clock = 61; ns.Detect:Check("target")
+    eq(sounds, 3, "after cooldown")
+    eq(shared, 4)
+end)
+
 realPrint(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

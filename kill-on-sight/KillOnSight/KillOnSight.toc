@@ -11,4 +11,6 @@ Store.lua
 Codec.lua
 Transport.lua
 Sync.lua
+Plates.lua
+Detect.lua
 Options.lua
