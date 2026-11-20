@@ -39,7 +39,7 @@ local function addLines(tooltip)
     local matches = ns.Store:Match(name)
     if not matches then return end
 
-    -- One line per list: "KoS: reason 2026-11-20", naming whose list it is
+    -- One line per list: "KoS: reason (added 3 days ago)", naming whose list it is
     -- when it isn't yours. The game's own lines already show level, race and class.
     for _, m in ipairs(matches) do
         local e = m.entry
@@ -52,7 +52,7 @@ local function addLines(tooltip)
             end
             text = text .. ": |cffffd0d0" .. ns.BreakLongWords(e.reason, REASON_WIDTH, meter) .. "|r"
         end
-        if e.added then text = text .. " |cff999999" .. date("%Y-%m-%d", e.added) .. "|r" end
+        if e.added then text = text .. " |cff999999(added " .. ns.Ago(GetServerTime() - e.added) .. ")|r" end
         tooltip:AddLine(text, 1, 0.125, 0.125, true)
     end
 end

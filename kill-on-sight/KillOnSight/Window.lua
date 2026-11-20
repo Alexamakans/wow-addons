@@ -20,7 +20,7 @@ local function redraw() Window:Refresh() end
 
 local function lastSeen(name)
     local s = ns.Store:Sighting(name)
-    return s and s.time and ns.Ago(GetServerTime() - s.time) or "never seen"
+    return s and s.time and ("seen " .. ns.Ago(GetServerTime() - s.time)) or "never seen"
 end
 
 local function viaText(via)
@@ -181,7 +181,7 @@ local function entryTexts(row, entry)
     row.Name:SetText(ns.ClassColored(entry.name, class))
     row.Info:SetText(ns.InfoText(level, class, race))
     local seen = lastSeen(entry.name)
-    row.Seen:SetText(entry.added and (seen .. "  ·  added " .. date("%Y-%m-%d", entry.added)) or seen)
+    row.Seen:SetText(entry.added and (seen .. "  ·  added " .. ns.Ago(GetServerTime() - entry.added)) or seen)
 end
 
 local function initRow(row, data)

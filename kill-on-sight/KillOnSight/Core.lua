@@ -13,13 +13,25 @@ ns.DEFAULTS = {
     windowY = 0,
 }
 
--- "just now" / "5 min ago" / "2 h ago" / "3 d ago".
+-- "just now", "5 minutes ago", "an hour ago", "yesterday", "3 weeks ago", "2 years ago".
+local SPANS = {
+    { 60, "minute" }, { 3600, "hour" }, { 86400, "day" },
+    { 7 * 86400, "week" }, { 30 * 86400, "month" }, { 365 * 86400, "year" },
+}
+
 function ns.Ago(seconds)
     seconds = math.max(0, seconds or 0)
     if seconds < 60 then return "just now" end
-    if seconds < 3600 then return math.floor(seconds / 60) .. " min ago" end
-    if seconds < 86400 then return math.floor(seconds / 3600) .. " h ago" end
-    return math.floor(seconds / 86400) .. " d ago"
+    local span = SPANS[1]
+    for _, s in ipairs(SPANS) do
+        if seconds >= s[1] then span = s end
+    end
+    local n = math.floor(seconds / span[1])
+    if n == 1 then
+        if span[2] == "day" then return "yesterday" end
+        return (span[2] == "hour" and "an " or "a ") .. span[2] .. " ago"
+    end
+    return n .. " " .. span[2] .. "s ago"
 end
 
 -- The game wraps only at spaces and cuts a longer word off with "...", so words wider
