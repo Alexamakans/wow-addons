@@ -35,11 +35,11 @@ local function addLines(tooltip)
     local matches = ns.Store:Match(name)
     if not matches then return end
 
-    -- One line per list: "Kill on sight: reason 2026-11-20", naming whose list it is
+    -- One line per list: "KoS: reason 2026-11-20", naming whose list it is
     -- when it isn't yours. The game's own lines already show level, race and class.
     for _, m in ipairs(matches) do
         local e = m.entry
-        local text = "Kill on sight"
+        local text = "KoS"
         if m.label then text = text .. " (" .. m.label .. ")" end
         if e.reason and e.reason ~= "" then text = text .. ": |cffffd0d0" .. e.reason .. "|r" end
         if e.added then text = text .. " |cff999999" .. date("%Y-%m-%d", e.added) .. "|r" end

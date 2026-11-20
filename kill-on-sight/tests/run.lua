@@ -760,7 +760,7 @@ test("tooltip shows a received entry without a reason", function()
     Store:SetSource("bbbb", "Bob", 1, { ns.Codec.Decode(ns.Codec.Full("bbbb", 1, { { name = "Ana Smith", added = 1 } })[1]).entries[1] })
     local lines = {}
     addLines({ GetUnit = function() return "Ana Smith", "target" end, AddLine = function(_, t) lines[#lines + 1] = t end })
-    eq(lines[1], "Kill on sight (Bob) |cff999999" .. os.date("%Y-%m-%d", 1) .. "|r")
+    eq(lines[1], "KoS (Bob) |cff999999" .. os.date("%Y-%m-%d", 1) .. "|r")
     eq(#lines, 1)
     _G.TooltipDataProcessor, _G.Enum = nil, nil
 end)
