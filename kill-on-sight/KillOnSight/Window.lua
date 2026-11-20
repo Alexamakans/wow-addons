@@ -4,12 +4,14 @@ local _, ns = ...
 local Window = {}
 ns.Window = Window
 
-local WIDTH, VISIBLE_ROWS = 760, 14
-local ROW_HEIGHT = 22
-local HEIGHT = 86 + VISIBLE_ROWS * ROW_HEIGHT + 28
-local INDENT = 14
+local WIDTH, VISIBLE_ROWS = 560, 9
+local ROW_HEIGHT = 38
+local TOP = 62 -- inset top below the title and the add bar
+local HEIGHT = TOP + VISIBLE_ROWS * ROW_HEIGHT + 14
+local INDENT = 16
+local TABS = { { key = "own", label = "My list" }, { key = "sources", label = "Sources" } }
 
-local frame, scrollBox, nameBox, reasonBox, addButton, ownTab, sourcesTab
+local frame, scrollBox, nameBox, reasonBox, addButton
 local tab = "own"
 local expanded = {} -- owner -> true, for the session
 local status = ""
@@ -35,25 +37,28 @@ local function count(list)
 end
 
 -- Rows -------------------------------------------------------------------------------
+-- Two lines per row. Top: name, then level/race/class in grey. Bottom: the reason.
+-- On the right, last seen (top) and the date added (bottom), then the row's controls.
 
--- Column left edges and widths; the controls sit at the right.
-local COLUMNS = {
-    Name = { 6, 130 }, Info = { 140, 140 }, Reason = { 284, 150 }, Added = { 438, 64 }, Seen = { 506, 100 },
-}
+local function text(row, font)
+    local fs = row:CreateFontString(nil, "ARTWORK", font)
+    fs:SetJustifyH("LEFT")
+    fs:SetWordWrap(false)
+    return fs
+end
 
 local function buildRow(row)
-    for key, col in pairs(COLUMNS) do
-        local fs = row:CreateFontString(nil, "ARTWORK", key == "Name" and "GameFontNormal" or "GameFontHighlightSmall")
-        fs:SetPoint("LEFT", col[1], 0)
-        fs:SetWidth(col[2])
-        fs:SetJustifyH("LEFT")
-        fs:SetWordWrap(false)
-        row[key] = fs
-    end
+    row.Name = text(row, "GameFontNormal")
+    row.Info = text(row, "GameFontDisableSmall")
+    row.Info:SetPoint("LEFT", row.Name, "RIGHT", 8, 0)
+    row.Reason = text(row, "GameFontHighlightSmall")
+    row.Seen = text(row, "GameFontHighlightSmall")
+    row.Seen:SetJustifyH("RIGHT")
+    row.Added = text(row, "GameFontDisableSmall")
+    row.Added:SetJustifyH("RIGHT")
 
     row.Check = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
     row.Check:SetSize(24, 24)
-    row.Check:SetPoint("LEFT", 610, 0)
     row.Check:SetScript("OnClick", function(self)
         local d = row.data
         if d.kind == "source" then
@@ -62,15 +67,26 @@ local function buildRow(row)
             ns.Store:SetEntryOff(d.owner, d.key, not self:GetChecked())
         end
     end)
+    row.Check:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(row.data.kind == "source" and "Use this player's list" or "Use this entry")
+        GameTooltip:Show()
+    end)
+    row.Check:SetScript("OnLeave", GameTooltip_Hide)
 
-    row.Remove = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-    row.Remove:SetSize(22, ROW_HEIGHT - 2)
-    row.Remove:SetPoint("RIGHT", -2, 0)
-    row.Remove:SetText("X")
+    row.Remove = CreateFrame("Button", nil, row, "UIPanelCloseButton")
+    row.Remove:SetSize(24, 24)
+    row.Remove:SetPoint("RIGHT", 0, 0)
     row.Remove:SetScript("OnClick", function() ns.Store:Untag(row.data.entry.name) end)
+    row.Remove:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Remove from my list")
+        GameTooltip:Show()
+    end)
+    row.Remove:SetScript("OnLeave", GameTooltip_Hide)
 
     row.Forget = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-    row.Forget:SetSize(60, ROW_HEIGHT - 2)
+    row.Forget:SetSize(64, 22)
     row.Forget:SetPoint("RIGHT", -2, 0)
     row.Forget:SetText("Forget")
     row.Forget:SetScript("OnClick", function()
@@ -78,9 +94,15 @@ local function buildRow(row)
         StaticPopup_Show("KILLONSIGHT_FORGET", d.label, nil, d.owner)
     end)
 
+    local line = row:CreateTexture(nil, "BACKGROUND")
+    line:SetPoint("BOTTOMLEFT", 4, 0)
+    line:SetPoint("BOTTOMRIGHT", -4, 0)
+    line:SetHeight(1)
+    line:SetColorTexture(1, 1, 1, 0.06)
+
     local highlight = row:CreateTexture(nil, "HIGHLIGHT")
     highlight:SetAllPoints()
-    highlight:SetColorTexture(1, 1, 1, 0.08)
+    highlight:SetColorTexture(1, 1, 1, 0.06)
 
     row:SetScript("OnClick", function()
         local d = row.data
@@ -91,16 +113,29 @@ local function buildRow(row)
     end)
 end
 
-local function entryColumns(row, entry, indent)
-    local level, class, race = ns.Store:Info(entry.name)
+-- Places the texts for a row whose controls take `controls` pixels on the right.
+local function layout(row, indent, controls)
+    local right = -(controls + 8)
     row.Name:ClearAllPoints()
-    row.Name:SetPoint("LEFT", COLUMNS.Name[1] + indent, 0)
-    row.Name:SetWidth(COLUMNS.Name[2] - indent)
+    row.Name:SetPoint("TOPLEFT", 8 + indent, -5)
+    row.Seen:ClearAllPoints()
+    row.Seen:SetPoint("TOPRIGHT", right, -6)
+    row.Added:ClearAllPoints()
+    row.Added:SetPoint("BOTTOMRIGHT", right, 6)
+    row.Reason:ClearAllPoints()
+    row.Reason:SetPoint("BOTTOMLEFT", 8 + indent, 6)
+    row.Reason:SetPoint("RIGHT", row.Added, "LEFT", -12, 0)
+    row.Info:SetPoint("RIGHT", row.Seen, "LEFT", -12, 0)
+end
+
+local function entryTexts(row, entry)
+    local level, class, race = ns.Store:Info(entry.name)
     row.Name:SetText(ns.ClassColored(entry.name, class))
     row.Info:SetText(ns.InfoText(level, class, race))
-    row.Reason:SetText((entry.reason and entry.reason ~= "") and entry.reason or "|cff999999no reason|r")
-    row.Added:SetText(entry.added and date("%Y-%m-%d", entry.added) or "")
+    local reason = (entry.reason and entry.reason ~= "") and entry.reason or "|cff808080no reason given|r"
+    row.Reason:SetText(reason)
     row.Seen:SetText(lastSeen(entry.name))
+    row.Added:SetText(entry.added and ("added " .. date("%Y-%m-%d", entry.added)) or "")
 end
 
 local function initRow(row, data)
@@ -109,21 +144,24 @@ local function initRow(row, data)
     row.Remove:SetShown(data.kind == "own")
     row.Forget:SetShown(data.kind == "source")
     row.Check:SetShown(data.kind ~= "own")
+    row.Check:ClearAllPoints()
     if data.kind == "own" then
-        entryColumns(row, data.entry, 0)
+        entryTexts(row, data.entry)
+        layout(row, 0, 24)
     elseif data.kind == "entry" then
-        entryColumns(row, data.entry, INDENT)
+        entryTexts(row, data.entry)
+        row.Check:SetPoint("RIGHT", -2, 0)
         row.Check:SetChecked(not ns.Store:IsEntryOff(data.owner, data.key))
+        layout(row, INDENT, 26)
     else
-        row.Name:ClearAllPoints()
-        row.Name:SetPoint("LEFT", COLUMNS.Name[1], 0)
-        row.Name:SetWidth(COLUMNS.Name[2])
         row.Name:SetText((expanded[data.owner] and "- " or "+ ") .. data.label)
         row.Info:SetText(data.via)
-        row.Reason:SetText(("%d entr%s"):format(data.count, data.count == 1 and "y" or "ies"))
-        row.Added:SetText("")
+        row.Reason:SetText(("%d tagged"):format(data.count))
         row.Seen:SetText(data.heard)
+        row.Added:SetText("")
+        row.Check:SetPoint("RIGHT", row.Forget, "LEFT", -6, 0)
         row.Check:SetChecked(not ns.Store:IsSourceOff(data.owner))
+        layout(row, 0, 64 + 6 + 24)
     end
 end
 
@@ -143,8 +181,9 @@ local function add()
     reasonBox:ClearFocus()
 end
 
-local function setTab(which)
-    tab = which
+local function setTab(id)
+    tab = TABS[id].key
+    PanelTemplates_SetTab(frame, id)
     status = ""
     Window:Refresh()
 end
@@ -187,36 +226,44 @@ local function create()
     frame:Hide()
     table.insert(UISpecialFrames, "KillOnSightFrame") -- Esc closes it
 
-    ownTab = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    ownTab:SetSize(110, 22)
-    ownTab:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -30)
-    ownTab:SetText("My list")
-    ownTab:SetScript("OnClick", function() setTab("own") end)
-    sourcesTab = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    sourcesTab:SetSize(110, 22)
-    sourcesTab:SetPoint("LEFT", ownTab, "RIGHT", 4, 0)
-    sourcesTab:SetText("Sources")
-    sourcesTab:SetScript("OnClick", function() setTab("sources") end)
-
     nameBox = editBox(150, 48)
-    nameBox:SetPoint("TOPLEFT", frame, "TOPLEFT", 22, -58)
-    reasonBox = editBox(380, ns.Codec.REASON_MAX)
-    reasonBox:SetPoint("LEFT", nameBox, "RIGHT", 12, 0)
+    reasonBox = editBox(170, ns.Codec.REASON_MAX)
+    frame.NameLabel = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    frame.NameLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -36)
+    frame.NameLabel:SetText("Name")
+    nameBox:SetPoint("LEFT", frame.NameLabel, "RIGHT", 10, 0)
+    frame.ReasonLabel = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    frame.ReasonLabel:SetPoint("LEFT", nameBox, "RIGHT", 12, 0)
+    frame.ReasonLabel:SetText("Reason")
+    reasonBox:SetPoint("LEFT", frame.ReasonLabel, "RIGHT", 10, 0)
     addButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    addButton:SetSize(70, 22)
+    addButton:SetSize(64, 22)
     addButton:SetPoint("LEFT", reasonBox, "RIGHT", 8, 0)
     addButton:SetText("Add")
     addButton:SetScript("OnClick", add)
-    frame.NameLabel = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    frame.NameLabel:SetPoint("BOTTOMLEFT", nameBox, "TOPLEFT", -4, 0)
-    frame.NameLabel:SetText("First Last")
-    frame.ReasonLabel = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    frame.ReasonLabel:SetPoint("BOTTOMLEFT", reasonBox, "TOPLEFT", -4, 0)
-    frame.ReasonLabel:SetText("Reason (optional)")
+    frame.SourcesHint = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    frame.SourcesHint:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -36)
+    frame.SourcesHint:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
+    frame.SourcesHint:SetJustifyH("LEFT")
+    frame.SourcesHint:SetText("Lists shared by friends and guildmates. Click a name to see their entries; untick to ignore.")
+
+    for id, t in ipairs(TABS) do
+        local tabButton = CreateFrame("Button", "KillOnSightFrameTab" .. id, frame, "PanelTabButtonTemplate")
+        tabButton:SetID(id)
+        tabButton:SetText(t.label)
+        tabButton:SetScript("OnClick", function() setTab(id) end)
+        if id == 1 then
+            tabButton:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 12, 2)
+        else
+            tabButton:SetPoint("LEFT", _G["KillOnSightFrameTab" .. (id - 1)], "RIGHT", 4, 0)
+        end
+    end
+    PanelTemplates_SetNumTabs(frame, #TABS)
+    PanelTemplates_SetTab(frame, 1)
 
     frame.Inset:ClearAllPoints()
-    frame.Inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -86)
-    frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 28)
+    frame.Inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -TOP)
+    frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 6)
 
     scrollBox = CreateFrame("Frame", nil, frame.Inset, "WowScrollBoxList")
     scrollBox:SetPoint("TOPLEFT", 4, -4)
@@ -233,11 +280,9 @@ local function create()
     frame.Empty:SetPoint("CENTER")
     frame.Empty:SetWidth(WIDTH - 80)
 
-    frame.Footer = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    frame.Footer:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 12, 9)
-    frame.Footer:SetPoint("RIGHT", frame, "RIGHT", -12, 0)
-    frame.Footer:SetJustifyH("LEFT")
-    frame.Footer:SetWordWrap(false)
+    -- Short messages from the add bar ("Use a full name"), under the boxes.
+    frame.Status = frame:CreateFontString(nil, "ARTWORK", "GameFontRedSmall")
+    frame.Status:SetPoint("TOPLEFT", nameBox, "BOTTOMLEFT", -4, -2)
 
     -- Scripts last: everything they use exists now.
     frame:SetScript("OnShow", redraw)
@@ -270,9 +315,10 @@ end
 function Window:Refresh()
     if not (frame and frame:IsShown()) then return end
     local isOwn = tab == "own"
-    ownTab:SetEnabled(not isOwn)
-    sourcesTab:SetEnabled(isOwn)
-    for _, w in ipairs({ nameBox, reasonBox, addButton, frame.NameLabel, frame.ReasonLabel }) do w:SetShown(isOwn) end
+    for _, w in ipairs({ nameBox, reasonBox, addButton, frame.NameLabel, frame.ReasonLabel, frame.Status }) do
+        w:SetShown(isOwn)
+    end
+    frame.SourcesHint:SetShown(not isOwn)
     local rows = isOwn and ownRows() or sourceRows()
     scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
     if #rows == 0 then
@@ -280,7 +326,7 @@ function Window:Refresh()
             or "Nobody has shared a list with you yet. Friends and guildmates with KillOnSight will appear here.")
     end
     frame.Empty:SetShown(#rows == 0)
-    frame.Footer:SetText(status)
+    frame.Status:SetText(status)
 end
 
 function Window:Toggle()

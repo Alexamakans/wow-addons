@@ -14,9 +14,11 @@ local function classText(class)
     return ns.ClassColored(names and names[class] or class, class)
 end
 
--- "Lv 60 Night Elf Warrior" (class coloured); level -1 or nil shows "??".
+-- "Lv 60 Night Elf Warrior" (class coloured). Level -1 (too high to show) is "??";
+-- an unknown level is left out, and nothing known at all gives "".
 function ns.InfoText(level, class, race)
-    local parts = { "Lv " .. ((level and level > 0) and level or "??") }
+    local parts = {}
+    if level then parts[1] = "Lv " .. (level > 0 and level or "??") end
     if race then parts[#parts + 1] = (race:gsub("(%l)(%u)", "%1 %2")) end
     local c = classText(class)
     if c then parts[#parts + 1] = c end
@@ -41,7 +43,8 @@ local function addLines(tooltip)
     end
 
     local level, class, race = ns.Store:Info(name)
-    tooltip:AddLine(ns.InfoText(level, class, race), 0.9, 0.9, 0.9)
+    local info = ns.InfoText(level, class, race)
+    if info ~= "" then tooltip:AddLine(info, 0.9, 0.9, 0.9) end
 
     local s = ns.Store:Sighting(name)
     if s and s.time then
