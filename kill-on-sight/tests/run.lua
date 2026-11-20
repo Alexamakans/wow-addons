@@ -229,20 +229,33 @@ end)
 test("every message fits 255 bytes", function()
     setup()
     local C = ns.Codec
-    local name = ("N"):rep(12) .. " " .. ("S"):rep(12)
-    local e = { name = name, added = 1700000000, level = 60, class = "DEATHKNIGHT", race = "Scourge", reason = ("\195\169"):rep(150) }
+    local name = ("N"):rep(35) .. " " .. ("S"):rep(36) -- the longest name the store accepts
+    eq(Store.Normalize(name), name)
+    local e = { name = name, added = 1700000000, level = 60, class = "DEATHKNIGHT", race = "HighmountainTauren", reason = ("\195\169"):rep(150) }
     assert(#C.Add("abcd", 123456, e) <= 255)
     assert(#C.Sight("abcd", name, { time = 1700000000, zone = ("\195\169"):rep(100), level = 60, class = "DEATHKNIGHT", race = "Scourge" }) <= 255)
     local list = {}
-    for i = 1, 200 do list[i] = e end
+    for i = 1, 40 do list[i] = e end
     local chunks = C.Full("abcd", 123456, list)
     local total = 0
     for _, c in ipairs(chunks) do
         assert(#c <= 255, #c)
         total = total + #C.Decode(c).entries
     end
-    eq(total, 200)
+    eq(total, 40)
     eq(C.Decode(chunks[#chunks]).i, #chunks); eq(C.Decode(chunks[1]).n, #chunks)
+    for i = 1, 400 do list[i] = { name = name, added = i, reason = "x" } end
+    chunks = C.Full("abcd", 123456, list)
+    assert(#chunks <= C.MAX_CHUNKS, #chunks)
+    local last = C.Decode(chunks[1]).entries[1]
+    eq(last.added, 400, "newest kept"); eq(last.reason, nil, "reasons dropped first")
+end)
+
+test("names longer than 72 bytes are rejected", function()
+    setup()
+    eq(Store.Normalize(("a"):rep(40) .. " " .. ("b"):rep(40)), nil)
+    eq(Store:Tag(("a"):rep(40) .. " " .. ("b"):rep(40), "x"), nil)
+    eq(Store:Rev(), 0)
 end)
 
 test("empty list is one chunk", function()
@@ -393,6 +406,21 @@ test("expired sighting is dropped", function()
     eq(#out, 1); eq(out[1].msg, "keep")
 end)
 
+test("a send error drops that item and the queue keeps going", function()
+    syncSetup({ login = false })
+    local send = C_ChatInfo.SendAddonMessage
+    C_ChatInfo.SendAddonMessage = function(p, msg, t)
+        if msg == "bad" then error("too long") end
+        return send(p, msg, t)
+    end
+    ns.Transport:Send("GUILD", nil, "bad", "high")
+    ns.Transport:Send("GUILD", nil, "good", "high")
+    ns.Transport:Pump()
+    eq(#out, 1); eq(out[1].msg, "good")
+    ns.Transport:Pump()
+    eq(#out, 1, "bad item dropped")
+end)
+
 test("own messages are ignored", function()
     syncSetup()
     flush()
@@ -492,6 +520,56 @@ test("full list resend limited per rev", function()
     advance(60)
     ns.Sync:Handle(q, "GUILD", nil)
     eq(count(flush(), "^F|"), 1, "after 60 s")
+end)
+
+test("a hello below the stored rev refetches the list", function()
+    syncSetup()
+    flush()
+    Store:SetSource("bbbb", "Bob", 10, { { name = "Ana Smith", added = 1 } })
+    ns.Sync:Handle(ns.Codec.Hello("bbbb", 3, "Bob"), "BNET", 42)
+    eq(count(flush(), "^Q|bbbb$", "BNET", 42), 1)
+    ns.Sync:Handle(ns.Codec.Full("bbbb", 3, { { name = "Cy Jones", added = 1 } })[1], "BNET", 42)
+    eq(Store:Source("bbbb").rev, 3)
+    eq(Store:OnList("Ana Smith"), false); eq(Store:OnList("Cy Jones"), true)
+    ns.Sync:Handle(ns.Codec.Add("bbbb", 4, { name = "Di Fox", added = 1 }), "BNET", 42)
+    eq(Store:OnList("Di Fox"), true, "deltas follow again")
+end)
+
+test("a huge list arrives whole and isn't resent while it's still sending", function()
+    syncSetup()
+    flush()
+    for i = 1, 200 do now = 1000 + i; Store:Tag("Name" .. i .. " Smith", ("r"):rep(100)) end
+    while #flush() > 0 do end
+    ns.Sync:Handle(ns.Codec.Query(OWN), "BNET", 42)
+    local got = flush()
+    local fs = {}
+    for _, m in ipairs(got) do
+        if m.msg:find("^F|") then fs[#fs + 1] = (m.msg:gsub("^F|" .. OWN, "F|bbbb")) end
+    end
+    assert(#fs > 0)
+    eq(#fs, ns.Codec.Decode(fs[1]).n, "every chunk went out")
+    for _, f in ipairs(fs) do ns.Sync:Handle(f, "BNET", 43) end
+    eq(Store:Source("bbbb").rev, Store:Rev(), "receiver accepted it")
+    assert(Store:OnList("Name200 Smith"), "newest entries kept")
+    advance(15) -- 65 s after the query, within (send time + 60 s)
+    ns.Sync:Handle(ns.Codec.Query(OWN), "BNET", 42)
+    eq(count(flush(), "^F|"), 0)
+end)
+
+test("guild hello waits for a guild and for our name", function()
+    syncSetup({ guild = false, login = false })
+    local name
+    ns.PlayerFullName = function() return name end
+    onEvent(nil, "PLAYER_LOGIN")
+    eq(#flush(), 0, "no name yet")
+    name = "Me Self"
+    local got = flush()
+    eq(count(got, "^H|" .. OWN .. "|0|Me Self$", "BNET", 42), 1)
+    eq(count(got, "^H|", "GUILD"), 0)
+    IsInGuild = function() return true end
+    onEvent(nil, "PLAYER_GUILD_UPDATE", "player")
+    onEvent(nil, "PLAYER_GUILD_UPDATE", "player")
+    eq(count(flush(), "^H|" .. OWN .. "|0|Me Self$", "GUILD"), 1)
 end)
 
 local function bigList()

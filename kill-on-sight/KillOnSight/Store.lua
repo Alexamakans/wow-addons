@@ -18,11 +18,16 @@ function Store:OnChange(fn)
     listeners[#listeners + 1] = fn
 end
 
--- Trimmed, inner whitespace collapsed; nil unless two or more words.
+-- Longest name in bytes: keeps every addon message within 255 bytes even with a
+-- full reason (Codec.REASON_MAX). The window's name box allows 48 characters.
+Store.NAME_MAX = 72
+
+-- Trimmed, inner whitespace collapsed; nil unless two or more words and at most
+-- NAME_MAX bytes.
 function Store.Normalize(name)
     if type(name) ~= "string" then return nil end
     name = name:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
-    if not name:find(" ", 1, true) then return nil end
+    if not name:find(" ", 1, true) or #name > Store.NAME_MAX then return nil end
     return name
 end
 
@@ -168,6 +173,14 @@ function Store:Touch(owner, label, via)
 end
 
 function Store:Source(owner) return db.sources[owner] end
+
+-- The owner's rev went backwards (lost saved variables): forget our rev so the
+-- next full list, whatever its rev, replaces the stored one. The list stays
+-- until then.
+function Store:Rewind(owner)
+    local s = db.sources[owner]
+    if s then s.rev = -1 end
+end
 
 function Store:Sources()
     local out = {}

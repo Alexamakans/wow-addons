@@ -83,7 +83,8 @@ local function byPriority(a, b)
     return a.seq < b.seq
 end
 
--- Sends what each channel+target's bucket allows. A throttled item stays first.
+-- Sends what each channel+target's bucket allows. A throttled item stays first;
+-- one that errors (no send function, a message the client refuses) is dropped.
 function Transport:Pump()
     if #queue == 0 or inLockdown() then return end
     local now = GetTime()
@@ -100,11 +101,15 @@ function Transport:Pump()
             if b.tokens < 1 then
                 blocked[key] = true
                 keep[#keep + 1] = item
-            elseif THROTTLED[deliver(item)] then
-                blocked[key] = true
-                keep[#keep + 1] = item
             else
-                b.tokens = b.tokens - 1
+                local ok, result = pcall(deliver, item)
+                if ok and THROTTLED[result] then
+                    blocked[key] = true
+                    keep[#keep + 1] = item
+                else
+                    if not ok then ns.Debug("send failed: " .. tostring(result)) end
+                    b.tokens = b.tokens - 1
+                end
             end
         end
     end

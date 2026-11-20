@@ -6,18 +6,19 @@ ns.Sync = Sync
 
 local Store, Codec, Transport = ns.Store, ns.Codec, ns.Transport
 
-local MAX_CHUNKS = 64
+local MAX_CHUNKS = Codec.MAX_CHUNKS
 local CHUNK_TIMEOUT = 30   -- seconds after a partial set's last chunk
-local FULL_RESEND = 60     -- seconds between full lists per channel+target+rev
+local FULL_RESEND = 60     -- seconds between full lists per channel+target+rev, after sending
+local SEND_RATE = 1        -- messages/s the transport sends per target once its burst is used
 local SIGHT_INTERVAL = 180 -- seconds between sightings of one name
 local REANSWER = 300       -- seconds before an owner's hello is answered again (a relog)
 local GUILD_HELLO_GAP = 20 -- a guild hello this recent already serves every listener
 
 local answered = {}   -- owner -> GetTime() we last answered their hello
-local lastGuildHello  -- GetTime() of our last hello queued to the guild
+local lastGuildHello  -- GetTime() of our last hello queued to the guild (nil: none yet)
 local guildReplyPending = false
 local pendingQ = {}   -- owner -> { rev }: a guild Q waiting out its random delay
-local fullSent = {}   -- channel:target:rev -> GetTime()
+local fullSent = {}   -- channel:target:rev -> GetTime() the last full list should be sent by
 local chunkSets = {}  -- owner#rev -> { n, got, count, last }
 local sightSent = {}  -- name key -> GetTime()
 local lastTargets = {}
@@ -99,8 +100,11 @@ local function sendFull(channel, target)
     local key = channel .. ":" .. tostring(target) .. ":" .. rev
     local now = GetTime()
     if fullSent[key] and now - fullSent[key] < FULL_RESEND then return end
-    fullSent[key] = now
-    for _, chunk in ipairs(Codec.Full(Store:Owner(), rev, Store:Own())) do
+    local chunks = Codec.Full(Store:Owner(), rev, Store:Own())
+    -- Counted from when the last chunk should have gone, so a long list isn't
+    -- queued again while it's still sending.
+    fullSent[key] = now + #chunks / SEND_RATE
+    for _, chunk in ipairs(chunks) do
         Transport:Send(channel, target, chunk, "low")
     end
 end
@@ -168,6 +172,9 @@ function Sync:Handle(msg, channel, target)
     local known = Store:Source(d.owner)
     Store:Touch(d.owner, d.type == "H" and d.label or nil, via)
     if d.type == "H" then
+        -- A rev below ours: the owner lost changes (crash, restored saved
+        -- variables). Their list is the truth, so take the next one at any rev.
+        if known and d.rev < known.rev then Store:Rewind(d.owner) end
         if not known or known.rev < d.rev then query(d.owner, d.rev, channel, target) end
         answerHello(d.owner, channel, target)
     elseif d.type == "F" then
@@ -199,6 +206,23 @@ local function targetSet()
     return set
 end
 
+-- Login hellos, once our name (the hello's label) is known. The guild one may
+-- also come later: IsInGuild() can be false at login until the guild loads.
+local named = false
+local function sayHello()
+    if not ns.PlayerFullName() then
+        C_Timer.After(1, sayHello)
+        return
+    end
+    named = true
+    if IsInGuild() then sendGuildHello() end
+    bnetAll(hello(), "high")
+end
+
+ns.On("PLAYER_GUILD_UPDATE", function()
+    if named and lastGuildHello == nil and IsInGuild() then sendGuildHello() end
+end)
+
 function Sync:Start()
     if started then return end
     started = true
@@ -211,8 +235,7 @@ function Sync:Start()
             broadcast(Codec.Del(Store:Owner(), Store:Rev(), arg), "high")
         end
     end)
-    if IsInGuild() then sendGuildHello() end
-    bnetAll(hello(), "high")
+    sayHello()
     lastTargets = targetSet()
     -- A friend who just came online in Forever gets our hello.
     ns.On("BN_FRIEND_INFO_CHANGED", function()

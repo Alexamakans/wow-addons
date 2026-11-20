@@ -7,6 +7,9 @@ ns.Codec = Codec
 Codec.PREFIX = "KOS1"
 Codec.MAX = 255
 Codec.REASON_MAX = 100
+-- Most chunks in a full list, for sender and receiver alike. At the transport's
+-- 1 message/s this sends in under a minute.
+Codec.MAX_CHUNKS = 48
 local ZONE_MAX = 40
 
 function Codec.Clean(s)
@@ -38,9 +41,9 @@ local function str(v)
     return Codec.Clean(v)
 end
 
-local function entryString(e)
+local function entryString(e, reasonMax)
     return table.concat({
-        str(e.name), num(e.added), num(e.level), str(e.class), str(e.race), Codec.CapReason(e.reason),
+        str(e.name), num(e.added), num(e.level), str(e.class), str(e.race), cut(Codec.Clean(e.reason), reasonMax),
     }, "~")
 end
 
@@ -71,12 +74,12 @@ function Codec.Sight(owner, name, s)
 end
 
 -- Whole entries per chunk; header sized for the worst case index/count digits.
-function Codec.Full(owner, rev, entries)
+local function pack(owner, rev, entries, reasonMax)
     local digits = #tostring(math.max(#entries, 1))
     local headLen = #table.concat({ "F", str(owner), num(rev), ("9"):rep(digits), ("9"):rep(digits), "" }, "|")
     local groups, cur, len = {}, {}, headLen
     for _, e in ipairs(entries) do
-        local s = entryString(e)
+        local s = entryString(e, reasonMax)
         local add = #s + (#cur > 0 and 1 or 0)
         if #cur > 0 and len + add > Codec.MAX then
             groups[#groups + 1] = cur
@@ -91,6 +94,28 @@ function Codec.Full(owner, rev, entries)
         out[i] = table.concat({ "F", str(owner), num(rev), i, #groups, table.concat(g, ";") }, "|")
     end
     return out
+end
+
+local function newestFirst(a, b) return (a.added or 0) > (b.added or 0) end
+
+-- The full list in at most MAX_CHUNKS chunks. A list too long for that goes with
+-- shorter reasons, then none, then only its newest entries.
+function Codec.Full(owner, rev, entries)
+    for _, reasonMax in ipairs({ Codec.REASON_MAX, 30, 0 }) do
+        local chunks = pack(owner, rev, entries, reasonMax)
+        if #chunks <= Codec.MAX_CHUNKS then return chunks end
+    end
+    local sorted = {}
+    for i, e in ipairs(entries) do sorted[i] = e end
+    table.sort(sorted, newestFirst)
+    local n = #sorted
+    while true do
+        n = math.floor(n * 0.9)
+        local some = {}
+        for i = 1, n do some[i] = sorted[i] end
+        local chunks = pack(owner, rev, some, 0)
+        if #chunks <= Codec.MAX_CHUNKS then return chunks end
+    end
 end
 
 -- Split keeping empty fields.
