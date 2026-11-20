@@ -247,6 +247,104 @@ function ns.PrintHelp(lines)
     for _, line in ipairs(lines) do print("  " .. line) end
 end
 
+-- Nameplates ------------------------------------------------------------------
+
+-- Helpers for addons that restyle nameplate unit frames (PartyPlates,
+-- KillOnSight). Unit frames are pooled, so whoever styles one must Restore it.
+local PlateKit = {}
+ns.PlateKit = PlateKit
+
+local STRATA = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG", "TOOLTIP" }
+local STRATA_INDEX = {}
+for i, s in ipairs(STRATA) do STRATA_INDEX[s] = i end
+
+-- The strata one above `strata` (the same if it's already the top one).
+function PlateKit.Above(strata)
+    for i, s in ipairs(STRATA) do
+        if s == strata then return STRATA[math.min(i + 1, #STRATA)] end
+    end
+    return strata
+end
+
+-- Whether `frame` is a (non-forbidden) nameplate unit frame.
+function PlateKit.IsUnitFrame(frame)
+    return frame and not frame:IsForbidden() and type(frame.unit) == "string"
+        and frame.unit:find("^nameplate") ~= nil and frame.healthBar ~= nil
+end
+
+-- The unit frame of a nameplate unit's plate; nil for forbidden plates.
+function PlateKit.FrameForUnit(unit)
+    local plate = C_NamePlate.GetNamePlateForUnit(unit)
+    return plate and plate.UnitFrame
+end
+
+-- The highest strata any shown plate (or its unit frame, unless isOurs says
+-- it's one of ours) is in.
+local function topStrata(isOurs)
+    local top = "BACKGROUND"
+    for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
+        local candidates = { plate:GetFrameStrata() }
+        if plate.UnitFrame and not (isOurs and isOurs(plate.UnitFrame)) then
+            candidates[2] = plate.UnitFrame:GetFrameStrata()
+        end
+        for _, s in ipairs(candidates) do
+            if (STRATA_INDEX[s] or 0) > STRATA_INDEX[top] then top = s end
+        end
+    end
+    return top
+end
+
+-- Frames currently fitted: the plate's OnSizeChanged hook resizes them.
+local fitted = setmetatable({}, { __mode = "k" })
+local resizeHooked = setmetatable({}, { __mode = "k" })
+
+-- The unit frame normally fills its plate (SetAllPoints), so scaling it would
+-- keep the width and only grow the height. Fitted, it is anchored at the
+-- plate's bottom with the plate's size, then scaled: it grows evenly in both
+-- directions, upwards from the plate's bottom edge.
+function PlateKit.Fit(frame, scale)
+    local base = frame:GetParent()
+    frame:ClearAllPoints()
+    frame:SetPoint("BOTTOM", base, "BOTTOM")
+    frame:SetSize(base:GetSize())
+    frame:SetScale(scale)
+    fitted[frame] = true
+    if not resizeHooked[base] then
+        resizeHooked[base] = true
+        base:HookScript("OnSizeChanged", function(self)
+            local f = self.UnitFrame
+            if f and fitted[f] then f:SetSize(self:GetSize()) end
+        end)
+    end
+end
+
+-- One strata above the highest any plate is in (the game may put enemy plates
+-- higher than friendly ones), so the frame draws over every other plate.
+-- isOurs(unitFrame) -> bool leaves our own raised frames out of that scan.
+function PlateKit.Raise(frame, isOurs)
+    frame:SetFrameStrata(PlateKit.Above(topStrata(isOurs)))
+end
+
+-- Back to the game's layout: scale 1, filling the plate, the plate's strata.
+function PlateKit.Restore(frame)
+    local base = frame:GetParent()
+    fitted[frame] = nil
+    frame:SetScale(1)
+    frame:ClearAllPoints()
+    frame:SetAllPoints(base)
+    frame:SetFrameStrata(base:GetFrameStrata())
+end
+
+-- An edge border `size` thick around `parent`, above its contents.
+function PlateKit.Border(parent, size)
+    local border = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    border:SetPoint("TOPLEFT", -size, size)
+    border:SetPoint("BOTTOMRIGHT", size, -size)
+    border:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = size })
+    border:SetFrameLevel(parent:GetFrameLevel() + 5)
+    return border
+end
+
 -- Events ----------------------------------------------------------------------
 
 -- Tiny event bus: modules call ns.On(event, fn); fn gets the event's arguments.

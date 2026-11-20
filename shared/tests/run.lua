@@ -178,6 +178,25 @@ test("common: ParseColor reads the swatch's AARRGGBB and RRGGBB", function()
     eq(ParseColor("nothex"), nil); eq(ParseColor("12345"), nil); eq(ParseColor(nil), nil)
 end)
 
+test("common: PlateKit.Above steps one strata up; Fit then Restore returns to scale 1", function()
+    local Kit = common("Demo", {}).PlateKit
+    eq(Kit.Above("MEDIUM"), "HIGH")
+    eq(Kit.Above("TOOLTIP"), "TOOLTIP")
+    local parent = { GetSize = function() return 100, 10 end, HookScript = function() end, GetFrameStrata = function() return "LOW" end }
+    local calls, scale, strata = {}, nil, nil
+    local f = {
+        GetParent = function() return parent end,
+        ClearAllPoints = function() end, SetPoint = function() end, SetSize = function() end,
+        SetScale = function(_, s) scale = s end,
+        SetFrameStrata = function(_, s) strata = s end,
+        SetAllPoints = function(_, p) calls[#calls + 1] = p end,
+    }
+    Kit.Fit(f, 1.5)
+    eq(scale, 1.5)
+    Kit.Restore(f)
+    eq(scale, 1); eq(calls[1], parent); eq(strata, "LOW")
+end)
+
 test("common: FuzzyScore tiers rank exact > prefix > word-start > substring > subsequence", function()
     local Score = common("Demo", {}).FuzzyScore
     local a, b = Score("linen cloth", "Linen Cloth"), Score("linen", "Linen Cloth")

@@ -42,68 +42,10 @@ local function classColor(unit)
     return RAID_CLASS_COLORS[class]
 end
 
-local function isNamePlateFrame(frame)
-    return frame and not frame:IsForbidden() and type(frame.unit) == "string"
-        and frame.unit:find("^nameplate") ~= nil and frame.healthBar ~= nil
-end
+local Kit = ns.PlateKit
+Plates.Above = Kit.Above
 
-local STRATA = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG", "TOOLTIP" }
-
--- The strata one above `strata` (the same if it's already the top one).
-function Plates.Above(strata)
-    for i, s in ipairs(STRATA) do
-        if s == strata then return STRATA[math.min(i + 1, #STRATA)] end
-    end
-    return strata
-end
-
-local function plateStrata(frame)
-    return frame:GetParent():GetFrameStrata()
-end
-
-local STRATA_INDEX = {}
-for i, s in ipairs(STRATA) do STRATA_INDEX[s] = i end
-
--- The highest strata any shown plate (or its unit frame, if not ours) is in.
-local function topPlateStrata()
-    local top = "BACKGROUND"
-    for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
-        local candidates = { plate:GetFrameStrata() }
-        if plate.UnitFrame and not styled[plate.UnitFrame] then
-            candidates[2] = plate.UnitFrame:GetFrameStrata()
-        end
-        for _, s in ipairs(candidates) do
-            if (STRATA_INDEX[s] or 0) > STRATA_INDEX[top] then top = s end
-        end
-    end
-    return top
-end
-
--- Keeps a styled frame the plate's size when the plate resizes.
-local resizeHooked = {}
-local function fitToPlate(frame)
-    local base = frame:GetParent()
-    frame:ClearAllPoints()
-    frame:SetPoint("BOTTOM", base, "BOTTOM")
-    frame:SetSize(base:GetSize())
-    if not resizeHooked[base] then
-        resizeHooked[base] = true
-        base:HookScript("OnSizeChanged", function(self)
-            local f = self.UnitFrame
-            if f and styled[f] then f:SetSize(self:GetSize()) end
-        end)
-    end
-end
-
-local function createBorder(healthBar)
-    local border = CreateFrame("Frame", nil, healthBar, "BackdropTemplate")
-    local size = ns.BORDER_SIZE
-    border:SetPoint("TOPLEFT", -size, size)
-    border:SetPoint("BOTTOMRIGHT", size, -size)
-    border:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = size })
-    border:SetFrameLevel(healthBar:GetFrameLevel() + 5)
-    return border
-end
+local function isStyled(frame) return styled[frame] ~= nil end
 
 -- Class colour over whatever Blizzard picked; Blizzard's colour is kept to put
 -- back when the plate stops being styled.
@@ -126,16 +68,13 @@ local function unstyle(frame)
     if not state then return end
     if state.border then state.border:Hide() end
     if state.color then frame.healthBar:SetStatusBarColor(unpack(state.color)) end
-    frame:SetScale(1)
-    frame:ClearAllPoints()
-    frame:SetAllPoints(frame:GetParent())
-    frame:SetFrameStrata(plateStrata(frame))
+    Kit.Restore(frame)
     styled[frame] = nil
 end
 
 -- Styles or unstyles one nameplate unit frame for its current unit.
 function Plates.Update(frame)
-    if not isNamePlateFrame(frame) then return end
+    if not Kit.IsUnitFrame(frame) then return end
     if not Plates.IsGroupMember(frame.unit) then
         unstyle(frame)
         return
@@ -143,22 +82,20 @@ function Plates.Update(frame)
     local state = styled[frame] or {}
     styled[frame] = state
     if ns.settings.border then
-        state.border = state.border or createBorder(frame.healthBar)
+        state.border = state.border or Kit.Border(frame.healthBar, ns.BORDER_SIZE)
         local r, g, b = ns.BorderColor()
         state.border:SetBackdropBorderColor(r, g, b, 1)
         state.border:Show()
     elseif state.border then
         state.border:Hide()
     end
-    fitToPlate(frame)
-    frame:SetScale(ns.settings.scale)
-    frame:SetFrameStrata(ns.settings.onTop and Plates.Above(topPlateStrata()) or plateStrata(frame))
+    Kit.Fit(frame, ns.settings.scale)
+    if ns.settings.onTop then
+        Kit.Raise(frame, isStyled)
+    else
+        frame:SetFrameStrata(frame:GetParent():GetFrameStrata())
+    end
     applyColor(frame, state)
-end
-
-local function frameForUnit(unit)
-    local plate = C_NamePlate.GetNamePlateForUnit(unit) -- nil for forbidden plates
-    return plate and plate.UnitFrame
 end
 
 function Plates.UpdateAll()
@@ -171,7 +108,7 @@ end
 -- Blizzard attaches the unit frame to the plate on this same event; if that
 -- hasn't happened yet, try again next frame.
 local function onAdded(unit, retried)
-    local frame = frameForUnit(unit)
+    local frame = Kit.FrameForUnit(unit)
     if frame and frame.unit == unit then
         Plates.UpdateAll() -- a new plate may be in a higher strata than the rest
     elseif not retried then
@@ -194,7 +131,7 @@ function Plates.Describe()
 end
 
 ns.On("NAME_PLATE_UNIT_REMOVED", function(unit)
-    local frame = frameForUnit(unit)
+    local frame = Kit.FrameForUnit(unit)
     if frame then unstyle(frame) end
 end)
 ns.On("GROUP_ROSTER_UPDATE", Plates.UpdateAll)
@@ -204,7 +141,7 @@ ns.On("PLAYER_ENTERING_WORLD", Plates.UpdateAll)
 -- class colour back each time it does.
 hooksecurefunc("CompactUnitFrame_UpdateHealthColor", function(frame)
     local state = styled[frame]
-    if not state or not ns.settings.classColors or not isNamePlateFrame(frame) then return end
+    if not state or not ns.settings.classColors or not Kit.IsUnitFrame(frame) then return end
     state.color = nil -- Blizzard's new colour is the one to restore later
     applyColor(frame, state)
 end)
