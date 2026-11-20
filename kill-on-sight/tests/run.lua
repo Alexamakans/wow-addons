@@ -672,5 +672,13 @@ test("restyling a frame reuses its border and glow", function()
     eq(made, 2, "border + glow created once")
 end)
 
+test("ago formats minutes, hours, days", function()
+    setup()
+    eq(ns.Ago(30), "just now")
+    eq(ns.Ago(300), "5 min ago")
+    eq(ns.Ago(7200), "2 h ago")
+    eq(ns.Ago(259200), "3 d ago")
+end)
+
 realPrint(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)
