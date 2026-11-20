@@ -3,7 +3,7 @@
 A World of Warcraft: Forever addon (interface 16001) that tags players as kill on sight and makes them impossible to miss.
 
 - **Nameplate:** a tagged player's plate gets a bright border (red by default), a pulsing glow and a bigger size.
-- **Warning sound** when one shows up, at most once per cooldown (60 s by default).
+- **Warning sound and raid-warning text** ("KoS: First Last") when one shows up, at most once per player per cooldown (60 s by default).
 - **Tooltip:** who tagged them and why, their level, race and class, and where and when they were last seen.
 - **Right-click menu:** tag or untag a player from any unit menu (asks for a reason).
 - **List window** (`/kos`): your tags, and the lists other players share with you.
@@ -20,7 +20,7 @@ Link or copy the `KillOnSight` folder into `_forever_/Interface/AddOns/` and res
 
 ## Options
 
-Esc → Options → AddOns → **KillOnSight**, or `/kos options`: border colour, glow, plate size, warning sound and its cooldown. Settings are saved for your whole account.
+Esc → Options → AddOns → **KillOnSight**, or `/kos options`: border colour, glow, plate size, warning sound, warning text and their cooldown. Settings are saved for your whole account.
 
 ## Commands
 

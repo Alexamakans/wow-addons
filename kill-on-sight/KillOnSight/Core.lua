@@ -6,6 +6,7 @@ ns.DEFAULTS = {
     glow = true,
     scale = 1.25,
     sound = true,
+    popup = true,
     soundCooldown = 60,
     debug = false,
     windowPoint = "CENTER",

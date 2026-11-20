@@ -13,9 +13,10 @@ ns.OnLoaded(function()
     o:Checkbox("glow", "Pulsing glow", "Pulse a glow around the nameplate of a kill-on-sight player.", refresh)
     o:Slider("scale", "Size", "How much bigger a kill-on-sight player's nameplate is. 100% is normal size.",
         1, 2, 0.05, percent, refresh)
-    o:Header("Sound")
+    o:Header("Alert")
     o:Checkbox("sound", "Warning sound", "Play a warning sound when a kill-on-sight player shows up.")
-    o:Slider("soundCooldown", "Sound cooldown", "The least time between two warning sounds.",
+    o:Checkbox("popup", "Warning text", "Show the player's name in big text mid-screen, like a raid warning, when they show up.")
+    o:Slider("soundCooldown", "Alert cooldown", "The least time between two alerts for the same player.",
         10, 300, 5, seconds)
     o:End()
 end)

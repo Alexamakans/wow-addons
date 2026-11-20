@@ -40,8 +40,13 @@ function Detect:Check(unit)
     if not name then return end
     if not ns.Store:Match(name) then return end
 
-    if ns.settings.sound and Detect.SoundDue(ns.Store.Key(name)) then
-        PlaySound(SOUNDKIT.RAID_WARNING)
+    local s = ns.settings
+    if (s.sound or s.popup) and Detect.SoundDue(ns.Store.Key(name)) then
+        if s.sound then PlaySound(SOUNDKIT.RAID_WARNING) end
+        -- The big centre-screen text raid warnings use (Blizzard_RaidWarning).
+        if s.popup and RaidWarningUtil then
+            RaidWarningUtil.AddMessage("KoS: " .. name, ChatTypeInfo and ChatTypeInfo.RAID_WARNING or RED_FONT_COLOR)
+        end
     end
 
     local by = ns.PlayerFullName()
