@@ -278,13 +278,14 @@ function PlateKit.FrameForUnit(unit)
     return plate and plate.UnitFrame
 end
 
--- The highest strata any shown plate (or its unit frame, unless isOurs says
--- it's one of ours) is in.
+-- The highest strata any shown plate (or its unit frame, unless it's raised by
+-- any addon using PlateKit, or isOurs says it's one of ours) is in.
 local function topStrata(isOurs)
     local top = "BACKGROUND"
     for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
         local candidates = { plate:GetFrameStrata() }
-        if plate.UnitFrame and not (isOurs and isOurs(plate.UnitFrame)) then
+        local f = plate.UnitFrame
+        if f and not f.plateKitRaised and not (isOurs and isOurs(f)) then
             candidates[2] = plate.UnitFrame:GetFrameStrata()
         end
         for _, s in ipairs(candidates) do
@@ -320,15 +321,19 @@ end
 
 -- One strata above the highest any plate is in (the game may put enemy plates
 -- higher than friendly ones), so the frame draws over every other plate.
--- isOurs(unitFrame) -> bool leaves our own raised frames out of that scan.
+-- Raised frames are marked on the frame itself and left out of that scan, so
+-- two addons embedding PlateKit (each with its own copy) don't leapfrog each
+-- other up to TOOLTIP. isOurs(unitFrame) -> bool also leaves frames out.
 function PlateKit.Raise(frame, isOurs)
     frame:SetFrameStrata(PlateKit.Above(topStrata(isOurs)))
+    frame.plateKitRaised = true
 end
 
 -- Back to the game's layout: scale 1, filling the plate, the plate's strata.
 function PlateKit.Restore(frame)
     local base = frame:GetParent()
     fitted[frame] = nil
+    frame.plateKitRaised = nil
     frame:SetScale(1)
     frame:ClearAllPoints()
     frame:SetAllPoints(base)

@@ -197,6 +197,37 @@ test("common: PlateKit.Above steps one strata up; Fit then Restore returns to sc
     eq(scale, 1); eq(calls[1], parent); eq(strata, "LOW")
 end)
 
+-- Two addons (PartyPlates and KillOnSight) each raise their own frames; neither
+-- may count the other's raised frame as the strata to beat, or they leapfrog.
+test("common: PlateKit.Raise from two addons doesn't climb", function()
+    local function plate()
+        local p = { strata = "MEDIUM" }
+        function p:GetFrameStrata() return self.strata end
+        p.UnitFrame = { strata = "MEDIUM", GetParent = function() return p end }
+        function p.UnitFrame:GetFrameStrata() return self.strata end
+        function p.UnitFrame:SetFrameStrata(s) self.strata = s end
+        function p.UnitFrame:SetScale() end
+        function p.UnitFrame:ClearAllPoints() end
+        function p.UnitFrame:SetAllPoints() end
+        return p
+    end
+    local a, b = plate(), plate()
+    local namePlates = { GetNamePlates = function() return { a, b } end }
+    local nsA, envA = common("A", {}); envA.C_NamePlate = namePlates
+    local nsB, envB = common("B", {}); envB.C_NamePlate = namePlates
+    local function only(f) return function(x) return x == f end end
+    for _ = 1, 5 do
+        nsA.PlateKit.Raise(a.UnitFrame, only(a.UnitFrame))
+        nsB.PlateKit.Raise(b.UnitFrame, only(b.UnitFrame))
+    end
+    eq(a.UnitFrame.strata, "HIGH"); eq(b.UnitFrame.strata, "HIGH")
+    nsA.PlateKit.Restore(a.UnitFrame)
+    eq(a.UnitFrame.strata, "MEDIUM")
+    a.UnitFrame.strata = "DIALOG" -- unraised again: counts as any other plate
+    nsB.PlateKit.Raise(b.UnitFrame, only(b.UnitFrame))
+    eq(b.UnitFrame.strata, "FULLSCREEN")
+end)
+
 test("common: FuzzyScore tiers rank exact > prefix > word-start > substring > subsequence", function()
     local Score = common("Demo", {}).FuzzyScore
     local a, b = Score("linen cloth", "Linen Cloth"), Score("linen", "Linen Cloth")
