@@ -4,9 +4,14 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
-## Unreleased
+## Version 8 (2026-11-20)
 
+- **KillOnSight** (new): tag players as kill on sight. A tagged player's nameplate gets a bright border, a pulsing glow and a bigger size, with a warning sound and raid-warning text when they show up. Their tooltip says who tagged them and why, and where and when they were last seen. Tag or untag from any player's right-click menu or `/kos add`. Lists are shared with Battle.net friends and guildmates who run it; `/kos` opens the list window.
 - **ItemLock** (new): Alt+click an item in your bags to lock it. Locked items get a padlock and a tooltip line, and right-clicking one at a vendor does nothing, so it can't be sold by accident. `/itemlock` lists locked items to unlock them.
+- **ZoneInfo** (new): hovering a zone on the world map shows its level range next to its name, e.g. **Durotar (1 - 14)**, coloured by faction (Horde red, Alliance blue, contested yellow).
+- **CraftPlanner**: the tracker and the auction house shopping list include what your other characters need to buy, leaving out soulbound items. The price sits on the item name's line so it no longer overlaps.
+- **MailStash**: the mail panel's two send buttons are full width, labelled "Send to <name> (mails)", with a one-line status.
+- **CraftPlanner**, **Notes**: arrows that the game font can't draw are replaced.
 
 ## Version 7 (2026-11-17)
 
