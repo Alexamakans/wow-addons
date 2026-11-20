@@ -34,9 +34,10 @@ function Detect.SoundDue(key)
 end
 
 function Detect:Check(unit)
+    -- First, so a pooled plate now showing a non-player or a secret name is unstyled.
+    ns.KosPlates.UpdateUnit(unit)
     local name, info = Detect.UnitInfo(unit)
     if not name then return end
-    ns.KosPlates.UpdateUnit(unit)
     if not ns.Store:Match(name) then return end
 
     if ns.settings.sound and Detect.SoundDue(ns.Store.Key(name)) then

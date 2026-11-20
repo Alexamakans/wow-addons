@@ -36,7 +36,7 @@ local function addLines(tooltip)
     tooltip:AddLine("Kill on sight", 1, 0.125, 0.125)
     for _, m in ipairs(matches) do
         local e = m.entry
-        tooltip:AddLine((m.label or "You") .. ": " .. (e.reason ~= "" and e.reason or "no reason"), 1, 0.82, 0.82, true)
+        tooltip:AddLine((m.label or "You") .. ": " .. ((e.reason and e.reason ~= "") and e.reason or "no reason"), 1, 0.82, 0.82, true)
         if e.added then tooltip:AddLine("added " .. date("%Y-%m-%d", e.added), 0.7, 0.7, 0.7) end
     end
 

@@ -98,7 +98,7 @@ local function entryColumns(row, entry, indent)
     row.Name:SetWidth(COLUMNS.Name[2] - indent)
     row.Name:SetText(ns.ClassColored(entry.name, class))
     row.Info:SetText(ns.InfoText(level, class, race))
-    row.Reason:SetText(entry.reason ~= "" and entry.reason or "|cff999999no reason|r")
+    row.Reason:SetText((entry.reason and entry.reason ~= "") and entry.reason or "|cff999999no reason|r")
     row.Added:SetText(entry.added and date("%Y-%m-%d", entry.added) or "")
     row.Seen:SetText(lastSeen(entry.name))
 end

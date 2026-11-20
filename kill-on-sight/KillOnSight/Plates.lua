@@ -99,12 +99,16 @@ end
 
 -- Re-checks the plate showing `unit` (a nameplate unit, or target/mouseover
 -- when they have one). Blizzard attaches the unit frame to the plate on the
--- same event that adds it; if that hasn't happened yet, try again next frame.
+-- same event that adds it; if that hasn't happened yet (the pooled frame still
+-- shows its previous unit), try again next frame.
 function Plates.UpdateUnit(unit, retried)
     local frame = Kit.FrameForUnit(unit)
-    if frame and type(frame.unit) == "string" and frame.unit:find("^nameplate") then
+    local isPlate = unit:find("^nameplate") ~= nil
+    local ready = frame and type(frame.unit) == "string" and frame.unit:find("^nameplate")
+        and (frame.unit == unit or not isPlate)
+    if ready then
         Plates.Update(frame)
-    elseif not retried and unit:find("^nameplate") then
+    elseif not retried and isPlate then
         C_Timer.After(0, function() Plates.UpdateUnit(unit, true) end)
     end
 end

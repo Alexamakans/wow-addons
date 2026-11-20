@@ -750,6 +750,46 @@ test("restyling a frame reuses its border and glow", function()
     eq(made, 2, "border + glow created once")
 end)
 
+test("tooltip shows a received entry without a reason", function()
+    local addLines
+    _G.Enum = { TooltipDataType = { Unit = 2 } }
+    _G.TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) addLines = fn end }
+    _G.date = os.date
+    detectSetup({ target = { first = "Ana", last = "Smith", level = 60, class = "MAGE", race = "Human" } })
+    assert(loadfile("KillOnSight/Tooltip.lua"))("KillOnSight", ns)
+    Store:SetSource("bbbb", "Bob", 1, { ns.Codec.Decode(ns.Codec.Full("bbbb", 1, { { name = "Ana Smith", added = 1 } })[1]).entries[1] })
+    local lines = {}
+    addLines({ GetUnit = function() return "Ana Smith", "target" end, AddLine = function(_, t) lines[#lines + 1] = t end })
+    eq(lines[2], "Bob: no reason")
+    _G.TooltipDataProcessor, _G.Enum = nil, nil
+end)
+
+test("nameplate update ignores a frame still showing another unit", function()
+    detectSetup({ nameplate1 = { first = "Ana", last = "Smith" }, nameplate2 = { first = "Bo", last = "Lee" } })
+    local frame = { unit = "nameplate2" }
+    _G.C_NamePlate.GetNamePlateForUnit = function() return { UnitFrame = frame } end
+    local updated, retried = 0, 0
+    ns.KosPlates.Update = function() updated = updated + 1 end
+    _G.C_Timer.After = function() retried = retried + 1 end
+    ns.KosPlates.UpdateUnit("nameplate1")
+    eq(updated, 0); eq(retried, 1)
+    frame.unit = "nameplate1"
+    ns.KosPlates.UpdateUnit("nameplate1")
+    eq(updated, 1)
+    ns.KosPlates.UpdateUnit("target")
+    eq(updated, 2, "target's plate")
+end)
+
+test("a pooled plate is re-checked even when its new unit has a secret name", function()
+    detectSetup({ nameplate1 = { first = "SECRET", last = "Smith" } })
+    _G.issecretvalue = function(v) return v == "SECRET" end
+    local checked = 0
+    ns.KosPlates.UpdateUnit = function() checked = checked + 1 end
+    ns.Detect:Check("nameplate1")
+    _G.issecretvalue = nil
+    eq(checked, 1)
+end)
+
 test("ago formats minutes, hours, days", function()
     setup()
     eq(ns.Ago(30), "just now")

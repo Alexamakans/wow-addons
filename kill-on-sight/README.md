@@ -20,7 +20,7 @@ Link or copy the `KillOnSight` folder into `_forever_/Interface/AddOns/` and res
 
 ## Options
 
-Esc → Options → AddOns → **KillOnSight**, or `/kos options`: border colour, glow, plate size, warning sound and its cooldown. Settings are saved per character.
+Esc → Options → AddOns → **KillOnSight**, or `/kos options`: border colour, glow, plate size, warning sound and its cooldown. Settings are saved for your whole account.
 
 ## Commands
 
