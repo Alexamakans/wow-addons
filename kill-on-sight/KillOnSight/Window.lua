@@ -37,8 +37,8 @@ local function count(list)
 end
 
 -- Rows -------------------------------------------------------------------------------
--- Two lines per row. Top: name, then level/race/class in grey. Bottom: the reason.
--- On the right, last seen (top) and the date added (bottom), then the row's controls.
+-- Top line: name, level/race/class in grey, and on the right when last seen and added.
+-- Below it the reason, wrapped in full; rows grow to fit it. Controls sit at the right.
 
 local function text(row, font)
     local fs = row:CreateFontString(nil, "ARTWORK", font)
@@ -52,10 +52,10 @@ local function buildRow(row)
     row.Info = text(row, "GameFontDisableSmall")
     row.Info:SetPoint("LEFT", row.Name, "RIGHT", 8, 0)
     row.Reason = text(row, "GameFontHighlightSmall")
-    row.Seen = text(row, "GameFontHighlightSmall")
+    row.Reason:SetWordWrap(true)
+    row.Reason:SetJustifyV("TOP")
+    row.Seen = text(row, "GameFontDisableSmall")
     row.Seen:SetJustifyH("RIGHT")
-    row.Added = text(row, "GameFontDisableSmall")
-    row.Added:SetJustifyH("RIGHT")
 
     row.Check = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
     row.Check:SetSize(24, 24)
@@ -76,7 +76,7 @@ local function buildRow(row)
 
     row.Remove = CreateFrame("Button", nil, row, "UIPanelCloseButton")
     row.Remove:SetSize(24, 24)
-    row.Remove:SetPoint("RIGHT", 0, 0)
+    row.Remove:SetPoint("TOPRIGHT", 0, -2)
     row.Remove:SetScript("OnClick", function() ns.Store:Untag(row.data.entry.name) end)
     row.Remove:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -87,7 +87,7 @@ local function buildRow(row)
 
     row.Forget = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
     row.Forget:SetSize(64, 22)
-    row.Forget:SetPoint("RIGHT", -2, 0)
+    row.Forget:SetPoint("TOPRIGHT", -2, -3)
     row.Forget:SetText("Forget")
     row.Forget:SetScript("OnClick", function()
         local d = row.data
@@ -113,29 +113,60 @@ local function buildRow(row)
     end)
 end
 
--- Places the texts for a row whose controls take `controls` pixels on the right.
-local function layout(row, indent, controls)
-    local right = -(controls + 8)
+-- Row geometry, shared by the layout and the height calculation.
+local PAD, LINE = 6, 16
+
+local function indentOf(data) return data.kind == "entry" and INDENT or 0 end
+
+local function controlsOf(data)
+    if data.kind == "own" then return 24 elseif data.kind == "entry" then return 26 end
+    return 64 + 6 + 24
+end
+
+local function reasonWidth(data)
+    local width = scrollBox:GetWidth()
+    if width <= 0 then width = WIDTH - 46 end -- not laid out yet on the first show
+    return width - 8 - indentOf(data) - controlsOf(data) - 8
+end
+
+local function reasonText(data)
+    if data.kind == "source" then return ("%d tagged"):format(data.count) end
+    local e = data.entry
+    return (e.reason and e.reason ~= "") and e.reason or "|cff808080no reason given|r"
+end
+
+-- Height of a row: the top line plus the reason as wrapped at the row's width.
+local measure
+local function rowHeight(_, data)
+    if not measure then
+        measure = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        measure:SetWordWrap(true)
+        measure:Hide()
+    end
+    measure:SetWidth(reasonWidth(data))
+    measure:SetText(reasonText(data))
+    return PAD + LINE + math.max(measure:GetStringHeight(), 12) + PAD + 2
+end
+
+local function layout(row, data)
+    local indent, right = indentOf(data), -(controlsOf(data) + 8)
     row.Name:ClearAllPoints()
-    row.Name:SetPoint("TOPLEFT", 8 + indent, -5)
+    row.Name:SetPoint("TOPLEFT", 8 + indent, -PAD)
     row.Seen:ClearAllPoints()
-    row.Seen:SetPoint("TOPRIGHT", right, -6)
-    row.Added:ClearAllPoints()
-    row.Added:SetPoint("BOTTOMRIGHT", right, 6)
-    row.Reason:ClearAllPoints()
-    row.Reason:SetPoint("BOTTOMLEFT", 8 + indent, 6)
-    row.Reason:SetPoint("RIGHT", row.Added, "LEFT", -12, 0)
+    row.Seen:SetPoint("TOPRIGHT", right, -PAD - 1)
     row.Info:SetPoint("RIGHT", row.Seen, "LEFT", -12, 0)
+    row.Reason:ClearAllPoints()
+    row.Reason:SetPoint("TOPLEFT", 8 + indent, -PAD - LINE)
+    row.Reason:SetWidth(reasonWidth(data))
+    row.Reason:SetText(reasonText(data))
 end
 
 local function entryTexts(row, entry)
     local level, class, race = ns.Store:Info(entry.name)
     row.Name:SetText(ns.ClassColored(entry.name, class))
     row.Info:SetText(ns.InfoText(level, class, race))
-    local reason = (entry.reason and entry.reason ~= "") and entry.reason or "|cff808080no reason given|r"
-    row.Reason:SetText(reason)
-    row.Seen:SetText(lastSeen(entry.name))
-    row.Added:SetText(entry.added and ("added " .. date("%Y-%m-%d", entry.added)) or "")
+    local seen = lastSeen(entry.name)
+    row.Seen:SetText(entry.added and (seen .. "  ·  added " .. date("%Y-%m-%d", entry.added)) or seen)
 end
 
 local function initRow(row, data)
@@ -147,22 +178,18 @@ local function initRow(row, data)
     row.Check:ClearAllPoints()
     if data.kind == "own" then
         entryTexts(row, data.entry)
-        layout(row, 0, 24)
     elseif data.kind == "entry" then
         entryTexts(row, data.entry)
-        row.Check:SetPoint("RIGHT", -2, 0)
+        row.Check:SetPoint("TOPRIGHT", -2, -2)
         row.Check:SetChecked(not ns.Store:IsEntryOff(data.owner, data.key))
-        layout(row, INDENT, 26)
     else
         row.Name:SetText((expanded[data.owner] and "- " or "+ ") .. data.label)
         row.Info:SetText(data.via)
-        row.Reason:SetText(("%d tagged"):format(data.count))
         row.Seen:SetText(data.heard)
-        row.Added:SetText("")
         row.Check:SetPoint("RIGHT", row.Forget, "LEFT", -6, 0)
         row.Check:SetChecked(not ns.Store:IsSourceOff(data.owner))
-        layout(row, 0, 64 + 6 + 24)
     end
+    layout(row, data)
 end
 
 -- Add bar ----------------------------------------------------------------------------
@@ -272,7 +299,7 @@ local function create()
     scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 6, 0)
     scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 6, 0)
     local view = CreateScrollBoxListLinearView()
-    view:SetElementExtent(ROW_HEIGHT)
+    view:SetElementExtentCalculator(rowHeight)
     view:SetElementInitializer("Button", initRow)
     ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, view)
 
