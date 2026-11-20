@@ -148,31 +148,10 @@ local function fonts()
     end
 end
 
--- The game wraps only at spaces and cuts a longer word off with "...", so words wider
--- than the row are broken with newlines where they reach the edge.
-local function breakLongWords(text, width)
-    fonts()
-    return (text:gsub("%S+", function(word)
-        meter:SetText(word)
-        if meter:GetUnboundedStringWidth() <= width then return nil end
-        local lines, line = {}, ""
-        for char in word:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-            meter:SetText(line .. char)
-            if line ~= "" and meter:GetUnboundedStringWidth() > width then
-                lines[#lines + 1] = line
-                line = char
-            else
-                line = line .. char
-            end
-        end
-        lines[#lines + 1] = line
-        return table.concat(lines, "\n")
-    end))
-end
-
 local function wrappedReason(data)
     local width = reasonWidth(data)
-    return breakLongWords(reasonText(data), width), width
+    fonts()
+    return ns.BreakLongWords(reasonText(data), width, meter), width
 end
 
 -- Height of a row: the top line plus the reason as wrapped at the row's width.

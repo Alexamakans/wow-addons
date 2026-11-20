@@ -750,6 +750,13 @@ test("restyling a frame reuses its border and glow", function()
     eq(made, 2, "border + glow created once")
 end)
 
+test("long words are broken where they reach the width", function()
+    local t = ""
+    local meter = { SetText = function(_, x) t = x end, GetUnboundedStringWidth = function() return #t * 6 end }
+    eq(ns.BreakLongWords(("a"):rep(25) .. " ok", 60, meter), ("a"):rep(10) .. "\n" .. ("a"):rep(10) .. "\n" .. ("a"):rep(5) .. " ok")
+    eq(ns.BreakLongWords("short words stay", 60, meter), "short words stay")
+end)
+
 test("tooltip shows a received entry without a reason", function()
     local addLines
     _G.Enum = { TooltipDataType = { Unit = 2 } }

@@ -25,6 +25,10 @@ function ns.InfoText(level, class, race)
     return table.concat(parts, " ")
 end
 
+-- Long words in a reason are broken at this width so the tooltip doesn't cut them off.
+local REASON_WIDTH = 200
+local meter
+
 local function addLines(tooltip)
     if tooltip.IsForbidden and tooltip:IsForbidden() then return end
     if not tooltip.GetUnit then return end
@@ -41,7 +45,13 @@ local function addLines(tooltip)
         local e = m.entry
         local text = "KoS"
         if m.label then text = text .. " (" .. m.label .. ")" end
-        if e.reason and e.reason ~= "" then text = text .. ": |cffffd0d0" .. e.reason .. "|r" end
+        if e.reason and e.reason ~= "" then
+            if not meter then
+                meter = UIParent:CreateFontString(nil, "ARTWORK", "GameTooltipText")
+                meter:Hide()
+            end
+            text = text .. ": |cffffd0d0" .. ns.BreakLongWords(e.reason, REASON_WIDTH, meter) .. "|r"
+        end
         if e.added then text = text .. " |cff999999" .. date("%Y-%m-%d", e.added) .. "|r" end
         tooltip:AddLine(text, 1, 0.125, 0.125, true)
     end
