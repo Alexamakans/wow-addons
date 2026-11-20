@@ -1,13 +1,26 @@
 -- Unit tooltip: who tagged a player, why, and where they were last seen.
 local _, ns = ...
 
+-- text in the class's colour; plain when the class is unknown.
+function ns.ClassColored(text, class)
+    local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    if c then return ("|cff%02x%02x%02x%s|r"):format(c.r * 255, c.g * 255, c.b * 255, text) end
+    return text
+end
+
 local function classText(class)
     if not class then return nil end
     local names = LOCALIZED_CLASS_NAMES_MALE
-    local text = names and names[class] or class
-    local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-    if c then return ("|cff%02x%02x%02x%s|r"):format(c.r * 255, c.g * 255, c.b * 255, text) end
-    return text
+    return ns.ClassColored(names and names[class] or class, class)
+end
+
+-- "Lv 60 Night Elf Warrior" (class coloured); level -1 or nil shows "??".
+function ns.InfoText(level, class, race)
+    local parts = { "Lv " .. ((level and level > 0) and level or "??") }
+    if race then parts[#parts + 1] = (race:gsub("(%l)(%u)", "%1 %2")) end
+    local c = classText(class)
+    if c then parts[#parts + 1] = c end
+    return table.concat(parts, " ")
 end
 
 local function addLines(tooltip)
@@ -28,11 +41,7 @@ local function addLines(tooltip)
     end
 
     local level, class, race = ns.Store:Info(name)
-    local parts = { "Lv " .. ((level and level > 0) and level or "??") }
-    if race then parts[#parts + 1] = race end
-    local c = classText(class)
-    if c then parts[#parts + 1] = c end
-    tooltip:AddLine(table.concat(parts, " "), 0.9, 0.9, 0.9)
+    tooltip:AddLine(ns.InfoText(level, class, race), 0.9, 0.9, 0.9)
 
     local s = ns.Store:Sighting(name)
     if s and s.time then

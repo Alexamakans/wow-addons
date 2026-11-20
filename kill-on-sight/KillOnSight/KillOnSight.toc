@@ -16,3 +16,5 @@ Detect.lua
 Tooltip.lua
 Menu.lua
 Options.lua
+Window.lua
+Commands.lua

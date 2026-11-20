@@ -8,6 +8,9 @@ ns.DEFAULTS = {
     sound = true,
     soundCooldown = 60,
     debug = false,
+    windowPoint = "CENTER",
+    windowX = 0,
+    windowY = 0,
 }
 
 -- "just now" / "5 min ago" / "2 h ago" / "3 d ago".
