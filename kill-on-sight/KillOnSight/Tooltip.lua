@@ -35,22 +35,15 @@ local function addLines(tooltip)
     local matches = ns.Store:Match(name)
     if not matches then return end
 
-    tooltip:AddLine("Kill on sight", 1, 0.125, 0.125)
+    -- One line per list: "Kill on sight: reason 2026-11-20", naming whose list it is
+    -- when it isn't yours. The game's own lines already show level, race and class.
     for _, m in ipairs(matches) do
         local e = m.entry
-        tooltip:AddLine((m.label or "You") .. ": " .. ((e.reason and e.reason ~= "") and e.reason or "no reason"), 1, 0.82, 0.82, true)
-        if e.added then tooltip:AddLine("added " .. date("%Y-%m-%d", e.added), 0.7, 0.7, 0.7) end
-    end
-
-    local level, class, race = ns.Store:Info(name)
-    local info = ns.InfoText(level, class, race)
-    if info ~= "" then tooltip:AddLine(info, 0.9, 0.9, 0.9) end
-
-    local s = ns.Store:Sighting(name)
-    if s and s.time then
-        local text = "Last seen: " .. (s.zone or "?") .. ", " .. ns.Ago(GetServerTime() - s.time)
-        if s.by then text = text .. " by " .. s.by end
-        tooltip:AddLine(text, 0.7, 0.7, 0.7)
+        local text = "Kill on sight"
+        if m.label then text = text .. " (" .. m.label .. ")" end
+        if e.reason and e.reason ~= "" then text = text .. ": |cffffd0d0" .. e.reason .. "|r" end
+        if e.added then text = text .. " |cff999999" .. date("%Y-%m-%d", e.added) .. "|r" end
+        tooltip:AddLine(text, 1, 0.125, 0.125, true)
     end
 end
 
