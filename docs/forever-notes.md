@@ -32,6 +32,14 @@ Facts verified on WoW Forever (interface 16001; build 1.60.1.70790 until 2026-11
 - Tinting action button icons from an addon (`button.icon:SetVertexColor`, re-applied in a `hooksecurefunc(button, "UpdateUsable", ...)` hook) causes no taint errors in combat, and the tint follows stance/form bar swaps instantly. See `range-tint/`. (2026-11-17)
 - Ping: `GameEvent.HandleGlobalMouseEvent` toggles the ping listener when the bare mouse button matches the saved ping binding, whatever modifiers are held. `C_Ping.TogglePingListener` is restricted. See `emote-wheel/`. (2026-11-15)
 
+## Addon messages and Battle.net
+
+From Forever's UI source and API docs only (2026-11-20); nothing here has been seen working in game yet:
+- `C_ChatInfo.SendAddonMessage(prefix, msg, chatType, target)` and `C_BattleNet.SendGameData(gameAccountID, prefix, data)` return an `Enum.SendAddonMessageResult`: 3 `AddonMessageThrottle`, 8 `ChannelThrottle`, 11 `AddOnMessageLockdown`. `BNSendGameData` is a deprecated wrapper (`Blizzard_DeprecatedBattleNet`).
+- The lockdown check is `C_ChatInfo.InChatMessagingLockdown()`; the UI source has no global of that name.
+- `CHAT_MSG_ADDON` gives `prefix, text, channel, sender, ...`; `BN_CHAT_MSG_ADDON` gives `prefix, text, channel, senderID` (senderID a number). `BN_FRIEND_INFO_CHANGED` gives an optional `friendIndex`.
+- Camelot's `FriendsFrame.lua` calls `BNGetNumFriends()` (total first) and `C_BattleNet.GetFriendAccountInfo(i).gameAccountInfo`, and treats a friend as in the same game when `clientProgram == BNET_CLIENT_WOW` (`"WoW"`, from `AccountUtil.lua`) and `wowProjectID == WOW_PROJECT_ID`.
+
 ## Maps and flight paths
 
 - Continent maps: Kalimdor `1414`, Eastern Kingdoms `1415`.

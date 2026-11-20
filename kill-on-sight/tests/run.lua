@@ -11,25 +11,35 @@ local function eq(got, want, msg)
     end
 end
 
-local ns, Store, now
+local ns, Store, now, onEvent
+local realRandom = math.random
 
-local function setup(saved)
+local function setup(saved, extra)
     _G.print = function() end
+    math.random = realRandom
     _G.KillOnSightSettings = nil
     _G.KillOnSightDB = saved
     now = 1000
     _G.GetServerTime = function() return now end
     _G.C_Timer = { After = function() end }
-    local onEvent
+    local errors = {}
+    _G.geterrorhandler = function() return function(err) errors[#errors + 1] = err end end
     _G.CreateFrame = function()
         return { RegisterEvent = function() end, Hide = function() end, SetShown = function() end,
             SetScript = function(_, name, fn) if name == "OnEvent" then onEvent = fn end end }
     end
     ns = {}
-    for _, file in ipairs({ "Common", "Core", "Store", "Codec" }) do
+    local files = { "Common", "Core", "Store", "Codec" }
+    for _, f in ipairs(extra or {}) do files[#files + 1] = f end
+    for _, file in ipairs(files) do
         assert(loadfile("KillOnSight/" .. file .. ".lua"))("KillOnSight", ns)
     end
     Store = ns.Store
+    local raw = onEvent
+    onEvent = function(...)
+        raw(...)
+        if #errors > 0 then error(errors[1], 0) end
+    end
     onEvent(nil, "ADDON_LOADED", "KillOnSight")
 end
 
@@ -250,6 +260,309 @@ test("malformed messages decode to nil", function()
     eq(ns.Codec.Decode(""), nil)
     eq(ns.Codec.Decode(nil), nil)
     eq(ns.Codec.Decode("H|o|x|Bob"), nil)
+end)
+
+
+-- Sync and transport ------------------------------------------------------------
+
+-- A client with a clock (GetTime), C_Timer.After timers run by advance(), a guild,
+-- Battle.net friends, and every sent message recorded.
+local clock, timers, lockdown, results, out, friends
+local OWN = "aaaaaaaa"
+
+local function advance(dt)
+    clock = clock + dt
+    while true do
+        local best
+        for i, t in ipairs(timers) do
+            if t.at <= clock + 1e-9 and (not best or t.at < timers[best].at) then best = i end
+        end
+        if not best then break end
+        local t = table.remove(timers, best)
+        t.fn()
+    end
+end
+
+local function syncSetup(opts)
+    opts = opts or {}
+    setup({ owner = OWN }, { "Transport", "Sync" })
+    clock, timers, lockdown, results, out = 0, {}, false, {}, {}
+    friends = opts.friends or {
+        { gameAccountInfo = { gameAccountID = 42, isOnline = true, clientProgram = "WoW", wowProjectID = 99 } },
+        { gameAccountInfo = { gameAccountID = 43, isOnline = true, clientProgram = "WoW", wowProjectID = 2 } },
+        { gameAccountInfo = { gameAccountID = 44, isOnline = false, clientProgram = "WoW", wowProjectID = 99 } },
+    }
+    math.random = function(a) return a end
+    _G.GetTime = function() return clock end
+    _G.C_Timer = {
+        After = function(d, fn) timers[#timers + 1] = { at = clock + d, fn = fn } end,
+        NewTicker = function() end,
+    }
+    local function deliver(channel, target, msg)
+        local r = table.remove(results, 1) or 0
+        if r == 0 then out[#out + 1] = { channel = channel, target = target, msg = msg } end
+        return r
+    end
+    _G.C_ChatInfo = {
+        RegisterAddonMessagePrefix = function() return 0 end,
+        SendAddonMessage = function(_, msg, chatType) return deliver(chatType, nil, msg) end,
+        InChatMessagingLockdown = function() return lockdown end,
+    }
+    _G.C_BattleNet = {
+        SendGameData = function(id, _, msg) return deliver("BNET", id, msg) end,
+        GetFriendAccountInfo = function(i) return friends[i] end,
+    }
+    _G.BNGetNumFriends = function() return #friends end
+    _G.IsInGuild = function() return opts.guild ~= false end
+    _G.WOW_PROJECT_ID = 99
+    _G.BNET_CLIENT_WOW = "WoW"
+    ns.PlayerFullName = function() return "Me Self" end
+    if opts.login ~= false then onEvent(nil, "PLAYER_LOGIN") end
+end
+
+-- Sends everything queued (ample time for the buckets) and returns what went out.
+local function flush()
+    for _ = 1, 50 do advance(1); ns.Transport:Pump() end
+    local got = out
+    out = {}
+    return got
+end
+
+local function count(list, pattern, channel, target)
+    local n = 0
+    for _, m in ipairs(list) do
+        if m.msg:find(pattern) and (not channel or m.channel == channel) and (target == nil or m.target == target) then
+            n = n + 1
+        end
+    end
+    return n
+end
+
+test("queue sends high before low", function()
+    syncSetup({ login = false })
+    local T = ns.Transport
+    T:Send("GUILD", nil, "low", "low")
+    T:Send("GUILD", nil, "high", "high")
+    T:Pump()
+    eq(#out, 2); eq(out[1].msg, "high"); eq(out[2].msg, "low")
+end)
+
+test("bucket allows 4 then 1 per second", function()
+    syncSetup({ login = false })
+    local T = ns.Transport
+    for i = 1, 7 do T:Send("GUILD", nil, "g" .. i, "high") end
+    T:Send("BNET", 42, "b1", "high")
+    T:Pump()
+    eq(count(out, "^g", "GUILD"), 4); eq(count(out, "^b", "BNET", 42), 1, "own bucket per target")
+    advance(0.5); T:Pump(); eq(count(out, "^g"), 4)
+    advance(0.5); T:Pump(); eq(count(out, "^g"), 5)
+    advance(1); T:Pump(); eq(count(out, "^g"), 6)
+    eq(out[#out].msg, "g6")
+end)
+
+test("lockdown holds the queue", function()
+    syncSetup({ login = false })
+    lockdown = true
+    ns.Transport:Send("GUILD", nil, "x", "high")
+    ns.Transport:Pump()
+    eq(#out, 0)
+    lockdown = false
+    ns.Transport:Pump()
+    eq(#out, 1)
+end)
+
+test("throttle result retries same item", function()
+    syncSetup({ login = false })
+    results = { 3, 8 }
+    ns.Transport:Send("GUILD", nil, "first", "high")
+    ns.Transport:Send("GUILD", nil, "second", "high")
+    ns.Transport:Pump(); eq(#out, 0)
+    ns.Transport:Pump(); eq(#out, 0)
+    ns.Transport:Pump()
+    eq(out[1].msg, "first"); eq(out[2].msg, "second")
+end)
+
+test("expired sighting is dropped", function()
+    syncSetup({ login = false })
+    lockdown = true
+    ns.Transport:Send("GUILD", nil, "old", "high", clock + 180)
+    ns.Transport:Send("GUILD", nil, "keep", "high", clock + 300)
+    advance(181)
+    lockdown = false
+    ns.Transport:Pump()
+    eq(#out, 1); eq(out[1].msg, "keep")
+end)
+
+test("own messages are ignored", function()
+    syncSetup()
+    flush()
+    local C = ns.Codec
+    onEvent(nil, "CHAT_MSG_ADDON", "KOS1", C.Hello(OWN, 5, "Me Self"), "GUILD", "Me Self")
+    onEvent(nil, "CHAT_MSG_ADDON", "KOS1", C.Add(OWN, 6, { name = "Ana Smith", added = 1 }), "GUILD", "Me Self")
+    onEvent(nil, "BN_CHAT_MSG_ADDON", "KOS1", C.Hello(OWN, 5, "Me Self"), "WHISPER", 42)
+    eq(Store:Source(OWN), nil)
+    eq(#flush(), 0)
+end)
+
+test("hello from a newer source queries it", function()
+    syncSetup()
+    flush()
+    onEvent(nil, "BN_CHAT_MSG_ADDON", "KOS1", ns.Codec.Hello("bbbb", 3, "Bob Jones"), "WHISPER", 42)
+    eq(Store:Source("bbbb").label, "Bob Jones"); eq(Store:Source("bbbb").via.bnet, true)
+    ns.Transport:Pump()
+    eq(count(out, "^Q|bbbb$", "BNET", 42), 1, "BNet query is immediate")
+    Store:SetSource("cccc", "Cy", 4, {})
+    ns.Sync:Handle(ns.Codec.Hello("cccc", 4, "Cy"), "BNET", 42)
+    eq(count(flush(), "^Q|cccc"), 0, "same rev")
+end)
+
+test("hello is answered once per owner", function()
+    syncSetup()
+    flush()
+    local h = ns.Codec.Hello("bbbb", 0, "Bob")
+    ns.Sync:Handle(h, "GUILD", nil)
+    ns.Sync:Handle(h, "GUILD", nil)
+    ns.Sync:Handle(h, "BNET", 42)
+    local got = flush()
+    eq(count(got, "^H|" .. OWN), 1)
+    eq(count(got, "^H|" .. OWN .. "|0|Me Self$", "GUILD"), 1)
+end)
+
+test("guild query is suppressed when someone else asks", function()
+    syncSetup()
+    flush()
+    local C = ns.Codec
+    ns.Sync:Handle(C.Hello("bbbb", 3, "Bob"), "GUILD", nil)
+    ns.Sync:Handle(C.Query("bbbb"), "GUILD", nil)
+    eq(count(flush(), "^Q|bbbb"), 0, "someone else's Q")
+    ns.Sync:Handle(C.Hello("cccc", 2, "Cy"), "GUILD", nil)
+    ns.Sync:Handle(C.Full("cccc", 2, {})[1], "GUILD", nil)
+    eq(count(flush(), "^Q|cccc"), 0, "F at the needed rev")
+    eq(Store:Source("cccc").rev, 2)
+    ns.Sync:Handle(C.Hello("dddd", 2, "Di"), "GUILD", nil)
+    ns.Transport:Pump()
+    eq(count(out, "^Q|dddd"), 0, "delayed")
+    eq(count(flush(), "^Q|dddd", "GUILD"), 1)
+end)
+
+test("full list resend limited per rev", function()
+    syncSetup()
+    Store:Tag("Ana Smith", "x")
+    flush()
+    local q = ns.Codec.Query(OWN)
+    ns.Sync:Handle(q, "GUILD", nil)
+    ns.Sync:Handle(q, "GUILD", nil)
+    ns.Sync:Handle(q, "BNET", 42)
+    local got = flush()
+    eq(count(got, "^F|" .. OWN .. "|1|1|1|Ana Smith", "GUILD"), 1)
+    eq(count(got, "^F|", "BNET", 42), 1, "another channel")
+    ns.Sync:Handle(q, "GUILD", nil)
+    eq(count(flush(), "^F|"), 0, "within 60 s")
+    Store:Tag("Bo Lee")
+    flush()
+    ns.Sync:Handle(q, "GUILD", nil)
+    eq(count(flush(), "^F|" .. OWN .. "|2|"), 1, "new rev")
+    advance(60)
+    ns.Sync:Handle(q, "GUILD", nil)
+    eq(count(flush(), "^F|"), 1, "after 60 s")
+end)
+
+local function bigList()
+    local list = {}
+    for i = 1, 30 do
+        list[i] = { name = "Name" .. i .. " Smith", added = i, reason = ("r"):rep(40) }
+    end
+    return list
+end
+
+test("chunks reassemble out of order", function()
+    syncSetup()
+    flush()
+    local chunks = ns.Codec.Full("bbbb", 5, bigList())
+    assert(#chunks >= 3, #chunks)
+    for i = #chunks, 2, -1 do ns.Sync:Handle(chunks[i], "BNET", 42) end
+    ns.Sync:Handle(chunks[3], "BNET", 42)
+    eq(Store:Source("bbbb").rev, 0, "incomplete")
+    ns.Sync:Handle((chunks[1]:gsub("^(F|bbbb|5|1|)%d+", "%1" .. (#chunks + 1))), "BNET", 42)
+    ns.Sync:Handle((chunks[1]:gsub("^(F|bbbb|5|)1", "%1" .. "0")), "BNET", 42)
+    eq(Store:Source("bbbb").rev, 0, "bad chunks dropped")
+    ns.Sync:Handle(chunks[1], "BNET", 42)
+    eq(Store:Source("bbbb").rev, 5)
+    eq(Store:OnList("Name30 Smith"), true); eq(Store:OnList("Name1 Smith"), true)
+end)
+
+test("incomplete chunk set expires", function()
+    syncSetup()
+    flush()
+    local chunks = ns.Codec.Full("bbbb", 5, bigList())
+    ns.Sync:Handle(chunks[1], "BNET", 42)
+    advance(20)
+    ns.Sync:Handle(chunks[2], "BNET", 42)
+    advance(20)
+    for i = 3, #chunks - 1 do ns.Sync:Handle(chunks[i], "BNET", 42) end
+    advance(31)
+    ns.Sync:Handle(chunks[#chunks], "BNET", 42)
+    eq(Store:Source("bbbb").rev, 0)
+    for i = 1, #chunks do ns.Sync:Handle(chunks[i], "BNET", 42) end
+    eq(Store:Source("bbbb").rev, 5)
+end)
+
+test("delta gap requests full list", function()
+    syncSetup()
+    flush()
+    local C = ns.Codec
+    ns.Sync:Handle(C.Add("bbbb", 1, { name = "Ana Smith", added = 1 }), "BNET", 42)
+    eq(Store:Source("bbbb").rev, 1, "new source starts at rev 0")
+    eq(Store:OnList("Ana Smith"), true)
+    ns.Sync:Handle(C.Del("bbbb", 3, "Ana Smith"), "BNET", 42)
+    eq(count(flush(), "^Q|bbbb$", "BNET", 42), 1)
+    ns.Sync:Handle(C.Del("bbbb", 1, "Ana Smith"), "BNET", 42)
+    eq(count(flush(), "^Q|"), 0, "stale delta")
+    ns.Sync:Handle(C.Del("bbbb", 2, "Ana Smith"), "BNET", 42)
+    eq(Store:OnList("Ana Smith"), false)
+    ns.Sync:Handle(C.Add("bbbb", 9, { name = "Ana Smith", added = 1 }), "GUILD", nil)
+    eq(count(flush(), "^Q|bbbb$", "GUILD"), 1, "guild gap")
+end)
+
+test("local tag broadcasts an add to guild and bnet", function()
+    syncSetup()
+    local got = flush()
+    eq(count(got, "^H|" .. OWN .. "|0|Me Self$", "GUILD"), 1, "login hello")
+    eq(count(got, "^H|", "BNET", 42), 1); eq(count(got, "^H|", "BNET", 43), 0); eq(count(got, "^H|", "BNET", 44), 0)
+    Store:Tag("Ana Smith", "rude")
+    got = flush()
+    eq(count(got, "^A|" .. OWN .. "|1|Ana Smith|", "GUILD"), 1)
+    eq(count(got, "^A|" .. OWN .. "|1|Ana Smith|", "BNET", 42), 1)
+    eq(#got, 2)
+    Store:Untag("Ana Smith")
+    got = flush()
+    eq(count(got, "^D|" .. OWN .. "|2|Ana Smith$", "GUILD"), 1); eq(count(got, "^D|", "BNET", 42), 1)
+    friends[3].gameAccountInfo.isOnline = true
+    onEvent(nil, "BN_FRIEND_INFO_CHANGED", 3)
+    onEvent(nil, "BN_FRIEND_INFO_CHANGED", 3)
+    got = flush()
+    eq(#got, 1); eq(count(got, "^H|" .. OWN .. "|2|", "BNET", 44), 1, "friend came online")
+end)
+
+test("sighting shared at most every 180 s per target", function()
+    syncSetup()
+    flush()
+    local s = { time = 500, zone = "Duskwood", level = 30 }
+    ns.Sync:ShareSighting("Ana Smith", s)
+    ns.Sync:ShareSighting("ana smith", s)
+    ns.Sync:ShareSighting("Bo Lee", s)
+    local got = flush()
+    eq(count(got, "^S|" .. OWN .. "|Ana Smith|500|Duskwood|30", "GUILD"), 1)
+    eq(count(got, "^S|.*Ana Smith", "BNET", 42), 1)
+    eq(count(got, "^S|.*Bo Lee"), 2)
+    advance(130)
+    ns.Sync:ShareSighting("Ana Smith", s)
+    eq(count(flush(), "^S|"), 2, "180 s after the first")
+    -- Received: kept with the source's label.
+    Store:Tag("Cy Jones")
+    Store:Touch("bbbb", "Bob Jones")
+    ns.Sync:Handle(ns.Codec.Sight("bbbb", "Cy Jones", { time = 900, zone = "Westfall" }), "GUILD", nil)
+    eq(Store:Sighting("Cy Jones").by, "Bob Jones"); eq(Store:Sighting("Cy Jones").zone, "Westfall")
 end)
 
 realPrint(("%d passed, %d failed"):format(passed, failed))
