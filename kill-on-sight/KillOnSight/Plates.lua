@@ -13,7 +13,10 @@ local BORDER_SIZE = 3
 local GLOW_SIZE = 7
 local WHITE = "Interface\\Buttons\\WHITE8X8" -- already used for PlateKit.Border
 
-local styled = setmetatable({}, { __mode = "k" }) -- unit frame -> { border, glow, anim }
+local styled = setmetatable({}, { __mode = "k" }) -- unit frame -> true while styled
+-- unit frame -> { border, glow }: frames are never freed, so they are made once
+-- per pooled unit frame and reused.
+local widgets = setmetatable({}, { __mode = "k" })
 
 local function isStyled(frame) return styled[frame] ~= nil end
 
@@ -37,8 +40,8 @@ local function makeGlow(bar)
 end
 
 local function unstyle(frame)
-    local state = styled[frame]
-    if not state then return end
+    if not styled[frame] then return end
+    local state = widgets[frame]
     if state.border then state.border:Hide() end
     if state.glow then
         state.glow.group:Stop()
@@ -49,8 +52,9 @@ local function unstyle(frame)
 end
 
 local function style(frame)
-    local state = styled[frame] or {}
-    styled[frame] = state
+    local state = widgets[frame] or {}
+    widgets[frame] = state
+    styled[frame] = true
     local r, g, b = ns.ParseColor(ns.settings.borderColor)
     r, g, b = r or 1, g or 0.125, b or 0.125
     state.border = state.border or Kit.Border(frame.healthBar, BORDER_SIZE)

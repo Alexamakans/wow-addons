@@ -644,5 +644,33 @@ test("sound respects cooldown per player", function()
     eq(shared, 4)
 end)
 
+test("restyling a frame reuses its border and glow", function()
+    detectSetup({})
+    local made = 0
+    local function widget()
+        local w = {}
+        setmetatable(w, { __index = function(_, k)
+            if k == "CreateTexture" then return function() return widget() end end
+            if k == "CreateAnimationGroup" then return function() return widget() end end
+            if k == "CreateAnimation" then return function() return widget() end end
+            if k == "IsPlaying" then return function() return false end end
+            if k == "GetFrameLevel" then return function() return 1 end end
+            return function() end
+        end })
+        return w
+    end
+    _G.CreateFrame = function() made = made + 1; return widget() end
+    local base = widget()
+    base.GetSize = function() return 100, 10 end
+    base.GetFrameStrata = function() return "LOW" end
+    local frame = widget()
+    frame.GetParent = function() return base end
+    frame.healthBar = widget()
+    ns.settings.glow = true
+    ns.KosPlates.Style(frame); ns.KosPlates.Unstyle(frame); ns.KosPlates.Style(frame)
+    ns.KosPlates.Unstyle(frame); ns.KosPlates.Style(frame)
+    eq(made, 2, "border + glow created once")
+end)
+
 realPrint(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)
