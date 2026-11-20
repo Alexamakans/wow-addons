@@ -135,16 +135,51 @@ local function reasonText(data)
     return (e.reason and e.reason ~= "") and e.reason or "|cff808080no reason given|r"
 end
 
--- Height of a row: the top line plus the reason as wrapped at the row's width.
-local measure
-local function rowHeight(_, data)
-    if not measure then
+-- Hidden font strings in the reason's font: `meter` measures one line, `measure` a
+-- wrapped block.
+local meter, measure
+local function fonts()
+    if not meter then
+        meter = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        meter:Hide()
         measure = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
         measure:SetWordWrap(true)
         measure:Hide()
     end
-    measure:SetWidth(reasonWidth(data))
-    measure:SetText(reasonText(data))
+end
+
+-- The game wraps only at spaces and cuts a longer word off with "...", so words wider
+-- than the row are broken with newlines where they reach the edge.
+local function breakLongWords(text, width)
+    fonts()
+    return (text:gsub("%S+", function(word)
+        meter:SetText(word)
+        if meter:GetUnboundedStringWidth() <= width then return nil end
+        local lines, line = {}, ""
+        for char in word:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+            meter:SetText(line .. char)
+            if line ~= "" and meter:GetUnboundedStringWidth() > width then
+                lines[#lines + 1] = line
+                line = char
+            else
+                line = line .. char
+            end
+        end
+        lines[#lines + 1] = line
+        return table.concat(lines, "\n")
+    end))
+end
+
+local function wrappedReason(data)
+    local width = reasonWidth(data)
+    return breakLongWords(reasonText(data), width), width
+end
+
+-- Height of a row: the top line plus the reason as wrapped at the row's width.
+local function rowHeight(_, data)
+    local text, width = wrappedReason(data)
+    measure:SetWidth(width)
+    measure:SetText(text)
     return PAD + LINE + math.max(measure:GetStringHeight(), 12) + PAD + 2
 end
 
@@ -157,8 +192,9 @@ local function layout(row, data)
     row.Info:SetPoint("RIGHT", row.Seen, "LEFT", -12, 0)
     row.Reason:ClearAllPoints()
     row.Reason:SetPoint("TOPLEFT", 8 + indent, -PAD - LINE)
-    row.Reason:SetWidth(reasonWidth(data))
-    row.Reason:SetText(reasonText(data))
+    local text, width = wrappedReason(data)
+    row.Reason:SetWidth(width)
+    row.Reason:SetText(text)
 end
 
 local function entryTexts(row, entry)
