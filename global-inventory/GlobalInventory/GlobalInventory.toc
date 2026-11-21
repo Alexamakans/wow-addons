@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: GlobalInventory
-## Notes: Search every character's bags, bank, mail and equipped items, and see how much of an item you own across them.
+## Notes: Search the bags, bank, mail and equipped items of every character on your realm and faction, and see how much of an item you own across them.
 ## Author: Alexamakans
 ## Version: 0.1.0
 ## SavedVariables: GlobalInventorySettings, GlobalInventoryData

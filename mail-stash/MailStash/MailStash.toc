@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: MailStash
-## Notes: Stash button in the Send Mail tab: mails everything this character isn't using to your bank alt.
+## Notes: A panel beside the Send Mail tab that mails everything this character isn't using to your bank alt.
 ## Author: Alexamakans
 ## Version: 0.1.0
 ## OptionalDeps: CraftPlanner

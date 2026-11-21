@@ -58,15 +58,16 @@ ${title}
 ${version}, $(date +%Y-%m-%d)${seeChangelog}
 
 INSTALL (Windows)
-1. Quit the game completely (addons are only found at startup).
+1. Quit the game completely.
 2. Copy everything inside this zip's AddOns folder into:
      C:\\Program Files (x86)\\World of Warcraft\\_forever_\\Interface\\AddOns
    Create Interface\\AddOns if missing. Choose "Replace" if asked.
    Check: C:\\...\\_forever_\\Interface\\AddOns\\${example}\\${example}.toc
-3. Start the game, click AddOns at character select and make sure they're
-   ticked. If marked out of date, tick "Load out of date AddOns".
+3. Start the game. At character select, open Menu > AddOns and make sure
+   they're ticked. If marked out of date, tick "Load out of date AddOns".
 
-Installed elsewhere? Battle.net app > gear next to Play > Show in Explorer.
+Installed elsewhere? Battle.net app > gear next to Play > Show in Explorer,
+then use _forever_\\Interface\\AddOns inside that folder.
 
 UPDATE: quit the game and repeat step 2. Settings are kept (in _forever_\\WTF).
 UNINSTALL: quit the game and delete the addon's folder from Interface\\AddOns.
