@@ -64,7 +64,7 @@ INSTALL (Windows)
    Check: C:\\...\\_forever_\\Interface\\AddOns\\${example}\\${example}.toc
 2. Start the game, or type /reload if it's running. New addons not showing?
    Restart the game.
-3. At character select, open Menu > AddOns and make sure they're ticked.
+3. Press Esc > AddOns and make sure they're ticked (/reload after changes).
    If marked out of date, tick "Load out of date AddOns".
 
 Installed elsewhere? Battle.net app > gear next to Play > Show in Explorer,
