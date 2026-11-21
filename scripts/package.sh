@@ -39,7 +39,7 @@ if [[ -n "$only" ]]; then
     seeChangelog=""
     example="$only"
     zipname="${only}.zip"
-    about=$'THE ADDON\n=========\n\nIts options are under Esc > Options > AddOns.'
+    about=$'Options: Esc > Options > AddOns.'
 else
     number=$(sed -n 's/^## Version \([0-9]\+\).*/\1/p' CHANGELOG.md | head -1)
     [[ -n "$number" ]] || { echo "CHANGELOG.md has no '## Version N' section" >&2; exit 1; }
@@ -47,7 +47,7 @@ else
     seeChangelog=$'\nSee CHANGELOG.txt for what changed.'
     example="Notes"
     zipname="wow-addons-v${number}.zip"
-    about=$'THE ADDONS\n==========\n\nEach folder is a separate addon: install only the ones you want. Each has\noptions under Esc > Options > AddOns.'
+    about=$'ADDONS (each folder is separate: copy only the ones you want; options are\nunder Esc > Options > AddOns)'
 fi
 version="Version ${number} (build $(git rev-parse --short HEAD)"
 [[ -n "$(git status --porcelain)" ]] && version+=", with uncommitted changes"
@@ -59,46 +59,19 @@ cat > "$stage/INSTALL.txt" <<TXT
 ${title}
 ${version}, $(date +%Y-%m-%d)${seeChangelog}
 
-INSTALLING ON WINDOWS
-=====================
+INSTALL (Windows)
+1. Quit the game completely (addons are only found at startup).
+2. Copy everything inside this zip's AddOns folder into:
+     C:\\Program Files (x86)\\World of Warcraft\\_forever_\\Interface\\AddOns
+   Create Interface\\AddOns if missing. Choose "Replace" if asked.
+   Check: C:\\...\\_forever_\\Interface\\AddOns\\${example}\\${example}.toc
+3. Start the game, click AddOns at character select and make sure they're
+   ticked. If marked out of date, tick "Load out of date AddOns".
 
-1. Quit the game fully, not just to character select. It only finds new
-   addons at startup.
+Installed elsewhere? Battle.net app > gear next to Play > Show in Explorer.
 
-2. Open your WoW Forever folder. With a default install it is:
-
-       C:\\Program Files (x86)\\World of Warcraft\\_forever_
-
-   Installed elsewhere? In the Battle.net app, click the gear next to Play,
-   choose "Show in Explorer", then open _forever_.
-
-3. Inside it, open Interface, then AddOns. Create either folder if it's
-   missing (right-click > New > Folder), spelled exactly like that.
-
-4. In this zip, open the AddOns folder, select everything in it (Ctrl+A) and
-   drag it into the game's AddOns folder. If Windows asks, choose "Replace
-   the files in the destination".
-
-   Each addon must sit directly inside AddOns, e.g.
-
-       _forever_\\Interface\\AddOns\\${example}\\${example}.toc
-
-   not AddOns\\AddOns\\${example} or AddOns\\wow-addons\\${example}.
-
-5. Start the game and click "AddOns" on the character select screen to
-   check they're listed and ticked. If any show as out of date, tick
-   "Load out of date AddOns" at the top of that list.
-
-UPDATING
-========
-
-Quit the game and repeat step 4. Your settings and data (notes, prices,
-inventories) are kept: they live in _forever_\\WTF, not in the addon folders.
-
-UNINSTALLING
-============
-
-Quit the game and delete the addon's folder from Interface\\AddOns.
+UPDATE: quit the game and repeat step 2. Settings are kept (in _forever_\\WTF).
+UNINSTALL: quit the game and delete the addon's folder from Interface\\AddOns.
 
 ${about}
 
