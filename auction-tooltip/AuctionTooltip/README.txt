@@ -23,4 +23,5 @@ Esc > Options > AddOns > AuctionTooltip:
 
 - Turn the prices on or off.
 - Show prices: always (the default), or only while you hold Alt, Ctrl or
-  Shift. Without the key, the tooltip says "Hold Alt for details".
+  Shift. Without the key, the tooltip says "Hold Alt for details" (or Ctrl,
+  or Shift).

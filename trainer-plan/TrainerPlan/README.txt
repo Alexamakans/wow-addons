@@ -11,15 +11,16 @@ account can then use it. Each visit keeps it up to date.
 WHAT YOU GET
 
 - "Train now" panel: spells you can train right now and their total cost (red
-  if you can't afford it), plus what's coming at your next level. Move it in
-  Edit Mode (Esc > Edit Mode). It hides when there's nothing to train.
+  if you can't afford it), plus what's coming at the next level that has new
+  spells. Move it in Edit Mode (Esc > Edit Mode). It hides when there's
+  nothing to train.
 - Trainer window anywhere: /trainer show lists every spell with its level and
   cost. Click spells to add up what they cost.
 - Level-up message: what's new at the trainer when you level up.
 - /trainer lists what you can train now and at the next few levels.
 
-Racial spells (like priest racials) only show for races that have visited the
-trainer at least once.
+Racial spells (like priest racials) are only sorted out properly once a
+character of each race has visited the trainer.
 
 OPTIONS
 

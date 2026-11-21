@@ -28,8 +28,8 @@ The cheapest route from your current skill to the end of your rank (75, 150,
 - The cost counts what you can sell the crafted items for (auction or vendor,
   whichever pays more). A green + means that step makes a profit.
 - The bottom right shows the total cost and what you still need to buy.
-- A warning icon means the step makes more items than the auction house can
-  likely take.
+- A warning icon means the step makes a lot compared with how many are listed
+  on the auction house (over 25% by default), so they may not all sell.
 - Hover a row for its reagents and prices. Right-click a step to stop it using
   that recipe (for recipes you can't get).
 

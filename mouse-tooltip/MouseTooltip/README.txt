@@ -2,7 +2,7 @@ MouseTooltip
 ============
 
 Tooltips that normally show in the bottom-right corner appear at your mouse
-cursor instead. This includes units, unit frames and action buttons. Tooltips
+cursor instead. This includes units, unit frames and many buttons. Tooltips
 that already sit next to what they describe, like bag items, don't move.
 
 Default position in combat (off by default) puts tooltips back in the corner
