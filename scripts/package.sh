@@ -39,7 +39,7 @@ if [[ -n "$only" ]]; then
     seeChangelog=""
     example="$only"
     zipname="${only}.zip"
-    about=$'Options: Esc > Options > AddOns.'
+    about=$'Options: Esc > Options > AddOns. How it works: AddOns\\'"${only}"$'\\README.txt.'
 else
     number=$(sed -n 's/^## Version \([0-9]\+\).*/\1/p' CHANGELOG.md | head -1)
     [[ -n "$number" ]] || { echo "CHANGELOG.md has no '## Version N' section" >&2; exit 1; }
@@ -47,7 +47,7 @@ else
     seeChangelog=$'\nSee CHANGELOG.txt for what changed.'
     example="Notes"
     zipname="wow-addons-v${number}.zip"
-    about=$'ADDONS (each folder is separate: copy only the ones you want; options are\nunder Esc > Options > AddOns)'
+    about=$'ADDONS (each folder is separate: copy only the ones you want; options are\nunder Esc > Options > AddOns; each folder has a README.txt)'
 fi
 version="Version ${number} (build $(git rev-parse --short HEAD)"
 [[ -n "$(git status --porcelain)" ]] && version+=", with uncommitted changes"
@@ -83,7 +83,7 @@ if [[ -z "$only" ]]; then
     files+=(CHANGELOG.txt)
     rm -f dist/wow-addons*.zip
 fi
-sed -i 's/$/\r/' "${files[@]/#/$stage/}" # Windows line endings for Notepad
+sed -i 's/$/\r/' "${files[@]/#/$stage/}" "$stage"/AddOns/*/README.txt # Windows line endings for Notepad
 
 rm -f "dist/$zipname"
 (cd "$stage" && zip -qr -X "$OLDPWD/dist/$zipname" "${files[@]}" AddOns)

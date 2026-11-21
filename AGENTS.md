@@ -23,7 +23,7 @@ Something working on retail, Classic or in community docs is not evidence that i
 - **Tests stay minimal**: pure logic that correctness depends on.
 - **Commit straight to `main`.**
 - **Never hand-edit generated files.** Change their generator in `scripts/` and rerun it.
-- **Layout**: an addon lives in `<addon-dir>/<AddonName>/` with its `.toc`. `README.md`, and `tests/run.lua` where there are tests, sit next to that folder. Designs and plans go in `docs/superpowers/`.
+- **Layout**: an addon lives in `<addon-dir>/<AddonName>/` with its `.toc`. `README.txt` inside that folder ships with the addon: plain text for players (no markdown, lines up to 78 columns), only what they need. `DEVELOPMENT.md` (install for development, tests, what's untested in game, APIs, full behaviour) and `tests/run.lua` where there are tests sit next to that folder. Designs and plans go in `docs/superpowers/`.
 - **Windows**: build them like the existing ones (e.g. `vendor-finder/VendorFinder/Window.lua`).
   - A new frame is shown, and `Hide()` runs `OnHide`. Set scripts only once everything they use exists.
 - **Releases**: add `## Version N (date)` at the top of `CHANGELOG.md`, then run `scripts/package.sh`.

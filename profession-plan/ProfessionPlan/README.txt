@@ -1,0 +1,53 @@
+ProfessionPlan
+==============
+
+The cheapest way to level a crafting profession, and what's profitable to
+craft right now. Covers Alchemy, Blacksmithing, Cooking, Enchanting,
+Engineering, First Aid, Leatherworking and Tailoring, including recipes you
+don't know yet.
+
+Needs AuctionValue for prices (scan the auction house first). With
+CraftPlanner, [Queue] buttons add crafts to its queue, and it knows which
+recipes your other characters have.
+
+USING IT
+
+/prof opens the window. Pick a profession at the top left and a tab at the top
+right.
+
+LEVEL TAB
+
+The cheapest route from your current skill to the end of your rank (75, 150,
+225 or 300). Type other numbers to plan further ahead; Reset goes back.
+
+- Each row is one recipe and the skill range to use it for, e.g. 112-125
+  Brown Linen Pants x16 (yellow)  1g 10s  [Queue]. The count allows for yellow
+  and green recipes not always giving a point.
+- Rows also tell you when to learn a recipe (from a trainer or a recipe item)
+  and when to train the next rank.
+- The cost counts what you can sell the crafted items for (auction or vendor,
+  whichever pays more). A green + means that step makes a profit.
+- The bottom right shows the total cost and what you still need to buy.
+- A warning icon means the step makes more items than the auction house can
+  likely take.
+- Hover a row for its reagents and prices. Right-click a step to stop it using
+  that recipe (for recipes you can't get).
+
+Sale prices assume everything sells at today's price.
+
+MAKE MONEY TAB
+
+Every recipe, most profit per craft first: what the item sells for minus its
+reagents. Recipes you don't know are greyed out, with how to get them. Use the
+filters at the top to narrow the list.
+
+VISIT YOUR TRAINER
+
+Open your profession trainer once. ProfessionPlan then knows what it teaches,
+at what skill and for how much, and drops recipes that Forever doesn't teach.
+
+OPTIONS
+
+/prof options, or Esc > Options > AddOns > ProfessionPlan: whether to use
+recipe items, which prices to use, whether to craft reagents when cheaper, how
+crafted items are sold, and a button to undo excluded recipes.
