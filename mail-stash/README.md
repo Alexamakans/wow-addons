@@ -1,6 +1,6 @@
 # MailStash
 
-A World of Warcraft: Forever addon (interface 16001) that adds a **Mail items** button to the Send Mail tab, at the end of the Subject row. It mails everything this character isn't using to your bank alt, 12 stacks per mail, after showing you the list.
+A World of Warcraft: Forever addon (interface 16001) that adds a panel beside the Send Mail tab. It mails everything this character isn't using to your bank alt, 12 stacks per mail, after showing you the list.
 
 ## Using it
 
