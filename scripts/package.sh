@@ -52,8 +52,6 @@ fi
 version="Version ${number} (build $(git rev-parse --short HEAD)"
 [[ -n "$(git status --porcelain)" ]] && version+=", with uncommitted changes"
 version+=")"
-questie=""
-[[ -d "$stage/AddOns/QuestieQuiet" ]] && questie=$'\nQuestieQuiet only does something if you also use the Questie addon.'
 
 cat > "$stage/INSTALL.txt" <<TXT
 ${title}
@@ -75,7 +73,7 @@ UNINSTALL: quit the game and delete the addon's folder from Interface\\AddOns.
 
 ${about}
 
-${list}${questie}
+${list}
 TXT
 files=(INSTALL.txt)
 if [[ -z "$only" ]]; then
