@@ -11,7 +11,6 @@ Link or copy the `ItemLock` folder into `_forever_/Interface/AddOns/` and restar
 - Alt+click in the bags isn't used for anything else.
 - Right-clicking a locked item at a vendor really doesn't sell it.
 - With the shield on, hovering still shows the tooltip and left-click still picks the item up.
-- The padlock icon (`Interface\PetBattles\PetBattle-LockIcon`) shows.
 
 ## Tests
 
