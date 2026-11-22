@@ -5,7 +5,8 @@ ns.DEFAULTS = {
     enabled = true,
 }
 
-ns.EACH = " each)"
+-- The added price is faded grey, like AuctionTooltip's secondary prices.
+ns.FADED = "|cffaaaaaa"
 
 -- How many items a stack's sell price covers: stackPrice / unitPrice, or nil when that
 -- isn't a whole stack of more than one (no price, or a price that doesn't divide evenly).
@@ -16,15 +17,15 @@ function ns.StackCount(stackPrice, unitPrice)
     return count
 end
 
--- The sell price line with the price of one item added:
--- "Sell Price: 1s 20c" -> "Sell Price: 1s 20c (6c each)". Nil when it shouldn't change: not
+-- The sell price line with the price of one item added, faded:
+-- "Sell Price: 1s 20c" -> "Sell Price: 1s 20c |cffaaaaaa(6c)|r". Nil when it shouldn't change: not
 -- a stack, not the line with the money in it (the min/max form has only the label), or
 -- already done.
 function ns.WithEach(text, label, stackPrice, unitPrice, formatMoney)
     if type(text) ~= "string" or type(label) ~= "string" then return nil end
     local prefix = label .. ":"
     if text:sub(1, #prefix) ~= prefix or not text:sub(#prefix + 1):find("%S") then return nil end
-    if text:sub(-#ns.EACH) == ns.EACH then return nil end
+    if text:find(" " .. ns.FADED .. "(", 1, true) then return nil end
     if not ns.StackCount(stackPrice, unitPrice) then return nil end
-    return text .. " (" .. formatMoney(unitPrice) .. ns.EACH
+    return text .. " " .. ns.FADED .. "(" .. formatMoney(unitPrice) .. ")|r"
 end

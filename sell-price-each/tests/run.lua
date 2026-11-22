@@ -19,14 +19,14 @@ test("stack count needs a whole stack of two or more", function()
 end)
 
 test("the price of one is appended to the sell price line", function()
-    eq(ns.WithEach("Sell Price: 120c", "Sell Price", 120, 6, money), "Sell Price: 120c (6c each)")
+    eq(ns.WithEach("Sell Price: 120c", "Sell Price", 120, 6, money), "Sell Price: 120c |cffaaaaaa(6c)|r")
 end)
 
 test("other lines, single items, the min/max header and done lines are left alone", function()
     eq(ns.WithEach("Stack of 20", "Sell Price", 120, 6, money), nil)
     eq(ns.WithEach("Sell Price: 6c", "Sell Price", 6, 6, money), nil)
     eq(ns.WithEach("Sell Price:", "Sell Price", 120, 6, money), nil)
-    eq(ns.WithEach("Sell Price: 120c (6c each)", "Sell Price", 120, 6, money), nil)
+    eq(ns.WithEach("Sell Price: 120c |cffaaaaaa(6c)|r", "Sell Price", 120, 6, money), nil)
 end)
 
 print(("%d passed, %d failed"):format(passed, failed))
