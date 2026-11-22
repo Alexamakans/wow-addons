@@ -23,7 +23,7 @@ local function makeBorder(button)
 end
 
 local function decorate(button)
-    local tag = ns.settings and ns.settings.enabled and ns.Tags:ItemTag(ns.BagSlots.ItemID(button))
+    local tag = ns.settings and ns.settings.showBorders and ns.Tags:ItemTag(ns.BagSlots.ItemID(button))
     if tag and not button.ItemTagsBorder then button.ItemTagsBorder = makeBorder(button) end
     local edges = button.ItemTagsBorder
     if not edges then return end
@@ -44,7 +44,7 @@ ns.OnLoaded(function()
     ns.Tags:OnChange(function() Bags:Refresh() end)
     if TooltipDataProcessor then
         TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
-            if not (ns.settings and ns.settings.enabled) then return end
+            if not (ns.settings and ns.settings.showTooltip) then return end
             local _, itemID = ns.TooltipItemLink(tooltip, data)
             local tag = itemID and ns.Tags:ItemTag(itemID)
             if tag then

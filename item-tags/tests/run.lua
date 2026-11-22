@@ -201,6 +201,14 @@ test("border follows the tag", function()
     eq(borderShown(button), false, "untagged again")
 end)
 
+test("the border option hides borders", function()
+    local button = setupBags({ "Common", "Core", "Tags", "Bags" })
+    Tags:Paint(2589, 2)
+    ns.settings.showBorders = false
+    ns.Bags:Refresh()
+    eq(borderShown(button), false)
+end)
+
 local PAINT = { "Common", "Core", "Tags", "Bags", "Paint" }
 
 test("clicking a cover paints", function()

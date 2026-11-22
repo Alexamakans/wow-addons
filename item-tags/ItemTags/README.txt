@@ -32,5 +32,5 @@ Not covered: bags from other addons, and the bank.
 
 OPTIONS
 
-Esc > Options > AddOns > ItemTags: turn the borders and tooltip lines on or
-off, and open the tag list.
+Esc > Options > AddOns > ItemTags: show or hide the tag borders and the
+tooltip line separately, and open the tag list.

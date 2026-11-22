@@ -4,8 +4,9 @@ local _, ns = ...
 ns.OnLoaded(function()
     local o = ns.Options
     o:Begin()
-    o:Checkbox("enabled", "Show tags", "Show tag borders and tooltip lines.",
+    o:Checkbox("showBorders", "Show tag borders", "Draw a border in the tag's colour around tagged items in your bags.",
         function() if ns.Bags then ns.Bags:Refresh() end end)
+    o:Checkbox("showTooltip", "Show tag tooltip line", "Add the item's tag to its tooltip, e.g. Tag: Vendor.")
     o:Button("Tags", "Configure", function() if ns.Config then ns.Config:Open() end end,
         "Add, rename, recolour or delete tags.")
     o:End()

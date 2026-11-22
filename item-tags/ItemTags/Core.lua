@@ -2,5 +2,6 @@
 local _, ns = ...
 
 ns.DEFAULTS = {
-    enabled = true,
+    showBorders = true,
+    showTooltip = true,
 }
