@@ -16,8 +16,8 @@ Open your bags and click the note button next to the sort button:
   already has the tag removes it. While tagging, clicks don't pick items up,
   use them or sell them, and the bag and the button show the tag's colour.
 - Clear tag: click items to take their tag off.
-- Not tagging, Esc, or right-clicking an item: stop. Closing your bags or
-  entering combat also stops.
+- Not tagging, or Esc: stop. Closing your bags or entering combat also
+  stops.
 
 While tagging, a label next to the cursor shows which tag you're using.
 

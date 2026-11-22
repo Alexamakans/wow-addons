@@ -1,7 +1,7 @@
 -- Paint mode: pick a tag from the tag button beside the bag sort button, then click items.
 -- While painting, an invisible button covers each bag slot and catches the click, so the
 -- item isn't picked up, used or sold; mouse motion passes through, so tooltips still show.
--- Ends on "Not tagging", Esc, right-clicking a bag slot, closing the bags, entering combat, or deleting the brush's
+-- Ends on "Not tagging", Esc, closing the bags, entering combat, or deleting the brush's
 -- tag. While painting, a label in the tag's colour follows the cursor.
 local _, ns = ...
 local Paint = {}
@@ -27,14 +27,8 @@ local function updateCover(button)
         cover:SetFrameLevel(button:GetFrameLevel() + 10) -- above ItemLock's shield
         cover:RegisterForClicks("AnyUp")
         cover:SetPropagateMouseMotion(true)
-        -- Left-click tags; right-click stops tagging.
-        cover:SetScript("OnClick", function(self, mouseButton)
-            if not brush then return end
-            if mouseButton == "RightButton" then
-                Paint:Stop()
-            else
-                ns.Tags:Paint(ns.BagSlots.ItemID(self:GetParent()), brush)
-            end
+        cover:SetScript("OnClick", function(self)
+            if brush then ns.Tags:Paint(ns.BagSlots.ItemID(self:GetParent()), brush) end
         end)
         button.ItemTagsCover = cover
     end
@@ -133,10 +127,10 @@ local function showTooltip(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText("ItemTags")
     if brush == ns.Tags.REMOVE then
-        GameTooltip:AddLine("Clearing tags: click items. Esc or right-click to stop.", 1, 1, 1)
+        GameTooltip:AddLine("Clearing tags: click items. Esc to stop.", 1, 1, 1)
     elseif brush then
         local tag = ns.Tags:Get(brush)
-        GameTooltip:AddLine("Tagging " .. (tag and colored(tag) or "") .. ": click items. Esc or right-click to stop.", 1, 1, 1)
+        GameTooltip:AddLine("Tagging " .. (tag and colored(tag) or "") .. ": click items. Esc to stop.", 1, 1, 1)
     else
         GameTooltip:AddLine("Click to pick a tag, then click items to tag them.", 1, 1, 1, true)
     end
