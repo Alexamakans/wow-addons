@@ -1,7 +1,7 @@
 -- Paint mode: pick a tag from the tag button beside the bag sort button, then click items.
 -- While painting, an invisible button covers each bag slot and catches the click, so the
 -- item isn't picked up, used or sold; mouse motion passes through, so tooltips still show.
--- Ends on "Not tagging", Esc, closing the bags, entering combat, or deleting the brush's
+-- Ends on "Not tagging", Esc, right-clicking a bag slot, closing the bags, entering combat, or deleting the brush's
 -- tag. While painting, a label in the tag's colour follows the cursor.
 local _, ns = ...
 local Paint = {}
@@ -27,8 +27,14 @@ local function updateCover(button)
         cover:SetFrameLevel(button:GetFrameLevel() + 10) -- above ItemLock's shield
         cover:RegisterForClicks("AnyUp")
         cover:SetPropagateMouseMotion(true)
-        cover:SetScript("OnClick", function(self)
-            if brush then ns.Tags:Paint(ns.BagSlots.ItemID(self:GetParent()), brush) end
+        -- Left-click tags; right-click stops tagging.
+        cover:SetScript("OnClick", function(self, mouseButton)
+            if not brush then return end
+            if mouseButton == "RightButton" then
+                Paint:Stop()
+            else
+                ns.Tags:Paint(ns.BagSlots.ItemID(self:GetParent()), brush)
+            end
         end)
         button.ItemTagsCover = cover
     end
@@ -57,7 +63,7 @@ local function followCursor()
     local x, y = GetCursorPosition()
     local scale = UIParent:GetEffectiveScale()
     label:ClearAllPoints()
-    label:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale + 14, y / scale - 18)
+    label:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale + 14, y / scale - 22)
 end
 label:SetScript("OnUpdate", followCursor)
 
@@ -119,24 +125,26 @@ local function setupMenu(_, root)
     root:CreateButton("Configure tags…", function() if ns.Config then ns.Config:Open() end end)
 end
 
-local BUTTON_SIZE = 24
+local BUTTON_SIZE = 22 -- the icon; the slot frame around it reaches about 28, like the sort button
+local BUTTON_GAP = 5
 local ICON = "Interface\\Icons\\INV_Misc_Note_01"
 
 local function showTooltip(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText("ItemTags")
     if brush == ns.Tags.REMOVE then
-        GameTooltip:AddLine("Clearing tags: click items. Esc to stop.", 1, 1, 1)
+        GameTooltip:AddLine("Clearing tags: click items. Esc or right-click to stop.", 1, 1, 1)
     elseif brush then
         local tag = ns.Tags:Get(brush)
-        GameTooltip:AddLine("Tagging " .. (tag and colored(tag) or "") .. ": click items. Esc to stop.", 1, 1, 1)
+        GameTooltip:AddLine("Tagging " .. (tag and colored(tag) or "") .. ": click items. Esc or right-click to stop.", 1, 1, 1)
     else
         GameTooltip:AddLine("Click to pick a tag, then click items to tag them.", 1, 1, 1, true)
     end
     GameTooltip:Show()
 end
 
--- The tag button: a small icon that opens the tag menu, with a strip in the brush's colour.
+-- The tag button: an icon in a slot frame (as Blizzard's icon buttons have) that opens the
+-- tag menu, with a strip in the brush's colour.
 local function makeButton(parent)
     local b = CreateFrame("DropdownButton", nil, parent)
     b:SetSize(BUTTON_SIZE, BUTTON_SIZE)
@@ -144,6 +152,11 @@ local function makeButton(parent)
     icon:SetAllPoints()
     icon:SetTexture(ICON)
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local slot = b:CreateTexture(nil, "OVERLAY", nil, -1)
+    slot:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+    slot:SetSize(BUTTON_SIZE * 1.65, BUTTON_SIZE * 1.65)
+    slot:SetPoint("CENTER")
+    b:SetPushedTexture("Interface\\Buttons\\UI-Quickslot-Depress")
     b.Strip = b:CreateTexture(nil, "OVERLAY")
     b.Strip:SetPoint("BOTTOMLEFT")
     b.Strip:SetPoint("BOTTOMRIGHT")
@@ -203,9 +216,9 @@ local function placeDropdown()
     dropdown:SetFrameLevel(bagFrame:GetFrameLevel() + 6)
     dropdown:ClearAllPoints()
     if BagItemAutoSortButton and BagItemAutoSortButton:IsShown() and BagItemAutoSortButton:GetParent() == bagFrame then
-        dropdown:SetPoint("RIGHT", BagItemAutoSortButton, "LEFT", -2, 0)
+        dropdown:SetPoint("RIGHT", BagItemAutoSortButton, "LEFT", -BUTTON_GAP, 0)
     else
-        dropdown:SetPoint("TOPRIGHT", bagFrame, "TOPRIGHT", -12, -35)
+        dropdown:SetPoint("TOPRIGHT", bagFrame, "TOPRIGHT", -12, -37)
     end
     dropdown:Show()
     updateEdge()
@@ -219,7 +232,7 @@ end
 -- button fits between it and the sort button.
 local function shrinkSearch(frame)
     if not (BagItemSearchBox and BagItemSearchBox.anchorBag == frame) then return end
-    BagItemSearchBox:SetWidth(BagItemSearchBox:GetWidth() - (BUTTON_SIZE + 4))
+    BagItemSearchBox:SetWidth(BagItemSearchBox:GetWidth() - (BUTTON_SIZE + 2 * BUTTON_GAP))
     placeDropdown()
 end
 

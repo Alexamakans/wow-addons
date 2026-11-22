@@ -213,6 +213,16 @@ test("clicking a cover paints", function()
     eq(Tags:ItemTag(2589).name, "Vendor")
 end)
 
+test("right-clicking a cover stops tagging without tagging", function()
+    local button = setupBags(PAINT)
+    ns.Paint:Start(2)
+    local cover = button.ItemTagsCover
+    cover.scripts.OnClick(cover, "RightButton")
+    eq(ns.Paint:Brush(), nil, "stopped")
+    eq(Tags:ItemTag(2589), nil, "not tagged")
+    eq(cover:IsShown(), false)
+end)
+
 test("combat ends paint mode and hides covers", function()
     local button = setupBags(PAINT)
     ns.Paint:Start(2)
