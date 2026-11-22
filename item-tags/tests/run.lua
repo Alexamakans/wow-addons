@@ -186,7 +186,49 @@ test("border follows the tag", function()
     eq(borderShown(button), false, "untagged again")
 end)
 
--- @@PAINT@@
+local PAINT = { "Common", "Core", "Tags", "Bags", "Paint" }
+
+test("clicking a cover paints", function()
+    local button = setupBags(PAINT)
+    ns.Paint:Start(2)
+    eq(ns.Paint:Brush(), 2)
+    local cover = button.ItemTagsCover
+    eq(cover and cover:IsShown(), true, "cover shown")
+    cover.scripts.OnClick(cover, "LeftButton")
+    eq(Tags:ItemTag(2589).name, "Vendor")
+end)
+
+test("combat ends paint mode and hides covers", function()
+    local button = setupBags(PAINT)
+    ns.Paint:Start(2)
+    ns.fire("PLAYER_REGEN_DISABLED")
+    eq(ns.Paint:Brush(), nil)
+    eq(button.ItemTagsCover:IsShown(), false)
+end)
+
+test("deleting the brush's tag ends paint mode", function()
+    local button = setupBags(PAINT)
+    ns.Paint:Start(2)
+    Tags:Delete(2)
+    eq(ns.Paint:Brush(), nil)
+    eq(button.ItemTagsCover:IsShown(), false)
+end)
+
+test("no covers are made in combat", function()
+    local button = setupBags(PAINT)
+    game.combat = true
+    ns.Paint:Start(2)
+    eq(ns.Paint:Brush(), nil)
+    eq(button.ItemTagsCover, nil)
+end)
+
+test("stopping hides the covers", function()
+    local button = setupBags(PAINT)
+    ns.Paint:Start(Tags.REMOVE)
+    ns.Paint:Stop()
+    eq(ns.Paint:Brush(), nil)
+    eq(button.ItemTagsCover:IsShown(), false)
+end)
 
 realPrint(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)
