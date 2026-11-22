@@ -132,7 +132,61 @@ test("ColorHex", function()
     eq(Tags.ColorHex(1, 0.5, 0), "FFFF8000")
 end)
 
--- @@BAGS@@
+-- Bags: a stub client with one bag frame and item 2589 in slot 1.
+local game
+local function newRegion()
+    local r = { shown = true, scripts = {} }
+    function r:SetShown(v) self.shown = v and true or false end
+    function r:Show() self.shown = true end
+    function r:Hide() self.shown = false end
+    function r:IsShown() return self.shown end
+    function r:SetScript(name, fn) self.scripts[name] = fn end
+    function r:GetFrameLevel() return 1 end
+    function r:GetParent() return self.parent end
+    local noop = function() end
+    for _, m in ipairs({ "SetAllPoints", "SetFrameLevel", "RegisterForClicks", "SetPropagateMouseMotion",
+        "SetColorTexture", "SetSize", "SetPoint", "ClearAllPoints", "SetHeight", "SetWidth", "SetVertexColor",
+        "RegisterEvent", "HookScript", "SetBackdropBorderColor" }) do r[m] = noop end
+    return r
+end
+local function setupBags(files)
+    game = { combat = false, items = { [1] = 2589 } }
+    _G.InCombatLockdown = function() return game.combat end
+    _G.C_Container = { GetContainerItemID = function(_, slot) return game.items[slot] end }
+    _G.hooksecurefunc = function(t, name, fn) local o = t[name]; t[name] = function(...) o(...); fn(...) end end
+    _G.EventRegistry, _G.TooltipDataProcessor, _G.ContainerFrameUtil_GetShownFrameForID = nil, nil, nil
+    local button = newRegion()
+    button.GetBagID = function() return 0 end
+    button.GetID = function() return 1 end
+    button.CreateTexture = function() return newRegion() end
+    local frame = newRegion()
+    frame.UpdateItems = function() end
+    frame.EnumerateValidItems = function() return ipairs({ button }) end
+    _G.ContainerFrameUtil_EnumerateContainerFrames = function() return ipairs({ frame }) end
+    _G.CreateFrame = function(_, _, parent)
+        local f = newRegion()
+        f.parent = parent
+        return f
+    end
+    load(files, nil)
+    ns.BagSlots.Refresh()
+    return button
+end
+
+local function borderShown(button)
+    return button.ItemTagsBorder ~= nil and button.ItemTagsBorder[1]:IsShown()
+end
+
+test("border follows the tag", function()
+    local button = setupBags({ "Common", "Core", "Tags", "Bags" })
+    eq(borderShown(button), false, "untagged")
+    Tags:Paint(2589, 2)
+    eq(borderShown(button), true, "tagged")
+    Tags:Paint(2589, 2)
+    eq(borderShown(button), false, "untagged again")
+end)
+
+-- @@PAINT@@
 
 realPrint(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)
