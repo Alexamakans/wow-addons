@@ -1,4 +1,4 @@
--- Paint mode: pick a tag in the dropdown above the bags, then click items to tag them.
+-- Paint mode: pick a tag from the tag button beside the bag sort button, then click items.
 -- While painting, an invisible button covers each bag slot and catches the click, so the
 -- item isn't picked up, used or sold; mouse motion passes through, so tooltips still show.
 -- Ends on "Not tagging", closing the bags, entering combat, or deleting the brush's tag.
