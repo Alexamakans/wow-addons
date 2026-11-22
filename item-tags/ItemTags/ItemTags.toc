@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: ItemTags
+## Notes: Tag items with a plan (Crafting, Vendor, AH...) shown as a coloured border in your bags.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: ItemTagsSettings, ItemTagsData
+
+Common.lua
+Core.lua
+Tags.lua
+Bags.lua
+Paint.lua
+Config.lua
+Options.lua
+Commands.lua

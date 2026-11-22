@@ -1,0 +1,138 @@
+-- luajit tests/run.lua (from item-tags/): the tag store, borders and paint mode.
+local realPrint = print
+local passed, failed = 0, 0
+local function test(name, fn)
+    local ok, err = pcall(fn)
+    if ok then passed = passed + 1 else failed = failed + 1; realPrint("FAIL " .. name .. ": " .. tostring(err)) end
+end
+local function eq(got, want, msg)
+    if got ~= want then
+        error((msg and msg .. " " or "") .. "expected " .. tostring(want) .. ", got " .. tostring(got), 2)
+    end
+end
+
+local ns, Tags
+
+local function load(files, saved)
+    _G.print = function() end
+    _G.ItemTagsSettings = nil
+    _G.ItemTagsData = saved
+    local onEvent
+    _G.CreateFrame = _G.CreateFrame or function()
+        return { RegisterEvent = function() end, Hide = function() end, SetShown = function() end,
+            SetScript = function(_, name, fn) if name == "OnEvent" then onEvent = fn end end }
+    end
+    local create = _G.CreateFrame
+    _G.CreateFrame = function(...)
+        local f = create(...)
+        local set = f.SetScript
+        f.SetScript = function(self, name, fn) if name == "OnEvent" then onEvent = fn end; return set(self, name, fn) end
+        return f
+    end
+    ns = {}
+    for _, file in ipairs(files) do
+        assert(loadfile("ItemTags/" .. file .. ".lua"))("ItemTags", ns)
+    end
+    _G.CreateFrame = create
+    ns.fire = function(event, ...) onEvent(nil, event, ...) end
+    ns.fire("ADDON_LOADED", "ItemTags")
+    Tags = ns.Tags
+end
+
+local function setup(saved)
+    _G.CreateFrame = nil
+    load({ "Common", "Core", "Tags" }, saved)
+end
+
+local function names()
+    local out = {}
+    for _, t in ipairs(Tags:List()) do out[#out + 1] = t.name end
+    return table.concat(out, ",")
+end
+
+test("defaults on first load", function()
+    setup(nil)
+    eq(names(), "Crafting,Vendor,AH")
+    local list = Tags:List()
+    eq(list[1].color, "FFFFD100"); eq(list[2].color, "FFFF2020"); eq(list[3].color, "FF20FF20")
+end)
+
+test("deleted defaults stay deleted", function()
+    setup({ tags = {}, nextID = 4, items = {} })
+    eq(#Tags:List(), 0)
+end)
+
+test("paint toggles and REMOVE clears", function()
+    setup(nil)
+    Tags:Paint(2589, 2)
+    eq(Tags:ItemTag(2589).name, "Vendor")
+    Tags:Paint(2589, 2)
+    eq(Tags:ItemTag(2589), nil, "same tag again removes it")
+    Tags:Paint(2589, 1)
+    Tags:Paint(2589, Tags.REMOVE)
+    eq(Tags:ItemTag(2589), nil, "REMOVE")
+    Tags:Paint(2589, 1)
+    Tags:Paint(2589, 3)
+    eq(Tags:ItemTag(2589).name, "AH", "repaint replaces")
+end)
+
+test("deleting a tag untags its items", function()
+    setup(nil)
+    Tags:Paint(1, 2); Tags:Paint(2, 2)
+    eq(Tags:ItemCount(2), 2)
+    Tags:Delete(2)
+    eq(Tags:ItemTag(1), nil); eq(Tags:ItemTag(2), nil)
+    eq(next(ItemTagsData.items), nil)
+    eq(names(), "Crafting,AH")
+end)
+
+test("dangling tag IDs are pruned on load", function()
+    setup({ tags = { { id = 1, name = "A", color = "FFFFFFFF" } }, nextID = 2, items = { [5] = 1, [6] = 9 } })
+    eq(ItemTagsData.items[6], nil)
+    eq(Tags:ItemTag(5).name, "A")
+end)
+
+test("IDs are never reused", function()
+    setup(nil)
+    eq(Tags:Add("X", "FFFFFFFF"), 4)
+    Tags:Delete(4)
+    eq(Tags:Add("Y", "FFFFFFFF"), 5)
+end)
+
+test("rename rejects blank names", function()
+    setup(nil)
+    eq(Tags:Rename(1, "   "), false)
+    eq(Tags:Get(1).name, "Crafting")
+    eq(Tags:Rename(1, " Mats "), true)
+    eq(Tags:Get(1).name, "Mats")
+end)
+
+test("OnChange fires on real changes only", function()
+    setup(nil)
+    local n = 0
+    Tags:OnChange(function() n = n + 1 end)
+    Tags:Paint(nil, 1)
+    eq(n, 0, "nil item")
+    Tags:SetItemTag(7, 1)
+    Tags:SetItemTag(7, 1)
+    eq(n, 1, "same tag twice")
+    Tags:Add("Z", "FFFFFFFF")
+    eq(n, 2, "add")
+end)
+
+test("NextColor skips used colours", function()
+    setup(nil)
+    local c = Tags:NextColor()
+    Tags:Add("A", c)
+    eq(Tags:NextColor() ~= c, true)
+end)
+
+test("ColorHex", function()
+    setup(nil)
+    eq(Tags.ColorHex(1, 0.5, 0), "FFFF8000")
+end)
+
+-- @@BAGS@@
+
+realPrint(("%d passed, %d failed"):format(passed, failed))
+os.exit(failed == 0 and 0 or 1)
