@@ -4,7 +4,7 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
-## Unreleased
+## Version 9 (2026-11-22)
 
 - **ItemTags** (new): tag items with a plan (Crafting, Vendor, AH, or your own tags) and they get a border in the tag's colour in your bags and bank. Click the note button beside the bag sort button, pick a tag and click items to tag them. Tags can be renamed, recoloured, added and deleted (`/itemtags`).
 - **ItemLock**: padlocks and Alt+click also work in the bank. Its bag code now lives in the shared helpers.
