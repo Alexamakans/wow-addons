@@ -1,0 +1,33 @@
+ItemTags
+========
+
+Tag items with what you plan to do with them: Crafting, Vendor, AH, or tags
+you make yourself. A tagged item gets a border in the tag's colour in your
+bags, so you can see your plan at a glance.
+
+- A tag covers every copy of that item on all your characters.
+- An item has one tag at most. Its tooltip shows it, e.g. Tag: Vendor.
+
+TAGGING ITEMS
+
+Open your bags and use the Tag items dropdown above them:
+
+- Pick a tag, then click items to give them that tag. Clicking an item that
+  already has the tag removes it. While tagging, clicks don't pick items up,
+  use them or sell them, and the bag gets a border in the tag's colour.
+- Remove tag: click items to take their tag off.
+- Not tagging: stop. Closing your bags or entering combat also stops.
+
+CONFIGURING TAGS
+
+Configure tags... at the bottom of the dropdown, or /itemtags, opens the
+list of tags. Click a colour to change it, type to rename a tag, Add tag to
+make a new one. Delete removes a tag from every item that has it. The three
+starting tags can be deleted too.
+
+Not covered: bags from other addons, and the bank.
+
+OPTIONS
+
+Esc > Options > AddOns > ItemTags: turn the borders and tooltip lines on or
+off, and open the tag list.

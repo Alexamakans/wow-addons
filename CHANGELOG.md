@@ -6,6 +6,8 @@ version from the first one.
 
 ## Unreleased
 
+- **ItemTags** (new): tag items with a plan (Crafting, Vendor, AH, or your own tags) and they get a border in the tag's colour in your bags. Pick a tag in the dropdown above your bags and click items to tag them. Tags can be renamed, recoloured, added and deleted (`/itemtags`).
+- **ItemLock**: its bag code now lives in the shared helpers, with no change in behaviour.
 - **SellPriceEach** (new): for a stack, the tooltip's vendor sell price also shows the price of one item, faded, e.g. `Sell Price: 1s 20c (20 x 6c)`.
 
 ## Version 8 (2026-11-20)
