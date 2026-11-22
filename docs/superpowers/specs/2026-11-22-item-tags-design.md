@@ -114,7 +114,6 @@ ItemLock).
 - The button reads `Tag items` when not painting and the tag's name (in its colour) when
   painting.
 - Menu, top to bottom:
-  - `Not tagging` (radio). This ends paint mode.
   - One radio per tag, its name in its colour.
   - `Clear tag` (radio). Paints "no tag".
   - Divider (`root:CreateDivider()`, proven in MailStash).
@@ -131,7 +130,7 @@ ItemLock).
   the click removes it (toggle). With the `Clear tag` brush: removes the item's tag.
   Empty slots do nothing.
 - While painting, the bag frame gets a thin edge in the brush colour.
-- Paint mode ends on: choosing `Not tagging`, the backpack frame hiding (bags closed), or
+- Paint mode ends on: Esc, the backpack frame hiding (bags closed), or
   `PLAYER_REGEN_DISABLED` (entering combat). Covers are created only out of combat; hiding
   them works at any time.
 - Opening a vendor does **not** end it: painting at a vendor is a natural time to decide what
