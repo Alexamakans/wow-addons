@@ -79,15 +79,21 @@ local function buildRow(row)
     row.Name:SetMaxLetters(40)
     row.Name:SetPoint("LEFT", row.Swatch, "RIGHT", 12, 0)
     row.Name:SetPoint("RIGHT", row.Count, "LEFT", -8, 0)
+    -- Rows are reused for other tags on every redraw, so the box remembers which tag it
+    -- is editing from the moment it gets focus, and saves to that one.
     local function save(box)
-        if not ns.Tags:Rename(row.tagID, box:GetText()) then
+        local tagID = box.editingTagID or row.tagID
+        box.editingTagID = nil
+        if not ns.Tags:Rename(tagID, box:GetText()) then
             local tag = ns.Tags:Get(row.tagID)
             box:SetText(tag and tag.name or "")
         end
     end
+    row.Name:SetScript("OnEditFocusGained", function(box) box.editingTagID = row.tagID end)
     row.Name:SetScript("OnEnterPressed", function(box) box:ClearFocus() end)
     row.Name:SetScript("OnEditFocusLost", save)
     row.Name:SetScript("OnEscapePressed", function(box)
+        box.editingTagID = nil -- nothing to save
         local tag = ns.Tags:Get(row.tagID)
         box:SetText(tag and tag.name or "")
         box:ClearFocus()
@@ -96,6 +102,8 @@ end
 
 local function initRow(row, tag)
     if not row.Name then buildRow(row) end
+    -- A box still editing another tag saves that edit before taking this tag.
+    if row.Name:HasFocus() and row.Name.editingTagID ~= tag.id then row.Name:ClearFocus() end
     row.tagID = tag.id
     local r, g, b = ns.ParseColor(tag.color)
     row.Swatch.Color:SetColorTexture(r or 1, g or 1, b or 1, 1)
@@ -165,13 +173,18 @@ local function create()
     frame:SetScript("OnShow", redraw)
 end
 
+local refreshing = false
+
 function Config:Refresh()
-    if not (frame and frame:IsShown()) then return end
+    -- A name box losing focus mid-redraw saves its edit, which asks for another redraw.
+    if refreshing or not (frame and frame:IsShown()) then return end
+    refreshing = true
     local list = ns.Tags:List()
     local copy = {}
     for i, t in ipairs(list) do copy[i] = t end
     scrollBox:SetDataProvider(CreateDataProvider(copy), ScrollBoxConstants.RetainScrollPosition)
     frame.Empty:SetShown(#list == 0)
+    refreshing = false
 end
 
 function Config:Open()

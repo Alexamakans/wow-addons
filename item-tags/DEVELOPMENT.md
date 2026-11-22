@@ -13,6 +13,7 @@ Symlinked into `_forever_/Interface/AddOns/ItemTags`; restart the client after a
 - The colour picker opens from the configure window, borders follow it live, and Cancel restores the old colour.
 - Tagging stops on closing the bags and on entering combat.
 - At a vendor with ItemLock on, tagging a locked item works and doesn't sell it; padlock and border show together.
+- Renaming: type a new name, then click another row's Delete or Add tag without pressing Enter first. The typed name goes to the tag you were editing.
 - The `|c` colour codes in the menu show each tag in its colour.
 
 ## Tests
