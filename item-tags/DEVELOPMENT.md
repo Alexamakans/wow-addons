@@ -9,11 +9,11 @@ Symlinked into `_forever_/Interface/AddOns/ItemTags`; restart the client after a
 ## Still to check in game
 
 - While tagging, the covers catch both left and right clicks (nothing is picked up, used or sold) and hovering still shows the tooltip.
-- The dropdown sits above the combined bag and above the separate backpack, and moves when switching between them. With separate bags, it stays on the backpack's frame.
+- The tag button sits left of the sort button on both the combined bag and the separate backpack, the narrowed search box doesn't overlap it, and it moves when switching between them. The icon (`Interface\Icons\INV_Misc_Note_01`) shows. Its tooltip shows and the menu opens on click.
 - The colour picker opens from the configure window, borders follow it live, and Cancel restores the old colour.
 - Tagging stops on closing the bags and on entering combat.
 - At a vendor with ItemLock on, tagging a locked item works and doesn't sell it; padlock and border show together.
-- The `|c` colour code in the dropdown's text shows the tag in its colour.
+- The `|c` colour codes in the menu show each tag in its colour.
 
 ## Tests
 
@@ -28,5 +28,5 @@ The tag store (defaults, paint toggling, deleting, pruning, IDs never reused, re
 - Data: `ItemTagsData = { tags = { {id, name, color = "AARRGGBB"}, ... }, nextID, items = { [itemID] = tagID } }`, account-wide. The defaults (Crafting `FFFFD100`, Vendor `FFFF2020`, AH `FF20FF20`) are made only when `ItemTagsData` doesn't exist, so deleted ones stay deleted. Tag IDs are never reused. On load, items pointing at a missing tag are dropped.
 - Borders: four 2 px textures inside each bag button (`OVERLAY` sublevel 6, under ItemLock's padlock), drawn through the shared `ns.BagSlots`.
 - Paint mode (`Paint.lua`): the brush is a tag ID or `Tags.REMOVE` (0). Each bag button gets a cover `Button` at frame level +10 (above ItemLock's shield), `RegisterForClicks("AnyUp")`, `SetPropagateMouseMotion(true)`. Covers are made only out of combat; painting can't start in combat and ends on `PLAYER_REGEN_DISABLED`, on the backpack frame hiding, and when the brush's tag is deleted. Painting at a vendor is allowed.
-- Dropdown: `WowStyle1DropdownTemplate` parented to `ContainerFrameUtil_GetShownFrameForID(0)`, placed on that frame's OnShow, the bag-open callbacks and `BAG_UPDATE_DELAYED`. The frame edge while painting is `ns.PlateKit.Border(bagFrame, 2)`.
+- Tag button: a template-less `DropdownButton` (24 px icon, a strip in the brush colour) parented to `ContainerFrameUtil_GetShownFrameForID(0)`, anchored left of `BagItemAutoSortButton`. A `hooksecurefunc(frame, "UpdateSearchBox", ...)` hook narrows `BagItemSearchBox` by 28 px after Blizzard sets its width. Placed on the frame's OnShow, the bag-open callbacks and `BAG_UPDATE_DELAYED`. A dropdown above the bag (the first version) was hidden under stacked bags and stuck out of the frame. The frame edge while painting is `ns.PlateKit.Border(bagFrame, 2)`.
 - Configure window: rename on Enter or focus loss (blank names are refused), colour through `ColorPickerFrame:SetupColorPickerAndShow`, delete asks via `StaticPopup` when the tag is on items.

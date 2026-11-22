@@ -7,7 +7,7 @@ local Paint = {}
 ns.Paint = Paint
 
 local brush        -- tag ID, ns.Tags.REMOVE, or nil when not painting
-local dropdown     -- the tag dropdown, made once a backpack frame is shown
+local dropdown     -- the tag button (a DropdownButton), made once a backpack frame is shown
 local edge         -- the bag frame's edge while painting
 local hookedHide = {}
 
@@ -34,12 +34,7 @@ local function updateCover(button)
     if cover then cover:SetShown(brush ~= nil) end
 end
 
-local function updateEdge()
-    if edge then
-        if brush then edge:SetBackdropBorderColor(brushColor()) end
-        edge:SetShown(brush ~= nil)
-    end
-end
+local updateEdge -- defined with the tag button below
 
 function Paint:Brush()
     return brush
@@ -76,17 +71,63 @@ local function setupMenu(_, root)
     root:CreateButton("Configure tags…", function() if ns.Config then ns.Config:Open() end end)
 end
 
--- Puts the dropdown (and the paint edge) on the backpack's frame: the combined bag or the
--- separate backpack, whichever is shown.
+local BUTTON_SIZE = 24
+local ICON = "Interface\\Icons\\INV_Misc_Note_01"
+
+local function showTooltip(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText("ItemTags")
+    if brush == ns.Tags.REMOVE then
+        GameTooltip:AddLine("Removing tags: click items.", 1, 1, 1)
+    elseif brush then
+        local tag = ns.Tags:Get(brush)
+        GameTooltip:AddLine("Tagging " .. (tag and colored(tag) or "") .. ": click items.", 1, 1, 1)
+    else
+        GameTooltip:AddLine("Click to pick a tag, then click items to tag them.", 1, 1, 1, true)
+    end
+    GameTooltip:Show()
+end
+
+-- The tag button: a small icon that opens the tag menu, with a strip in the brush's colour.
+local function makeButton(parent)
+    local b = CreateFrame("DropdownButton", nil, parent)
+    b:SetSize(BUTTON_SIZE, BUTTON_SIZE)
+    local icon = b:CreateTexture(nil, "ARTWORK")
+    icon:SetAllPoints()
+    icon:SetTexture(ICON)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.Strip = b:CreateTexture(nil, "OVERLAY")
+    b.Strip:SetPoint("BOTTOMLEFT")
+    b.Strip:SetPoint("BOTTOMRIGHT")
+    b.Strip:SetHeight(4)
+    b.Strip:Hide()
+    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    b:SetupMenu(setupMenu)
+    b:HookScript("OnEnter", showTooltip)
+    b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    return b
+end
+
+function updateEdge()
+    if edge then
+        if brush then edge:SetBackdropBorderColor(brushColor()) end
+        edge:SetShown(brush ~= nil)
+    end
+    if dropdown then
+        if brush then dropdown.Strip:SetColorTexture(brushColor()) end
+        dropdown.Strip:SetShown(brush ~= nil)
+    end
+end
+
+-- Puts the tag button (and the paint edge) on the backpack's frame, the combined bag or
+-- the separate backpack, left of Blizzard's sort button; the search box is narrowed to
+-- make room (Blizzard sets its width each time it lays the bag out, see shrinkSearch).
 local function placeDropdown()
     if not ContainerFrameUtil_GetShownFrameForID then return end
     local bagFrame = ContainerFrameUtil_GetShownFrameForID(0)
     if not bagFrame then return end
     if not dropdown then
-        dropdown = CreateFrame("DropdownButton", nil, bagFrame, "WowStyle1DropdownTemplate")
-        dropdown:SetWidth(160)
-        dropdown:SetDefaultText("Tag items")
-        dropdown:SetupMenu(setupMenu)
+        dropdown = makeButton(bagFrame)
         edge = ns.PlateKit.Border(bagFrame, 2)
         edge:Hide()
     end
@@ -96,16 +137,29 @@ local function placeDropdown()
         edge:ClearAllPoints()
         edge:SetPoint("TOPLEFT", -2, 2)
         edge:SetPoint("BOTTOMRIGHT", 2, -2)
-        edge:SetFrameLevel(bagFrame:GetFrameLevel() + 5)
     end
+    edge:SetFrameLevel(bagFrame:GetFrameLevel() + 5)
+    dropdown:SetFrameLevel(bagFrame:GetFrameLevel() + 6)
     dropdown:ClearAllPoints()
-    dropdown:SetPoint("BOTTOMLEFT", bagFrame, "TOPLEFT", 50, 2)
+    if BagItemAutoSortButton and BagItemAutoSortButton:IsShown() and BagItemAutoSortButton:GetParent() == bagFrame then
+        dropdown:SetPoint("RIGHT", BagItemAutoSortButton, "LEFT", -2, 0)
+    else
+        dropdown:SetPoint("TOPRIGHT", bagFrame, "TOPRIGHT", -12, -35)
+    end
     dropdown:Show()
     updateEdge()
     if not hookedHide[bagFrame] then
         hookedHide[bagFrame] = true
         bagFrame:HookScript("OnHide", function() if brush then Paint:Stop() end end)
     end
+end
+
+-- After Blizzard lays out the search box on the backpack's frame, narrow it so the tag
+-- button fits between it and the sort button.
+local function shrinkSearch(frame)
+    if not (BagItemSearchBox and BagItemSearchBox.anchorBag == frame) then return end
+    BagItemSearchBox:SetWidth(BagItemSearchBox:GetWidth() - (BUTTON_SIZE + 4))
+    placeDropdown()
 end
 
 ns.OnLoaded(function()
@@ -118,6 +172,7 @@ ns.OnLoaded(function()
         for _, frame in ContainerFrameUtil_EnumerateContainerFrames() do
             if type(frame) ~= "table" then break end -- the offline stub client
             frame:HookScript("OnShow", placeDropdown)
+            if frame.UpdateSearchBox then hooksecurefunc(frame, "UpdateSearchBox", shrinkSearch) end
         end
     end
     ns.Tags:OnChange(function()
