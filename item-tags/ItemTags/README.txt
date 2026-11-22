@@ -17,7 +17,7 @@ Open your bags and click the note button next to the sort button:
   use them or sell them, and the bag and the button show the tag's colour.
 - Clear tag: click items to take their tag off.
 - Not tagging, or Esc: stop. Closing your bags or entering combat also
-  stops. While tagging, the cursor over your bags is a casting hand.
+  stops. While tagging, a label next to the cursor shows the tag.
 
 CONFIGURING TAGS
 

@@ -2,7 +2,7 @@
 -- While painting, an invisible button covers each bag slot and catches the click, so the
 -- item isn't picked up, used or sold; mouse motion passes through, so tooltips still show.
 -- Ends on "Not tagging", Esc, closing the bags, entering combat, or deleting the brush's
--- tag. While painting, the cursor over bag slots is the spell-casting hand.
+-- tag. While painting, a label in the tag's colour follows the cursor.
 local _, ns = ...
 local Paint = {}
 ns.Paint = Paint
@@ -11,15 +11,6 @@ local brush        -- tag ID, ns.Tags.REMOVE, or nil when not painting
 local dropdown     -- the tag button (a DropdownButton), made once a backpack frame is shown
 local edge         -- the bag frame's edge while painting
 local hookedHide = {}
-local hookedCursor = {} -- item button -> true
-
-local PAINT_CURSOR = "Interface\\Cursor\\Cast"
-
--- Blizzard's item button resets the cursor when hovered and on every tooltip refresh
--- (OnUpdate and UpdateTooltip), so the paint cursor is set again right after both.
-local function paintCursor()
-    if brush then SetCursor(PAINT_CURSOR) end
-end
 
 local function brushColor()
     if brush == ns.Tags.REMOVE then return 1, 1, 1 end
@@ -42,14 +33,33 @@ local function updateCover(button)
         button.ItemTagsCover = cover
     end
     if cover then cover:SetShown(brush ~= nil) end
-    if brush and not hookedCursor[button] then
-        hookedCursor[button] = true
-        if button.OnUpdate then hooksecurefunc(button, "OnUpdate", paintCursor) end
-        if button.UpdateTooltip then hooksecurefunc(button, "UpdateTooltip", paintCursor) end
-    end
 end
 
 local updateEdge -- defined with the tag button below
+
+-- The cursor label: a square in the brush's colour and the tag's name, just below and
+-- right of the cursor. The game's cursor can only be swapped for its own cursor images,
+-- which can't show the tag (and flicker as the game resets the cursor over items).
+local label = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+Paint.label = label
+label:SetFrameStrata("TOOLTIP")
+label:SetHeight(20)
+label:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
+label:SetBackdropColor(0, 0, 0, 0.75)
+label.Swatch = label:CreateTexture(nil, "ARTWORK")
+label.Swatch:SetSize(12, 12)
+label.Swatch:SetPoint("LEFT", 4, 0)
+label.Text = label:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+label.Text:SetPoint("LEFT", label.Swatch, "RIGHT", 4, 0)
+label:Hide()
+
+local function followCursor()
+    local x, y = GetCursorPosition()
+    local scale = UIParent:GetEffectiveScale()
+    label:ClearAllPoints()
+    label:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale + 14, y / scale - 18)
+end
+label:SetScript("OnUpdate", followCursor)
 
 function Paint:Brush()
     return brush
@@ -76,9 +86,7 @@ local function listenForEsc()
 end
 
 function Paint:Stop()
-    local wasPainting = brush ~= nil
     brush = nil
-    if wasPainting then ResetCursor() end
     -- Hidden next frame, so the Esc that stopped painting is still held back.
     C_Timer.After(0, function() if not brush then keys:Hide() end end)
     ns.BagSlots.Each(updateCover)
@@ -148,7 +156,20 @@ local function makeButton(parent)
     return b
 end
 
+local function updateLabel()
+    if not brush then label:Hide() return end
+    local r, g, b = brushColor()
+    local tag = ns.Tags:Get(brush)
+    label.Swatch:SetColorTexture(r, g, b, 1)
+    label.Text:SetText(brush == ns.Tags.REMOVE and "Clear tag" or (tag and tag.name or ""))
+    label.Text:SetTextColor(r, g, b)
+    label:SetWidth((label.Text:GetStringWidth() or 0) + 26)
+    followCursor()
+    label:Show()
+end
+
 function updateEdge()
+    updateLabel()
     if edge then
         if brush then edge:SetBackdropBorderColor(brushColor()) end
         edge:SetShown(brush ~= nil)

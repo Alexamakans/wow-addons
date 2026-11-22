@@ -146,9 +146,17 @@ local function newRegion()
     function r:SetPropagateKeyboardInput(v) self.propagate = v end
     function r:GetPropagateKeyboardInput() return self.propagate end
     function r:EnableKeyboard(v) self.keyboard = v end
+    function r:SetText(t) self.text = t end
+    function r:SetTextColor() end
+    function r:SetColorTexture(cr, cg, cb)
+        local function f(v) return tostring(math.floor(v * 100 + 0.5) / 100) end
+        self.color = f(cr) .. "," .. f(cg) .. "," .. f(cb)
+    end
+    function r:CreateTexture() return newRegion() end
+    function r:CreateFontString() return newRegion() end
     local noop = function() end
     for _, m in ipairs({ "SetAllPoints", "SetFrameLevel", "RegisterForClicks", "SetPropagateMouseMotion",
-        "SetColorTexture", "SetSize", "SetPoint", "ClearAllPoints", "SetHeight", "SetWidth", "SetVertexColor",
+        "SetSize", "SetFrameStrata", "SetBackdrop", "SetBackdropColor", "SetJustifyH", "GetStringWidth", "SetPoint", "ClearAllPoints", "SetHeight", "SetWidth", "SetVertexColor",
         "RegisterEvent", "HookScript", "SetBackdropBorderColor" }) do r[m] = noop end
     return r
 end
@@ -156,8 +164,9 @@ local function setupBags(files)
     game = { combat = false, items = { [1] = 2589 } }
     _G.InCombatLockdown = function() return game.combat end
     _G.C_Timer = { After = function(_, fn) fn() end }
-    _G.SetCursor = function(c) game.cursor = c end
-    _G.ResetCursor = function() game.cursor = nil end
+    _G.GetCursorPosition = function() return 100, 100 end
+    _G.UIParent = newRegion()
+    _G.UIParent.GetEffectiveScale = function() return 1 end
     _G.C_Container = { GetContainerItemID = function(_, slot) return game.items[slot] end }
     _G.hooksecurefunc = function(t, name, fn) local o = t[name]; t[name] = function(...) o(...); fn(...) end end
     _G.EventRegistry, _G.TooltipDataProcessor, _G.ContainerFrameUtil_GetShownFrameForID = nil, nil, nil
@@ -165,8 +174,6 @@ local function setupBags(files)
     button.GetBagID = function() return 0 end
     button.GetID = function() return 1 end
     button.CreateTexture = function() return newRegion() end
-    button.OnUpdate = function() ResetCursor() end -- Blizzard's hover/tooltip refresh resets the cursor
-    button.UpdateTooltip = button.OnUpdate
     local frame = newRegion()
     frame.UpdateItems = function() end
     frame.EnumerateValidItems = function() return ipairs({ button }) end
@@ -253,17 +260,17 @@ test("Esc stops tagging and is not passed on; other keys are", function()
     eq(keys:IsShown(), false, "not listening after stopping")
 end)
 
-test("the tagging cursor survives Blizzard's cursor resets", function()
-    local button = setupBags(PAINT)
+test("a label in the tag's colour follows the cursor while tagging", function()
+    setupBags(PAINT)
     ns.Paint:Start(2)
-    button:OnUpdate()
-    eq(game.cursor ~= nil, true, "after OnUpdate")
-    button:UpdateTooltip()
-    eq(game.cursor ~= nil, true, "after UpdateTooltip")
+    local label = ns.Paint.label
+    eq(label:IsShown(), true, "shown while tagging")
+    eq(label.Text.text, "Vendor")
+    eq(label.Swatch.color, "1,0.13,0.13", "the tag's colour")
+    ns.Paint:Start(Tags.REMOVE)
+    eq(label.Text.text, "Clear tag")
     ns.Paint:Stop()
-    eq(game.cursor, nil, "reset when tagging stops")
-    button:OnUpdate()
-    eq(game.cursor, nil, "not set when not tagging")
+    eq(label:IsShown(), false, "hidden after stopping")
 end)
 
 realPrint(("%d passed, %d failed"):format(passed, failed))
