@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: SellPriceEach
+## Notes: Adds the price of one item to the vendor sell price of a stack.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: SellPriceEachSettings
+
+Common.lua
+Core.lua
+Tooltip.lua
+Options.lua

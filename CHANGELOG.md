@@ -4,6 +4,10 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
+## Unreleased
+
+- **SellPriceEach** (new): for a stack, the tooltip's vendor sell price also shows the price of one item, e.g. `Sell Price: 1s 20c (6c each)`.
+
 ## Version 8 (2026-11-20)
 
 - **KillOnSight** (new): tag players as kill on sight. A tagged player's nameplate gets a bright border, a pulsing glow and a bigger size, with a warning sound and raid-warning text when they show up. Their tooltip says who tagged them and why, and where and when they were last seen. Tag or untag from any player's right-click menu or `/kos add`. Lists are shared with Battle.net friends and guildmates who run it; `/kos` opens the list window.
