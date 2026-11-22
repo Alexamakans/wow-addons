@@ -10,14 +10,8 @@ local LOCK_ICON = "Interface\\PetBattles\\PetBattle-LockIcon"
 local LOCK_SIZE = 18
 local TOOLTIP_LINE = "Locked: can't be sold"
 
-local hookedFrames = {}  -- container frame -> true
 local hookedButtons = {} -- item button -> true
-
-local function itemIDAt(button)
-    local bag, slot = button:GetBagID(), button:GetID()
-    if not bag or not slot then return nil end
-    return C_Container.GetContainerItemID(bag, slot)
-end
+local itemIDAt = ns.BagSlots.ItemID
 
 -- Our own flag, so shields don't depend on the merchant frame having shown first.
 local atMerchant = false
@@ -66,37 +60,16 @@ local function decorate(button)
     if button.ItemLockShield then button.ItemLockShield:SetShown(shielded) end
 end
 
-local function decorateFrame(frame)
-    if not frame:IsShown() then return end
-    for _, button in frame:EnumerateValidItems() do decorate(button) end
-end
-
--- Hooks bag frames not seen before; the set changes when combined bags are switched.
-local function hookFrames()
-    if not ContainerFrameUtil_EnumerateContainerFrames then return end
-    for _, frame in ContainerFrameUtil_EnumerateContainerFrames() do
-        if not hookedFrames[frame] then
-            hookedFrames[frame] = true
-            hooksecurefunc(frame, "UpdateItems", decorateFrame)
-        end
-    end
-end
-
 -- Re-decorates every shown bag button.
 function Bags:Refresh()
-    hookFrames()
-    if not ContainerFrameUtil_EnumerateContainerFrames then return end
-    for _, frame in ContainerFrameUtil_EnumerateContainerFrames() do decorateFrame(frame) end
+    ns.BagSlots.Refresh()
 end
 
 local function refresh() Bags:Refresh() end
 
 ns.OnLoaded(function()
+    ns.BagSlots.OnUpdate(decorate)
     ns.Locks:OnChange(refresh)
-    if EventRegistry then
-        EventRegistry:RegisterCallback("ContainerFrame.OpenBag", refresh, Bags)
-        EventRegistry:RegisterCallback("ContainerFrame.OpenAllBags", refresh, Bags)
-    end
     if TooltipDataProcessor then
         TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
             if not (ns.settings and ns.settings.enabled) then return end
@@ -117,5 +90,4 @@ ns.On("MERCHANT_CLOSED", function()
         if button.ItemLockShield then button.ItemLockShield:Hide() end
     end
 end)
-ns.On("BAG_UPDATE_DELAYED", refresh)
 ns.On("PLAYER_REGEN_ENABLED", refresh) -- creates shields skipped in combat

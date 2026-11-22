@@ -8,6 +8,7 @@ Link or copy the `ItemLock` folder into `_forever_/Interface/AddOns/` and restar
 
 ## Still to check in game
 
+- After the bag code moved to `shared/` as `ns.BagSlots` (2026-11-22): padlocks, the tooltip line and Alt+click still work.
 - Alt+click in the bags isn't used for anything else.
 - Right-clicking a locked item at a vendor really doesn't sell it.
 - With the shield on, hovering still shows the tooltip and left-click still picks the item up.

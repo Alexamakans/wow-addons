@@ -113,6 +113,66 @@ function ns.TooltipItemLink(tooltip, data)
     return link, displayedID
 end
 
+-- Bag slots -------------------------------------------------------------------
+
+-- Drawing on Blizzard's bag item buttons (ItemLock, ItemTags). Callbacks run for every
+-- shown item button whenever Blizzard redraws a bag frame. Nothing is hooked or
+-- registered until an addon calls OnUpdate.
+local BagSlots = {}
+ns.BagSlots = BagSlots
+local bagCallbacks = {}
+local hookedBagFrames = {}
+local seenBagButtons = {} -- every button passed to a callback, in first-seen order
+local seenBagButton = {}
+
+-- The item ID in a Blizzard bag item button, or nil.
+function BagSlots.ItemID(button)
+    local bag, slot = button:GetBagID(), button:GetID()
+    if not bag or not slot then return nil end
+    return C_Container.GetContainerItemID(bag, slot)
+end
+
+local function updateBagFrame(frame)
+    if not frame:IsShown() then return end
+    for _, button in frame:EnumerateValidItems() do
+        if not seenBagButton[button] then
+            seenBagButton[button] = true
+            seenBagButtons[#seenBagButtons + 1] = button
+        end
+        for _, fn in ipairs(bagCallbacks) do fn(button) end
+    end
+end
+
+-- Hooks bag frames not seen before (the set changes when combined bags are switched),
+-- then runs every callback over every shown bag button.
+function BagSlots.Refresh()
+    if not ContainerFrameUtil_EnumerateContainerFrames then return end
+    for _, frame in ContainerFrameUtil_EnumerateContainerFrames() do
+        if not hookedBagFrames[frame] then
+            hookedBagFrames[frame] = true
+            hooksecurefunc(frame, "UpdateItems", updateBagFrame)
+        end
+    end
+    for _, frame in ContainerFrameUtil_EnumerateContainerFrames() do updateBagFrame(frame) end
+end
+
+-- fn(button) runs for each shown bag item button on every redraw and Refresh.
+function BagSlots.OnUpdate(fn)
+    if #bagCallbacks == 0 then
+        if EventRegistry then
+            EventRegistry:RegisterCallback("ContainerFrame.OpenBag", BagSlots.Refresh, BagSlots)
+            EventRegistry:RegisterCallback("ContainerFrame.OpenAllBags", BagSlots.Refresh, BagSlots)
+        end
+        ns.On("BAG_UPDATE_DELAYED", BagSlots.Refresh)
+    end
+    bagCallbacks[#bagCallbacks + 1] = fn
+end
+
+-- fn(button) for every button a callback has seen, shown or not.
+function BagSlots.Each(fn)
+    for _, button in ipairs(seenBagButtons) do fn(button) end
+end
+
 -- Tooltip modifier key ---------------------------------------------------------
 
 -- Choices for an addon's "only while a key is held" option, for Options:Dropdown.

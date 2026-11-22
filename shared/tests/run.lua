@@ -414,6 +414,29 @@ test("common: the gating key redraws the shown hover and chat-link tooltips", fu
     eq(env.ItemRefTooltip.refreshed, 0, "hidden")
 end)
 
+test("bag slots: OnUpdate runs on Refresh and on the frame's UpdateItems", function()
+    local ns, env = common("Demo", {})
+    env.hooksecurefunc = function(t, name, fn) local o = t[name]; t[name] = function(...) o(...); fn(...) end end
+    local button = { GetBagID = function() return 0 end, GetID = function() return 1 end }
+    local frame = { UpdateItems = function() end, IsShown = function() return true end,
+        EnumerateValidItems = function() return ipairs({ button }) end }
+    env.ContainerFrameUtil_EnumerateContainerFrames = function() return ipairs({ frame }) end
+    env.C_Container = { GetContainerItemID = function(bag, slot) return bag == 0 and slot == 1 and 2589 or nil end }
+    local seen = 0
+    ns.BagSlots.OnUpdate(function(b) eq(b, button); seen = seen + 1 end)
+    ns.BagSlots.Refresh()
+    eq(seen, 1, "refresh")
+    frame:UpdateItems()
+    eq(seen, 2, "UpdateItems")
+    ns.BagSlots.Refresh()
+    frame:UpdateItems()
+    eq(seen, 4, "the frame is hooked once")
+    local each = 0
+    ns.BagSlots.Each(function() each = each + 1 end)
+    eq(each, 1, "Each")
+    eq(ns.BagSlots.ItemID(button), 2589)
+end)
+
 test("common: TooltipItemLink ignores tooltips that are not whitelisted", function()
     local ns = common("Demo", {})
     eq(ns.TooltipItemLink({ IsForbidden = function() return false end }), nil)
