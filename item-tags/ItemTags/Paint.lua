@@ -1,7 +1,8 @@
 -- Paint mode: pick a tag from the tag button beside the bag sort button, then click items.
 -- While painting, an invisible button covers each bag slot and catches the click, so the
 -- item isn't picked up, used or sold; mouse motion passes through, so tooltips still show.
--- Ends on "Not tagging", closing the bags, entering combat, or deleting the brush's tag.
+-- Ends on "Not tagging", Esc, closing the bags, entering combat, or deleting the brush's
+-- tag. While painting, the cursor over bag slots is the spell-casting hand.
 local _, ns = ...
 local Paint = {}
 ns.Paint = Paint
@@ -10,6 +11,15 @@ local brush        -- tag ID, ns.Tags.REMOVE, or nil when not painting
 local dropdown     -- the tag button (a DropdownButton), made once a backpack frame is shown
 local edge         -- the bag frame's edge while painting
 local hookedHide = {}
+local hookedCursor = {} -- item button -> true
+
+local PAINT_CURSOR = "Interface\\Cursor\\Cast"
+
+-- Blizzard's item button resets the cursor when hovered and on every tooltip refresh
+-- (OnUpdate and UpdateTooltip), so the paint cursor is set again right after both.
+local function paintCursor()
+    if brush then SetCursor(PAINT_CURSOR) end
+end
 
 local function brushColor()
     if brush == ns.Tags.REMOVE then return 1, 1, 1 end
@@ -32,6 +42,11 @@ local function updateCover(button)
         button.ItemTagsCover = cover
     end
     if cover then cover:SetShown(brush ~= nil) end
+    if brush and not hookedCursor[button] then
+        hookedCursor[button] = true
+        if button.OnUpdate then hooksecurefunc(button, "OnUpdate", paintCursor) end
+        if button.UpdateTooltip then hooksecurefunc(button, "UpdateTooltip", paintCursor) end
+    end
 end
 
 local updateEdge -- defined with the tag button below
@@ -40,8 +55,32 @@ function Paint:Brush()
     return brush
 end
 
+-- Esc while painting stops painting and goes no further (the bags stay open). This frame
+-- hears keys only while painting, and passes every other key on. Whether a key passes on
+-- can't be changed in combat; painting ends when combat starts.
+local keys = CreateFrame("Frame")
+Paint.keys = keys
+keys:Hide()
+
+local function passKeys(on)
+    if InCombatLockdown() then return end
+    pcall(keys.SetPropagateKeyboardInput, keys, on)
+end
+
+local function listenForEsc()
+    if InCombatLockdown() then return end
+    pcall(keys.SetPropagateKeyboardInput, keys, true)
+    if not keys:GetPropagateKeyboardInput() then return end -- never risk eating keys
+    pcall(keys.EnableKeyboard, keys, true)
+    keys:Show()
+end
+
 function Paint:Stop()
+    local wasPainting = brush ~= nil
     brush = nil
+    if wasPainting then ResetCursor() end
+    -- Hidden next frame, so the Esc that stopped painting is still held back.
+    C_Timer.After(0, function() if not brush then keys:Hide() end end)
     ns.BagSlots.Each(updateCover)
     updateEdge()
     if dropdown then dropdown:GenerateMenu() end
@@ -51,6 +90,7 @@ end
 function Paint:Start(newBrush)
     if InCombatLockdown() then return end
     brush = newBrush
+    listenForEsc()
     ns.BagSlots.Refresh()
     updateEdge()
     if dropdown then dropdown:GenerateMenu() end
@@ -65,7 +105,7 @@ local function setupMenu(_, root)
     for _, tag in ipairs(ns.Tags:List()) do
         root:CreateRadio(colored(tag), function(id) return brush == id end, function(id) Paint:Start(id) end, tag.id)
     end
-    root:CreateRadio("Remove tag", function(id) return brush == id end, function(id) Paint:Start(id) end,
+    root:CreateRadio("Clear tag", function(id) return brush == id end, function(id) Paint:Start(id) end,
         ns.Tags.REMOVE)
     root:CreateDivider()
     root:CreateButton("Configure tags…", function() if ns.Config then ns.Config:Open() end end)
@@ -78,10 +118,10 @@ local function showTooltip(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText("ItemTags")
     if brush == ns.Tags.REMOVE then
-        GameTooltip:AddLine("Removing tags: click items.", 1, 1, 1)
+        GameTooltip:AddLine("Clearing tags: click items. Esc to stop.", 1, 1, 1)
     elseif brush then
         local tag = ns.Tags:Get(brush)
-        GameTooltip:AddLine("Tagging " .. (tag and colored(tag) or "") .. ": click items.", 1, 1, 1)
+        GameTooltip:AddLine("Tagging " .. (tag and colored(tag) or "") .. ": click items. Esc to stop.", 1, 1, 1)
     else
         GameTooltip:AddLine("Click to pick a tag, then click items to tag them.", 1, 1, 1, true)
     end
@@ -181,6 +221,16 @@ ns.OnLoaded(function()
         if dropdown then dropdown:GenerateMenu() end
     end)
 end)
+
+keys:SetScript("OnKeyDown", function(_, key)
+    if key == "ESCAPE" and brush and not InCombatLockdown() then
+        passKeys(false)
+        Paint:Stop()
+    else
+        passKeys(true)
+    end
+end)
+keys:SetScript("OnKeyUp", function() passKeys(true) end)
 
 ns.On("BAG_UPDATE_DELAYED", placeDropdown)
 ns.On("PLAYER_REGEN_DISABLED", function() if brush then Paint:Stop() end end)

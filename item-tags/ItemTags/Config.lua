@@ -14,7 +14,7 @@ local focusTagID -- the tag whose name box gets focus on the next redraw (a new 
 local function redraw() Config:Refresh() end
 
 StaticPopupDialogs.ITEMTAGS_DELETE = {
-    text = 'Delete the tag "%s"? %d items lose it.',
+    text = 'Delete the tag "%s"?%s',
     button1 = YES,
     button2 = NO,
     OnAccept = function(_, tagID) ns.Tags:Delete(tagID) end,
@@ -39,15 +39,13 @@ local function pickColor(tagID)
     })
 end
 
+-- Always asks first; says how many items lose the tag.
 local function deleteTag(tagID)
     local tag = ns.Tags:Get(tagID)
     if not tag then return end
     local count = ns.Tags:ItemCount(tagID)
-    if count > 0 then
-        StaticPopup_Show("ITEMTAGS_DELETE", tag.name, count, tagID)
-    else
-        ns.Tags:Delete(tagID)
-    end
+    local loss = count == 0 and "" or count == 1 and "\n1 item loses it." or ("\n%d items lose it."):format(count)
+    StaticPopup_Show("ITEMTAGS_DELETE", tag.name, loss, tagID)
 end
 
 local function buildRow(row)

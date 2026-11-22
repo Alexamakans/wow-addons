@@ -5,7 +5,7 @@ local function help()
     ns.PrintHelp({
         "/itemtags — configure tags",
         "/itemtags options — open the options window",
-        "Click the note button beside the bag sort button, pick a tag, then click items.",
+        "Click the note button beside the bag sort button, pick a tag, then click items. Esc stops.",
     })
 end
 

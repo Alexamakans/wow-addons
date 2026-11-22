@@ -15,15 +15,16 @@ Open your bags and click the note button next to the sort button:
 - Pick a tag, then click items to give them that tag. Clicking an item that
   already has the tag removes it. While tagging, clicks don't pick items up,
   use them or sell them, and the bag and the button show the tag's colour.
-- Remove tag: click items to take their tag off.
-- Not tagging: stop. Closing your bags or entering combat also stops.
+- Clear tag: click items to take their tag off.
+- Not tagging, or Esc: stop. Closing your bags or entering combat also
+  stops. While tagging, the cursor over your bags is a casting hand.
 
 CONFIGURING TAGS
 
 Configure tags... at the bottom of that menu, or /itemtags, opens the
 list of tags. Click a colour to change it, type to rename a tag, Add tag to
-make a new one. Delete removes a tag from every item that has it. The three
-starting tags can be deleted too.
+make a new one. Delete asks first, then removes the tag from every item
+that has it. The three starting tags can be deleted too.
 
 Not covered: bags from other addons, and the bank.
 

@@ -116,10 +116,10 @@ ItemLock).
 - Menu, top to bottom:
   - `Not tagging` (radio). This ends paint mode.
   - One radio per tag, its name in its colour.
-  - `Remove tag` (radio). Paints "no tag".
+  - `Clear tag` (radio). Paints "no tag".
   - Divider (`root:CreateDivider()`, proven in MailStash).
   - `Configure tags…` (button). Opens the configure window.
-- Picking a tag or `Remove tag` starts paint mode with that brush.
+- Picking a tag or `Clear tag` starts paint mode with that brush.
 
 ### Paint mode
 
@@ -128,7 +128,7 @@ ItemLock).
   passes mouse motion through (`SetPropagateMouseMotion(true)`) so tooltips still show. This is
   ItemLock's shield, catching both buttons.
 - Clicking a covered slot with a tag brush: tags the item. If the item already has that tag,
-  the click removes it (toggle). With the `Remove tag` brush: removes the item's tag.
+  the click removes it (toggle). With the `Clear tag` brush: removes the item's tag.
   Empty slots do nothing.
 - While painting, the bag frame gets a thin edge in the brush colour.
 - Paint mode ends on: choosing `Not tagging`, the backpack frame hiding (bags closed), or
