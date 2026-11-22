@@ -6,7 +6,7 @@ version from the first one.
 
 ## Unreleased
 
-- **SellPriceEach** (new): for a stack, the tooltip's vendor sell price also shows the price of one item, faded, e.g. `Sell Price: 1s 20c (6c)`.
+- **SellPriceEach** (new): for a stack, the tooltip's vendor sell price also shows the price of one item, faded, e.g. `Sell Price: 1s 20c (20 x 6c)`.
 
 ## Version 8 (2026-11-20)
 

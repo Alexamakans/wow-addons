@@ -19,6 +19,6 @@ cd sell-price-each && luajit tests/run.lua
 
 ## Detailed behaviour
 
-In an item tooltip post-call, the stack price comes from the tooltip data's `SellPrice` line and the price of one item from `C_Item.GetItemInfo(link)` (11th result). When the stack price is a whole multiple of at least 2, the tooltip line starting with `SELL_PRICE .. ":"` gets ` (<one item>)` appended in faded grey (`|cffaaaaaa`), formatted with `GetMoneyString(copper, true)`, and the tooltip is re-shown so it widens.
+In an item tooltip post-call, the stack price comes from the tooltip data's `SellPrice` line and the price of one item from `C_Item.GetItemInfo(link)` (11th result). When the stack price is a whole multiple of at least 2, the tooltip line starting with `SELL_PRICE .. ":"` gets ` (<count> x <one item>)` appended in faded grey (`|cffaaaaaa`), formatted with `GetMoneyString(copper, true)`, and the tooltip is re-shown so it widens.
 
 Left alone: single items, items without a sell price, shopping (comparison) tooltips, and the min/max form of the line (`Sell Price:` on its own with Minimum/Maximum lines below).

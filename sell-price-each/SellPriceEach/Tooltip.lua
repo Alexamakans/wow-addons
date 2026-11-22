@@ -1,4 +1,4 @@
--- Item tooltips: appends a faded "(<price of one>)" to the game's "Sell Price: <stack price>"
+-- Item tooltips: appends a faded "(<count> x <price of one>)" to the game's "Sell Price: <stack price>"
 -- line. The game adds that line as text (GameTooltip_OnTooltipAddMoney), before item
 -- post-calls run, so here it's found by its label and its text is extended.
 local _, ns = ...

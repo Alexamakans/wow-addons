@@ -18,7 +18,7 @@ function ns.StackCount(stackPrice, unitPrice)
 end
 
 -- The sell price line with the price of one item added, faded:
--- "Sell Price: 1s 20c" -> "Sell Price: 1s 20c |cffaaaaaa(6c)|r". Nil when it shouldn't change: not
+-- "Sell Price: 1s 20c" -> "Sell Price: 1s 20c |cffaaaaaa(20 x 6c)|r". Nil when it shouldn't change: not
 -- a stack, not the line with the money in it (the min/max form has only the label), or
 -- already done.
 function ns.WithEach(text, label, stackPrice, unitPrice, formatMoney)
@@ -26,6 +26,7 @@ function ns.WithEach(text, label, stackPrice, unitPrice, formatMoney)
     local prefix = label .. ":"
     if text:sub(1, #prefix) ~= prefix or not text:sub(#prefix + 1):find("%S") then return nil end
     if text:find(" " .. ns.FADED .. "(", 1, true) then return nil end
-    if not ns.StackCount(stackPrice, unitPrice) then return nil end
-    return text .. " " .. ns.FADED .. "(" .. formatMoney(unitPrice) .. ")|r"
+    local count = ns.StackCount(stackPrice, unitPrice)
+    if not count then return nil end
+    return text .. " " .. ns.FADED .. "(" .. count .. " x " .. formatMoney(unitPrice) .. ")|r"
 end
