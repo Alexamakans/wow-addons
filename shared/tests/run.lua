@@ -421,6 +421,7 @@ test("bag slots: OnUpdate runs on Refresh and on the frame's UpdateItems", funct
     local frame = { UpdateItems = function() end, IsShown = function() return true end,
         EnumerateValidItems = function() return ipairs({ button }) end }
     env.ContainerFrameUtil_EnumerateContainerFrames = function() return ipairs({ frame }) end
+    env.BankPanel, env.BankPanelItemButtonMixin = false, false -- no bank here
     env.C_Container = { GetContainerItemID = function(bag, slot) return bag == 0 and slot == 1 and 2589 or nil end }
     local seen = 0
     ns.BagSlots.OnUpdate(function(b) eq(b, button); seen = seen + 1 end)
@@ -435,6 +436,27 @@ test("bag slots: OnUpdate runs on Refresh and on the frame's UpdateItems", funct
     ns.BagSlots.Each(function() each = each + 1 end)
     eq(each, 1, "Each")
     eq(ns.BagSlots.ItemID(button), 2589)
+end)
+
+test("bag slots: bank item buttons are included", function()
+    local ns, env = common("Demo", {})
+    env.hooksecurefunc = function(t, name, fn) local o = t[name]; t[name] = function(...) o(...); fn(...) end end
+    env.ContainerFrameUtil_EnumerateContainerFrames = function() return ipairs({}) end
+    env.C_Container = { GetContainerItemID = function(bag, slot) return bag == 6 and slot == 3 and 4306 or nil end }
+    env.BankPanelItemButtonMixin = { Refresh = function() end }
+    local bankButton = { GetBankTabID = function() return 6 end, GetContainerSlotID = function() return 3 end }
+    local active = { [bankButton] = true }
+    env.BankPanel = { IsShown = function() return true end, EnumerateValidItems = function() return pairs(active) end }
+    local seen = 0
+    ns.BagSlots.OnUpdate(function(b) eq(b, bankButton); seen = seen + 1 end)
+    ns.BagSlots.Refresh()
+    eq(seen, 1, "refresh visits shown bank buttons")
+    env.BankPanelItemButtonMixin.Refresh(bankButton)
+    eq(seen, 2, "a bank button's own refresh")
+    eq(ns.BagSlots.ItemID(bankButton), 4306)
+    local each = 0
+    ns.BagSlots.Each(function() each = each + 1 end)
+    eq(each, 1, "Each includes bank buttons")
 end)
 
 test("common: TooltipItemLink ignores tooltips that are not whitelisted", function()

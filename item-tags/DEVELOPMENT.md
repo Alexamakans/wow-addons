@@ -8,6 +8,7 @@ Symlinked into `_forever_/Interface/AddOns/ItemTags`; restart the client after a
 
 ## Still to check in game
 
+- Bank (2026-11-22, from UI source only): borders show on bank slots, follow tag changes and switching bank tabs; with the bags open, tagging works on bank slots and doesn't pick items up.
 - While tagging, the covers catch both left and right clicks (nothing is picked up, used or sold) and hovering still shows the tooltip.
 - The tag button's slot frame (`Interface\Buttons\UI-Quickslot2` at 1.65x the 22 px icon) lines up with the sort button.
 - The tag button sits left of the sort button on both the combined bag and the separate backpack, the narrowed search box doesn't overlap it, and it moves when switching between them. The icon (`Interface\Icons\INV_Misc_Note_01`) shows. Its tooltip shows and the menu opens on click.

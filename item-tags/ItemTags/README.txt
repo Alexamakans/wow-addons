@@ -3,7 +3,7 @@ ItemTags
 
 Tag items with what you plan to do with them: Crafting, Vendor, AH, or tags
 you make yourself. A tagged item gets a border in the tag's colour in your
-bags, so you can see your plan at a glance.
+bags and bank, so you can see your plan at a glance.
 
 - A tag covers every copy of that item on all your characters.
 - An item has one tag at most. Its tooltip shows it, e.g. Tag: Vendor.
@@ -28,7 +28,8 @@ list of tags. Click a colour to change it, type to rename a tag, Add tag to
 make a new one. Delete asks first, then removes the tag from every item
 that has it. The three starting tags can be deleted too.
 
-Not covered: bags from other addons, and the bank.
+Items in the bank show their borders too, and can be tagged while your bags
+are open. Not covered: bags and banks from other addons.
 
 OPTIONS
 

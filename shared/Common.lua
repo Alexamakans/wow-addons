@@ -115,9 +115,9 @@ end
 
 -- Bag slots -------------------------------------------------------------------
 
--- Drawing on Blizzard's bag item buttons (ItemLock, ItemTags). Callbacks run for every
--- shown item button whenever Blizzard redraws a bag frame. Nothing is hooked or
--- registered until an addon calls OnUpdate.
+-- Drawing on Blizzard's bag and bank item buttons (ItemLock, ItemTags). Callbacks run for
+-- every shown item button whenever Blizzard redraws a bag frame or a bank button. Nothing
+-- is hooked or registered until an addon calls OnUpdate.
 local BagSlots = {}
 ns.BagSlots = BagSlots
 local bagCallbacks = {}
@@ -125,38 +125,50 @@ local hookedBagFrames = {}
 local seenBagButtons = {} -- every button passed to a callback, in first-seen order
 local seenBagButton = {}
 
--- The item ID in a Blizzard bag item button, or nil.
+-- The item ID in a Blizzard bag or bank item button, or nil. Bank buttons (the tabbed
+-- BankPanel) know their bag and slot as bank tab and container slot.
 function BagSlots.ItemID(button)
-    local bag, slot = button:GetBagID(), button:GetID()
+    local bag, slot
+    if button.GetBankTabID then
+        bag, slot = button:GetBankTabID(), button:GetContainerSlotID()
+    else
+        bag, slot = button:GetBagID(), button:GetID()
+    end
     if not bag or not slot then return nil end
     return C_Container.GetContainerItemID(bag, slot)
 end
 
+local function visitBagButton(button)
+    if not seenBagButton[button] then
+        seenBagButton[button] = true
+        seenBagButtons[#seenBagButtons + 1] = button
+    end
+    for _, fn in ipairs(bagCallbacks) do fn(button) end
+end
+
 local function updateBagFrame(frame)
     if not frame:IsShown() then return end
-    for _, button in frame:EnumerateValidItems() do
-        if not seenBagButton[button] then
-            seenBagButton[button] = true
-            seenBagButtons[#seenBagButtons + 1] = button
-        end
-        for _, fn in ipairs(bagCallbacks) do fn(button) end
-    end
+    for _, button in frame:EnumerateValidItems() do visitBagButton(button) end
 end
 
 -- Hooks bag frames not seen before (the set changes when combined bags are switched),
--- then runs every callback over every shown bag button.
+-- then runs every callback over every shown bag and bank button.
 function BagSlots.Refresh()
-    if not ContainerFrameUtil_EnumerateContainerFrames then return end
-    for _, frame in ContainerFrameUtil_EnumerateContainerFrames() do
-        if not hookedBagFrames[frame] then
-            hookedBagFrames[frame] = true
-            hooksecurefunc(frame, "UpdateItems", updateBagFrame)
+    if ContainerFrameUtil_EnumerateContainerFrames then
+        for _, frame in ContainerFrameUtil_EnumerateContainerFrames() do
+            if not hookedBagFrames[frame] then
+                hookedBagFrames[frame] = true
+                hooksecurefunc(frame, "UpdateItems", updateBagFrame)
+            end
         end
+        for _, frame in ContainerFrameUtil_EnumerateContainerFrames() do updateBagFrame(frame) end
     end
-    for _, frame in ContainerFrameUtil_EnumerateContainerFrames() do updateBagFrame(frame) end
+    if BankPanel and BankPanel.EnumerateValidItems and BankPanel:IsShown() then
+        for button in BankPanel:EnumerateValidItems() do visitBagButton(button) end
+    end
 end
 
--- fn(button) runs for each shown bag item button on every redraw and Refresh.
+-- fn(button) runs for each shown bag or bank item button on every redraw and Refresh.
 function BagSlots.OnUpdate(fn)
     if #bagCallbacks == 0 then
         if EventRegistry then
@@ -164,6 +176,11 @@ function BagSlots.OnUpdate(fn)
             EventRegistry:RegisterCallback("ContainerFrame.OpenAllBags", BagSlots.Refresh, BagSlots)
         end
         ns.On("BAG_UPDATE_DELAYED", BagSlots.Refresh)
+        -- Every bank button's redraw goes through this (Forever's bank button mixin calls
+        -- it by name), so hooking the mixin covers buttons made later.
+        if BankPanelItemButtonMixin and BankPanelItemButtonMixin.Refresh then
+            hooksecurefunc(BankPanelItemButtonMixin, "Refresh", visitBagButton)
+        end
     end
     bagCallbacks[#bagCallbacks + 1] = fn
 end
