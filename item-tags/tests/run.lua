@@ -152,12 +152,16 @@ local function newRegion()
         local function f(v) return tostring(math.floor(v * 100 + 0.5) / 100) end
         self.color = f(cr) .. "," .. f(cg) .. "," .. f(cb)
     end
+    function r:SetVertexColor(cr, cg, cb)
+        local function f(v) return tostring(math.floor(v * 100 + 0.5) / 100) end
+        self.tint = f(cr) .. "," .. f(cg) .. "," .. f(cb)
+    end
     function r:CreateTexture() return newRegion() end
     function r:CreateFontString() return newRegion() end
     local noop = function() end
     for _, m in ipairs({ "SetAllPoints", "SetFrameLevel", "RegisterForClicks", "SetPropagateMouseMotion",
-        "SetSize", "SetFrameStrata", "SetBackdrop", "SetBackdropColor", "SetJustifyH", "GetStringWidth", "SetPoint", "ClearAllPoints", "SetHeight", "SetWidth", "SetVertexColor",
-        "RegisterEvent", "HookScript", "SetBackdropBorderColor" }) do r[m] = noop end
+        "SetSize", "SetFrameStrata", "SetBackdrop", "SetBackdropColor", "SetJustifyH", "GetStringWidth", "SetPoint", "ClearAllPoints", "SetHeight", "SetWidth",
+        "RegisterEvent", "HookScript", "SetBackdropBorderColor", "SetTexture", "SetDesaturated" }) do r[m] = noop end
     return r
 end
 local function setupBags(files)
@@ -189,7 +193,7 @@ local function setupBags(files)
 end
 
 local function borderShown(button)
-    return button.ItemTagsBorder ~= nil and button.ItemTagsBorder[1]:IsShown()
+    return button.ItemTagsBorder ~= nil and button.ItemTagsBorder:IsShown()
 end
 
 test("border follows the tag", function()
@@ -197,6 +201,7 @@ test("border follows the tag", function()
     eq(borderShown(button), false, "untagged")
     Tags:Paint(2589, 2)
     eq(borderShown(button), true, "tagged")
+    eq(button.ItemTagsBorder.tint, "1,0.13,0.13", "tinted in the tag's colour")
     Tags:Paint(2589, 2)
     eq(borderShown(button), false, "untagged again")
 end)
