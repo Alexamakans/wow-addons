@@ -10,7 +10,20 @@ local TAGS = "|cff808080%s|r"
 
 local frame, searchBox, scrollBox, rows
 
-local function chosen() return ns.data.emotes end
+-- Stopgap until the editor works on whole wheels: wheel 1's emotes as a token list.
+local function chosen()
+    local wheel = ns.Data.Get(1)
+    local list = {}
+    for i, slice in ipairs(wheel and wheel.slices or {}) do list[i] = slice.emote end
+    return list
+end
+
+local function save(list)
+    local wheel = ns.Data.Get(1)
+    if not wheel then return end
+    wheel.slices = {}
+    for i, t in ipairs(list) do wheel.slices[i] = { emote = t } end
+end
 
 local function isChosen(token)
     for _, t in ipairs(chosen()) do
@@ -46,11 +59,14 @@ local function move(i, by)
     local j = i + by
     if j < 1 or j > #list then return end
     list[i], list[j] = list[j], list[i]
+    save(list)
     Editor:Refresh()
 end
 
 local function remove(i)
-    table.remove(chosen(), i)
+    local list = chosen()
+    table.remove(list, i)
+    save(list)
     Editor:Refresh()
 end
 
@@ -58,6 +74,7 @@ local function add(token)
     local list = chosen()
     if #list >= ns.MAX_EMOTES or isChosen(token) then return end
     list[#list + 1] = token
+    save(list)
     Editor:Refresh()
 end
 
@@ -207,8 +224,7 @@ local function create()
     frame.KeyFix:SetPoint("RIGHT", reset, "LEFT", -4, 0)
     reset:SetText("Defaults")
     reset:SetScript("OnClick", function()
-        wipe(chosen())
-        for i, t in ipairs(ns.DEFAULT_EMOTES) do chosen()[i] = t end
+        save(ns.DEFAULT_EMOTES)
         Editor:Refresh()
     end)
 end

@@ -13,6 +13,12 @@ local ns = {}
 assert(loadfile("EmoteWheel/Geometry.lua"))("EmoteWheel", ns)
 local G = ns.Geometry
 
+-- Saved wheels: Data.lua against a bare ns.
+local dns = { MAX_EMOTES = 16, MAX_WHEELS = 4, DEFAULT_EMOTES = { "WAVE", "HELLO" },
+    WHEEL_ACTIONS = { "EMOTEWHEEL_OPEN", "EMOTEWHEEL_OPEN2", "EMOTEWHEEL_OPEN3", "EMOTEWHEEL_OPEN4" },
+    OnLoaded = function() end }
+assert(loadfile("EmoteWheel/Data.lua"))("EmoteWheel", dns)
+
 -- A stub game for KeyGuard: saved bindings, held keys and modifiers, combat.
 local game, handlers
 local function loadKeyGuard()
@@ -137,6 +143,43 @@ test("key guard: login puts back what an older Fix or a crash took away", functi
     eq(game.saves, 1)
     eq(ns.data.moved, nil)
     eq(ns.KeyGuard.Guarded(), "TOGGLEPINGLISTENER", "and guarded instead")
+end)
+
+test("data: old saved format migrates", function()
+    local ns = dns
+    local acc = { emotes = { "WAVE", "POKE" }, guard = { key = "BUTTON5", action = "TOGGLEPINGLISTENER" } }
+    ns.Data.Load(acc, {})
+    eq(acc.wheels[1].name, "Emotes"); eq(acc.wheels[1].slices[2].emote, "POKE")
+    eq(acc.guards.BUTTON5, "TOGGLEPINGLISTENER"); eq(acc.emotes, nil); eq(acc.guard, nil)
+    ns.Data.Migrate(acc); eq(#acc.wheels[1].slices, 2, "idempotent")
+end)
+test("data: an empty old list stays empty; no data gets defaults", function()
+    local ns = dns
+    local acc = { emotes = {} }; ns.Data.Migrate(acc); eq(#acc.wheels[1].slices, 0)
+    acc = {}; ns.Data.Migrate(acc); eq(acc.wheels[1].slices[1].emote, "WAVE")
+end)
+test("data: slots keep their place; labels follow", function()
+    local ns = dns
+    local acc = {}; ns.Data.Load(acc, {})
+    eq(ns.Data.Add(), 2); eq(ns.Data.Add(), 3)
+    ns.Data.Delete(2)
+    eq(ns.Data.Get(3).name, "Wheel 3", "wheel 3 didn't move")
+    eq(BINDING_NAME_EMOTEWHEEL_OPEN2, "Emote wheel: (none) 2")
+    eq(ns.Data.Add(), 2, "gap filled"); eq(ns.Data.Add(), 4); eq(ns.Data.Add(), nil, "full")
+    eq(ns.Data.Rename(1, "  RP lines "), true); eq(BINDING_NAME_EMOTEWHEEL_OPEN, "Emote wheel: RP lines")
+    eq(ns.Data.Rename(1, "   "), false); eq(ns.Data.Rename(1, ("x"):rep(25)), false)
+end)
+test("data: character-specific wheels copy, switch and keep", function()
+    local ns = dns
+    local acc, char = {}, {}; ns.Data.Load(acc, char)
+    ns.Data.Add() -- account: 1, 2
+    ns.Data.SetCharacterSpecific(true)
+    ns.Data.Delete(2); ns.Data.Rename(1, "Mine")
+    eq(acc.wheels[2].name, "Wheel 2", "account untouched"); eq(ns.Data.Get(2), nil)
+    eq(BINDING_NAME_EMOTEWHEEL_OPEN, "Emote wheel: Mine")
+    ns.Data.SetCharacterSpecific(false); eq(ns.Data.Get(1).name, "Emotes")
+    eq(BINDING_NAME_EMOTEWHEEL_OPEN2, "Emote wheel: Wheel 2")
+    ns.Data.SetCharacterSpecific(true); eq(ns.Data.Get(1).name, "Mine", "copy kept")
 end)
 
 print(("%d passed, %d failed"):format(passed, failures))

@@ -2,11 +2,13 @@
 ## Title: EmoteWheel
 ## Notes: Hold a key for a wheel of emotes (/wave, /train, /poke...), like the ping wheel. /emotewheel picks them.
 ## Author: Alexamakans
-## Version: 0.1.0
+## Version: 0.2.0
 ## SavedVariables: EmoteWheelSettings, EmoteWheelData
+## SavedVariablesPerCharacter: EmoteWheelCharData
 
 Common.lua
 Core.lua
+Data.lua
 Emotes.lua
 Geometry.lua
 KeyGuard.lua

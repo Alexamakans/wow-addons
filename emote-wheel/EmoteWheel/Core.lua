@@ -13,15 +13,10 @@ ns.MAX_EMOTES = 16
 -- Emote tokens (EMOTEn_TOKEN), first one at the top of the wheel, then clockwise.
 ns.DEFAULT_EMOTES = { "WAVE", "HELLO", "BYE", "DANCE", "CHEER", "LAUGH", "TRAIN", "POKE" }
 
--- Account-wide: the same wheel on every character.
-ns.OnLoaded(function()
-    EmoteWheelData = EmoteWheelData or {}
-    if type(EmoteWheelData.emotes) ~= "table" then
-        EmoteWheelData.emotes = CopyTable and CopyTable(ns.DEFAULT_EMOTES) or { unpack(ns.DEFAULT_EMOTES) }
-    end
-    ns.data = EmoteWheelData
-end)
+ns.MAX_WHEELS = 4
+
+-- One key binding per wheel slot (Bindings.xml).
+ns.WHEEL_ACTIONS = { "EMOTEWHEEL_OPEN", "EMOTEWHEEL_OPEN2", "EMOTEWHEEL_OPEN3", "EMOTEWHEEL_OPEN4" }
 
 -- Shown in the Key Bindings window (Bindings.xml).
 BINDING_HEADER_EMOTEWHEEL = "EmoteWheel"
-BINDING_NAME_EMOTEWHEEL_OPEN = "Emote wheel (hold, release on an emote)"

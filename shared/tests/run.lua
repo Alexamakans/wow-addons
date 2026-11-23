@@ -131,15 +131,14 @@ local function client(saved)
 end
 
 local function savedVariables(dir, name)
+    local names = {}
     for line in io.lines(dir .. "/" .. name .. ".toc") do
         local list = line:match("^## SavedVariables:%s*(.+)$") or line:match("^## SavedVariablesPerCharacter:%s*(.+)$")
         if list then
-            local names = {}
             for v in list:gmatch("[%w_]+") do names[#names + 1] = v end
-            return names
         end
     end
-    return {}
+    return names
 end
 
 local function loadAddon(dir, name, env, ns)

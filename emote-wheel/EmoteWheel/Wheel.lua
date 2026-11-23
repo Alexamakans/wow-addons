@@ -222,9 +222,10 @@ end
 function Wheel:Open()
     if not frame then create() end
     emotes = {}
-    for i, token in ipairs(ns.data.emotes) do
+    local wheel = ns.Data.Get(1) -- stopgap until Task 4 opens the wheel for the pressed key
+    for i, slice in ipairs(wheel and wheel.slices or {}) do
         if i > ns.MAX_EMOTES then break end
-        emotes[i] = token
+        emotes[i] = slice.emote
     end
     if #emotes == 0 then
         UIErrorsFrame:AddMessage("EmoteWheel: no emotes chosen. Type /emotewheel to pick some.", 1, 0.1, 0.1)
