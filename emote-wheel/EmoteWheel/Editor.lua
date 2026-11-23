@@ -71,12 +71,18 @@ end
 
 -- Line form -----------------------------------------------------------------------
 
-local function closeForm()
-    if not form:IsShown() then return end
+-- Hides the form and lets go of its boxes' focus: a hidden box keeping it would take
+-- the keys and stop KeyGuard lifting the plain key.
+local function hideForm()
     editSlot, editIndex = nil, nil
     form.Name:ClearFocus()
     form.Text:ClearFocus()
     form:Hide()
+end
+
+local function closeForm()
+    if not form:IsShown() then return end
+    hideForm()
     Editor:Refresh()
 end
 
@@ -717,8 +723,7 @@ function Editor:Refresh()
     if form:IsShown() then
         local slice = editIndex and slices()[editIndex]
         if editSlot ~= selected or (editIndex and not (slice and slice.emote == nil)) then
-            editSlot, editIndex = nil, nil
-            form:Hide()
+            hideForm()
         end
     end
     frame.Own:SetChecked(ns.Data.IsCharacterSpecific())

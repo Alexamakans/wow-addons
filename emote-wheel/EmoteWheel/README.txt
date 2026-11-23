@@ -18,13 +18,15 @@ LINES
 
 A slice can also be a line of text. Use Add line: pick /e, /say or /yell,
 give it a name if you like (the name is shown on the wheel instead of the
-text), type the text (up to 255 characters) and add it. Enter in the text
-box starts a new line, which is sent as a space.
+text), type the text and add it. A line can be about 255 characters long,
+a few less if it has accented letters. Enter in the text box starts a new
+line, which is sent as a space.
 
 The game only lets /say and /yell be sent from a key press or a click. If
 you let go of the modifier (Shift, for example) before the key, the wheel
-stays open and says "Click to say it" or "Click to yell it". Click, or press
-the key again, to send it.
+stays open and says "Click to say it" or "Click to yell it". Click to send
+it, or press the wheel's whole key again, modifier and all (Shift+Mouse5,
+for example).
 
 CHARACTER-SPECIFIC WHEELS
 

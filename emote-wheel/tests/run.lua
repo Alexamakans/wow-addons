@@ -48,6 +48,7 @@ local function loadKeyGuard()
     _G.IsControlKeyDown = function() return game.ctrl end
     _G.IsShiftKeyDown = function() return game.shift end
     _G.IsMouseButtonDown = function(b) return game.down[b] or false end
+    _G.IsKeyDown = function(k) return game.down[k] or false end
     _G.InCombatLockdown = function() return game.combat end
     _G.CreateFrame = function()
         local f = { shown = true }
@@ -179,6 +180,10 @@ test("key guard: the opening key is the one whose modifiers are held", function(
     game.shift = true; eq(ns.KeyGuard.OpeningKey(1), "SHIFT-BUTTON5")
     game.shift = false; eq(ns.KeyGuard.OpeningKey(1), "F7")
 end)
+test("key guard: of two keys with the same modifiers, the one held opens", function()
+    loadKeyGuard(); game.bindings["SHIFT-F"] = "EMOTEWHEEL_OPEN"
+    game.shift = true; game.down.F = true; eq(ns.KeyGuard.OpeningKey(1), "SHIFT-F")
+end)
 
 test("data: old saved format migrates", function()
     local ns = dns
@@ -203,6 +208,7 @@ test("data: slots keep their place; labels follow", function()
     eq(ns.Data.Add(), 2, "gap filled"); eq(ns.Data.Add(), 4); eq(ns.Data.Add(), nil, "full")
     eq(ns.Data.Rename(1, "  RP lines "), true); eq(BINDING_NAME_EMOTEWHEEL_OPEN, "Emote wheel: RP lines")
     eq(ns.Data.Rename(1, "   "), false); eq(ns.Data.Rename(1, ("x"):rep(25)), false)
+    eq(ns.Data.Rename(1, ("\195\169"):rep(24)), true, "24 accented letters")
 end)
 test("data: character-specific wheels copy, switch and keep", function()
     local ns = dns

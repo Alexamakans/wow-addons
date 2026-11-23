@@ -62,7 +62,8 @@ end
 function Data.Rename(n, name)
     local wheel = Data.Get(n)
     name = type(name) == "string" and name:match("^%s*(.-)%s*$") or ""
-    if not wheel or name == "" or #name > MAX_NAME then return false end
+    -- Letters, not bytes: count every byte that doesn't continue a UTF-8 character.
+    if not wheel or name == "" or select(2, name:gsub("[^\128-\191]", "")) > MAX_NAME then return false end
     wheel.name = name
     Data.UpdateBindingLabels()
     return true

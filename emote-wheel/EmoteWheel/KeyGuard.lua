@@ -61,15 +61,20 @@ function KeyGuard.Keys(n)
     return { GetBindingKey(action) }
 end
 
--- The key wheel n is opened with: the first whose modifiers are exactly held (a key
--- without any when none are), else its first key; nil if it has none.
+-- The key wheel n is opened with: of those whose modifiers are exactly held (a key
+-- without any when none are), the first that is down, else the first of them; else its
+-- first key; nil if it has none.
 function KeyGuard.OpeningKey(n)
     local keys = KeyGuard.Keys(n)
+    local match
     for _, key in ipairs(keys) do
         local _, held = KeyGuard.Split(key)
-        if KeyGuard.ModifiersHeld(held or {}) then return key end
+        if KeyGuard.ModifiersHeld(held or {}) then
+            if KeyGuard.KeyDown(key) == true then return key end
+            match = match or key
+        end
     end
-    return keys[1]
+    return match or keys[1]
 end
 
 local function isWheelAction(action)

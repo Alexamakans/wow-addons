@@ -224,6 +224,7 @@ local function create()
 
     frame.Hint = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     frame.Hint:SetPoint("CENTER")
+    frame.Hint:SetDrawLayer("OVERLAY", 7) -- above the Close icon
     frame.Hint:Hide()
 
     frame.Full = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -287,6 +288,8 @@ end
 -- fromPoll: the release was noticed by update(), not a key press, so say and yell
 -- can't be sent: wait for a click on them instead.
 onKeyUp = function(fromPoll)
+    -- The poll beat the key's own up to it: that up is a key press, so it can send.
+    if not fromPoll and needsClick and mode == "click" then return confirm() end
     if mode ~= "hold" then return end
     if selected and fromPoll and ns.Slices.NeedsKeyPress(slices[selected]) then
         mode, needsClick = "click", true
