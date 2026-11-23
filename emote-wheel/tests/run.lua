@@ -23,11 +23,17 @@ assert(loadfile("EmoteWheel/Data.lua"))("EmoteWheel", dns)
 local game, handlers
 local function loadKeyGuard()
     game = { bindings = { ["SHIFT-BUTTON5"] = "EMOTEWHEEL_OPEN", BUTTON5 = "TOGGLEPINGLISTENER" },
-        shift = false, down = {}, combat = false, saves = 0, frames = {} }
+        shift = false, ctrl = false, alt = false, down = {}, combat = false, saves = 0, frames = {} }
     handlers = {}
     _G.GetBindingKey = function(action)
         local keys = {}
         for k, a in pairs(game.bindings) do if a == action then keys[#keys + 1] = k end end
+        -- A stable order: plain keys first, then by name.
+        table.sort(keys, function(a, b)
+            local pa, pb = not a:find("%-."), not b:find("%-.")
+            if pa ~= pb then return pa end
+            return a < b
+        end)
         return unpack(keys)
     end
     _G.GetBindingAction = function(key) return game.bindings[key] or "" end
@@ -38,8 +44,8 @@ local function loadKeyGuard()
         local orig = _G[name]
         _G[name] = function(...) orig(...); fn(...) end
     end
-    _G.IsAltKeyDown = function() return false end
-    _G.IsControlKeyDown = function() return false end
+    _G.IsAltKeyDown = function() return game.alt end
+    _G.IsControlKeyDown = function() return game.ctrl end
     _G.IsShiftKeyDown = function() return game.shift end
     _G.IsMouseButtonDown = function(b) return game.down[b] or false end
     _G.InCombatLockdown = function() return game.combat end
@@ -52,7 +58,8 @@ local function loadKeyGuard()
         return f
     end
     ns.On = function(event, fn) handlers[event] = fn end
-    ns.data = {}
+    ns.WHEEL_ACTIONS = { "EMOTEWHEEL_OPEN", "EMOTEWHEEL_OPEN2", "EMOTEWHEEL_OPEN3", "EMOTEWHEEL_OPEN4" }
+    ns.data = { guards = {} }
     assert(loadfile("EmoteWheel/KeyGuard.lua"))("EmoteWheel", ns)
 end
 local function fire(event) handlers[event]() end
@@ -100,20 +107,20 @@ end)
 
 test("key guard: the ping is off Mouse5 only while Shift is held", function()
     loadKeyGuard()
-    eq(ns.KeyGuard.Conflict(), "BUTTON5", "clash before Fix")
-    ns.KeyGuard.Fix()
-    eq(ns.KeyGuard.Conflict(), nil, "no clash after Fix")
+    eq(ns.KeyGuard.Conflict(1), "BUTTON5", "clash before Fix")
+    ns.KeyGuard.Fix(1)
+    eq(ns.KeyGuard.Conflict(1), nil, "no clash after Fix")
     eq(game.bindings.BUTTON5, "TOGGLEPINGLISTENER", "saved binding kept")
     game.shift = true; fire("MODIFIER_STATE_CHANGED")
     eq(game.bindings.BUTTON5, nil, "lifted while Shift is held")
-    eq(ns.KeyGuard.Guarded(), "TOGGLEPINGLISTENER", "still guarded while lifted")
+    eq(ns.KeyGuard.Guarded(1), "TOGGLEPINGLISTENER", "still guarded while lifted")
     game.shift = false; tick() -- no MODIFIER_STATE_CHANGED: alt-tabbed away, say
     eq(game.bindings.BUTTON5, "TOGGLEPINGLISTENER", "back once Shift is up")
     eq(game.saves, 0, "never saved")
 end)
 
 test("key guard: never lifted mid-ping, in combat, or left lifted in combat", function()
-    loadKeyGuard(); ns.KeyGuard.Fix()
+    loadKeyGuard(); ns.KeyGuard.Fix(1)
     game.down.Button5 = true; game.shift = true; fire("MODIFIER_STATE_CHANGED")
     eq(game.bindings.BUTTON5, "TOGGLEPINGLISTENER", "Mouse5 already held")
     game.down.Button5 = false; game.shift = false; fire("MODIFIER_STATE_CHANGED")
@@ -126,7 +133,7 @@ test("key guard: never lifted mid-ping, in combat, or left lifted in combat", fu
 end)
 
 test("key guard: a save while lifted is repaired", function()
-    loadKeyGuard(); ns.KeyGuard.Fix()
+    loadKeyGuard(); ns.KeyGuard.Fix(1)
     game.shift = true; fire("MODIFIER_STATE_CHANGED")
     SaveBindings(1) -- something else saves now
     game.shift = false; tick()
@@ -142,7 +149,35 @@ test("key guard: login puts back what an older Fix or a crash took away", functi
     eq(game.bindings.BUTTON5, "TOGGLEPINGLISTENER", "older Fix undone")
     eq(game.saves, 1)
     eq(ns.data.moved, nil)
-    eq(ns.KeyGuard.Guarded(), "TOGGLEPINGLISTENER", "and guarded instead")
+    eq(ns.KeyGuard.Guarded(1), "TOGGLEPINGLISTENER", "and guarded instead")
+    eq(ns.data.guards.BUTTON5, "TOGGLEPINGLISTENER")
+end)
+
+test("key guard: Shift and Ctrl wheels on one plain key", function()
+    loadKeyGuard(); game.bindings["CTRL-BUTTON5"] = "EMOTEWHEEL_OPEN2"
+    eq(ns.KeyGuard.Conflict(2), "BUTTON5"); ns.KeyGuard.Fix(2)
+    eq(ns.KeyGuard.Conflict(1), nil, "same guard covers wheel 1")
+    game.ctrl = true; fire("MODIFIER_STATE_CHANGED"); eq(game.bindings.BUTTON5, nil, "lifted on Ctrl")
+    game.ctrl = false; game.shift = true; tick(); eq(game.bindings.BUTTON5, nil, "kept across Ctrl to Shift")
+    game.shift = false; tick(); eq(game.bindings.BUTTON5, "TOGGLEPINGLISTENER")
+    local ok, shared = ns.KeyGuard.Undo(1); eq(ok, true); eq(shared, true)
+    eq(ns.KeyGuard.Guarded(2), "TOGGLEPINGLISTENER", "wheel 2 still guarded")
+    game.bindings["SHIFT-BUTTON5"] = nil; ok, shared = ns.KeyGuard.Undo(2); eq(shared, false)
+    eq(ns.KeyGuard.Guarded(2), nil)
+end)
+test("key guard: Alt isn't a wheel key, so it doesn't lift", function()
+    loadKeyGuard(); ns.KeyGuard.Fix(1)
+    game.alt = true; fire("MODIFIER_STATE_CHANGED"); eq(game.bindings.BUTTON5, "TOGGLEPINGLISTENER")
+end)
+test("key guard: a wheel's second key is seen", function()
+    loadKeyGuard(); game.bindings["SHIFT-BUTTON5"] = nil
+    game.bindings.F7 = "EMOTEWHEEL_OPEN"; game.bindings["SHIFT-BUTTON5"] = "EMOTEWHEEL_OPEN"
+    eq(ns.KeyGuard.Conflict(1), "BUTTON5")
+end)
+test("key guard: the opening key is the one whose modifiers are held", function()
+    loadKeyGuard(); game.bindings.F7 = "EMOTEWHEEL_OPEN"
+    game.shift = true; eq(ns.KeyGuard.OpeningKey(1), "SHIFT-BUTTON5")
+    game.shift = false; eq(ns.KeyGuard.OpeningKey(1), "F7")
 end)
 
 test("data: old saved format migrates", function()

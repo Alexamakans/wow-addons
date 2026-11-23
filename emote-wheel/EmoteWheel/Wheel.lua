@@ -145,7 +145,7 @@ end
 
 -- Whether the key the wheel is bound to is still held, nil if that can't be told.
 local function keyHeld()
-    return ns.KeyGuard.KeyDown(ns.KeyGuard.BaseKey() or GetBindingKey("EMOTEWHEEL_OPEN"))
+    return ns.KeyGuard.KeyDown(ns.KeyGuard.OpeningKey(1))
 end
 
 local function onKeyUp() end -- set below
@@ -231,7 +231,7 @@ function Wheel:Open()
         UIErrorsFrame:AddMessage("EmoteWheel: no emotes chosen. Type /emotewheel to pick some.", 1, 0.1, 0.1)
         return
     end
-    local clash, _, label = ns.KeyGuard.Conflict()
+    local clash, _, label = ns.KeyGuard.Conflict(1)
     if clash then
         UIErrorsFrame:AddMessage(("EmoteWheel: this key also does %s. Fix it in /emotewheel."):format(label), 1, 0.82, 0)
     end

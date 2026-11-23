@@ -205,7 +205,7 @@ local function create()
     frame.KeyFix:SetSize(70, 20)
     frame.KeyFix:SetScript("OnClick", function(self)
         local ok
-        if self.undo then ok = ns.KeyGuard.Undo() else ok = ns.KeyGuard.Fix() end
+        if self.undo then ok = ns.KeyGuard.Undo(1) else ok = ns.KeyGuard.Fix(1) end
         if not ok then UIErrorsFrame:AddMessage("EmoteWheel: can't change key bindings in combat.", 1, 0.1, 0.1) end
         Editor:Refresh()
     end)
@@ -271,8 +271,8 @@ function Editor:Refresh()
     local text = key and ("Hold |cffffd100%s|r for the wheel."):format(key)
         or "No key yet: bind |cffffd100Emote wheel|r in Options > Keybindings > EmoteWheel."
     local KG, fix = ns.KeyGuard, frame.KeyFix
-    local base, _, label = KG.Conflict()
-    local guarded = KG.Guarded()
+    local base, _, label = KG.Conflict(1)
+    local guarded, plain = KG.Guarded(1)
     fix:Hide()
     if base then
         text = ("|cffff5050%s also does %s (%s).|r"):format(key, label, KG.KeyText(base))
@@ -285,7 +285,6 @@ function Editor:Refresh()
             KG.KeyText(base), key, key)
         fix:Show()
     elseif guarded then
-        local plain = KG.BaseKey()
         local name = _G["BINDING_NAME_" .. guarded] or guarded
         text = ("%s: wheel. %s: %s."):format(key, KG.KeyText(plain), name)
         fix.undo = true
