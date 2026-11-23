@@ -8,7 +8,7 @@ Symlinked into `_forever_/Interface/AddOns/ItemTags`; restart the client after a
 
 ## Still to check in game
 
-- Blocked action, seen once (2026-11-22) and not since: out of combat and not tagging, right-clicking an untagged bag item (Riverglades Marsh Gas) gave ItemTags' "blocked from an action" message. The action wasn't recorded. Code review found no global writes and no Blizzard state written from ItemTags code on the right-click path (`C_Container.UseContainerItem`). If it comes back, read `Logs/taint.log` (`/console taintLog 1`, reproduce, `/reload`).
+- Blocked right-click fixed (2026-11-23): right-clicking an item in bags 1-4 after opening all bags (B, a vendor, the bank) no longer says ItemTags was blocked. Cause, from `Logs/taint.log`: ItemTags' `HookScript("OnShow")` on the bag frames tainted Blizzard's open-all-bags code, so the bags opened after the backpack stored tainted `bagID`s and `UseContainerItem` was blocked. Also check: the tag button still appears on both bag layouts, and closing the bags (combined or separate) stops tagging.
 - The tinted quest border: colours read clearly (desaturating the gold texture may darken them, blue especially), it lines up on bag and bank slots, and a tagged quest item still looks fine.
 - Bank (2026-11-22, from UI source only): borders show on bank slots, follow tag changes and switching bank tabs; with the bags open, tagging works on bank slots and doesn't pick items up.
 - While tagging, the covers catch both left and right clicks (nothing is picked up, used or sold) and hovering still shows the tooltip.

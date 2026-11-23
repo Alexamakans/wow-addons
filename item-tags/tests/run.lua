@@ -143,6 +143,8 @@ local function newRegion()
     function r:SetScript(name, fn) self.scripts[name] = fn end
     function r:GetFrameLevel() return 1 end
     function r:GetParent() return self.parent end
+    function r:SetParent(p) self.parent = p end
+    function r:IsVisible() return self.shown and (self.parent == nil or self.parent:IsVisible()) end
     function r:SetPropagateKeyboardInput(v) self.propagate = v end
     function r:GetPropagateKeyboardInput() return self.propagate end
     function r:EnableKeyboard(v) self.keyboard = v end
@@ -161,10 +163,11 @@ local function newRegion()
     local noop = function() end
     for _, m in ipairs({ "SetAllPoints", "SetFrameLevel", "RegisterForClicks", "SetPropagateMouseMotion",
         "SetSize", "SetFrameStrata", "SetBackdrop", "SetBackdropColor", "SetJustifyH", "GetStringWidth", "SetPoint", "ClearAllPoints", "SetHeight", "SetWidth",
-        "RegisterEvent", "HookScript", "SetBackdropBorderColor", "SetTexture", "SetDesaturated" }) do r[m] = noop end
+        "RegisterEvent", "HookScript", "SetBackdropBorderColor", "SetTexture", "SetDesaturated",
+        "SetTexCoord", "SetPushedTexture", "SetHighlightTexture", "SetupMenu", "GenerateMenu" }) do r[m] = noop end
     return r
 end
-local function setupBags(files)
+local function setupBags(files, prepare)
     game = { combat = false, items = { [1] = 2589 } }
     _G.InCombatLockdown = function() return game.combat end
     _G.C_Timer = { After = function(_, fn) fn() end }
@@ -187,9 +190,10 @@ local function setupBags(files)
         f.parent = parent
         return f
     end
+    if prepare then prepare(frame) end
     load(files, nil)
     ns.BagSlots.Refresh()
-    return button
+    return button, frame
 end
 
 local function borderShown(button)
@@ -256,6 +260,29 @@ test("stopping hides the covers", function()
     ns.Paint:Stop()
     eq(ns.Paint:Brush(), nil)
     eq(button.ItemTagsCover:IsShown(), false)
+end)
+
+test("closing the bag stops tagging, without hooking the bag frame's scripts", function()
+    local callbacks, hooked = {}, {}
+    local _, frame = setupBags({ "Common", "Core", "Tags", "Bags", "Paint" }, function(f)
+        -- Script hooks on Blizzard's bag frames taint the bags Blizzard opens next.
+        f.HookScript = function(_, name) hooked[#hooked + 1] = name end
+        _G.EventRegistry = { RegisterCallback = function(_, event, fn, owner)
+            callbacks[event] = callbacks[event] or {}
+            table.insert(callbacks[event], function(...) fn(owner, ...) end)
+        end }
+        _G.ContainerFrameUtil_GetShownFrameForID = function() return f end
+    end)
+    local function fire(event, ...) for _, fn in ipairs(callbacks[event] or {}) do fn(...) end end
+    eq(#hooked, 0, "no script hooks on bag frames")
+    fire("ContainerFrame.OpenBag", frame)
+    ns.Paint:Start(2)
+    local tick = ns.Paint.label.scripts.OnUpdate
+    tick()
+    eq(ns.Paint:Brush(), 2, "still tagging while the bag is open")
+    frame:Hide() -- the combined bag hides without any event
+    tick()
+    eq(ns.Paint:Brush(), nil, "closing the tag button's bag stops it")
 end)
 
 test("Esc stops tagging and is not passed on; other keys are", function()

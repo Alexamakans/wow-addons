@@ -10,7 +10,6 @@ ns.Paint = Paint
 local brush        -- tag ID, ns.Tags.REMOVE, or nil when not painting
 local dropdown     -- the tag button (a DropdownButton), made once a backpack frame is shown
 local edge         -- the bag frame's edge while painting
-local hookedHide = {}
 
 local function brushColor()
     if brush == ns.Tags.REMOVE then return 1, 1, 1 end
@@ -59,7 +58,12 @@ local function followCursor()
     label:ClearAllPoints()
     label:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale + 14, y / scale - 22)
 end
-label:SetScript("OnUpdate", followCursor)
+-- Runs every frame while painting (the label is shown only then). Painting ends once the
+-- tag button's bag is closed: the combined bag hides without any event to listen to.
+label:SetScript("OnUpdate", function()
+    if dropdown and not dropdown:IsVisible() then Paint:Stop() return end
+    followCursor()
+end)
 
 function Paint:Brush()
     return brush
@@ -215,10 +219,6 @@ local function placeDropdown()
     end
     dropdown:Show()
     updateEdge()
-    if not hookedHide[bagFrame] then
-        hookedHide[bagFrame] = true
-        bagFrame:HookScript("OnHide", function() if brush then Paint:Stop() end end)
-    end
 end
 
 -- After Blizzard lays out the search box on the backpack's frame, narrow it so the tag
@@ -229,6 +229,13 @@ local function shrinkSearch(frame)
     placeDropdown()
 end
 
+-- Never HookScript Blizzard's bag frames: a script hook runs as ItemTags inside
+-- Blizzard's own code, and the taint stays after it returns. Opening all bags shows the
+-- backpack first, so an OnShow hook tainted the bags opened after it: their slots stored
+-- tainted bag IDs, and right-clicking those items was blocked (UseContainerItem). Blizzard
+-- runs EventRegistry callbacks and hooksecurefunc hooks without spreading their taint.
+-- Showing the bag places the tag button through the UpdateSearchBox hook (every bag
+-- open runs it); closing it is noticed by the cursor label's OnUpdate.
 ns.OnLoaded(function()
     ns.BagSlots.OnUpdate(updateCover)
     if EventRegistry then
@@ -238,7 +245,6 @@ ns.OnLoaded(function()
     if ContainerFrameUtil_EnumerateContainerFrames then
         for _, frame in ContainerFrameUtil_EnumerateContainerFrames() do
             if type(frame) ~= "table" then break end -- the offline stub client
-            frame:HookScript("OnShow", placeDropdown)
             if frame.UpdateSearchBox then hooksecurefunc(frame, "UpdateSearchBox", shrinkSearch) end
         end
     end
