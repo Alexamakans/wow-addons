@@ -182,5 +182,21 @@ test("data: character-specific wheels copy, switch and keep", function()
     ns.Data.SetCharacterSpecific(true); eq(ns.Data.Get(1).name, "Mine", "copy kept")
 end)
 
+test("slices: labels and shortening", function()
+    local sns = { Emotes = { Label = function(t) return t end } }
+    assert(loadfile("EmoteWheel/Slices.lua"))("EmoteWheel", sns)
+    local S = sns.Slices
+    eq(S.Short("Well met"), "Well met")
+    eq(S.Short("Well met, traveller."), "Well met, t...")
+    eq(S.Short("Well met traveller", 12), "Well met...", "trailing space trimmed")
+    eq(S.Short("ééééééééééé", 14):find("\195$"), nil, "no half character")
+    eq(S.Label({ chat = "SAY", text = "Well met, traveller.", name = "Greet" }), "Greet")
+    eq(S.Label({ chat = "SAY", text = "Hi", name = "" }), "Hi")
+    eq(S.FullText({ chat = "YELL", text = "For the Alliance!" }), "/yell For the Alliance!")
+    eq(S.Clean("  hi  "), "hi"); eq(S.Clean("   "), nil); eq(#S.Clean(("a"):rep(300)), 255)
+    eq(S.NeedsKeyPress({ chat = "EMOTE", text = "x" }), false)
+    eq(S.NeedsKeyPress({ chat = "SAY", text = "x" }), true)
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)
