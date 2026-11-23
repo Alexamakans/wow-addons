@@ -5,7 +5,7 @@ ns.OnLoaded(function()
     local o = ns.Options
     o:Begin()
     o:Button("Emotes", "Choose", function() ns.Editor:Toggle() end,
-        "Pick the emotes on the wheel and their order (also /emotewheel).")
+        "Pick each wheel's slices (also /emotewheel).")
     o:Slider("scale", "Wheel size", "How big the wheel is.", 0.6, 1.6, 0.05,
         function(v) return ("%d%%"):format(v * 100 + 0.5) end)
     o:Checkbox("tapKeepsOpen", "A quick tap keeps the wheel open",
