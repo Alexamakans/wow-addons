@@ -1,6 +1,15 @@
 <Bindings>
-	<!-- Hold to open the wheel, release over an emote to do it. A quick tap leaves it open for a click. -->
+	<!-- Hold to open a wheel, release over a slice to do it. A quick tap leaves it open for a click. -->
 	<Binding name="EMOTEWHEEL_OPEN" runOnUp="true" category="BINDING_HEADER_EMOTEWHEEL">
-		EmoteWheel_OnKey(keystate);
+		EmoteWheel_OnKey(1, keystate);
+	</Binding>
+	<Binding name="EMOTEWHEEL_OPEN2" runOnUp="true" category="BINDING_HEADER_EMOTEWHEEL">
+		EmoteWheel_OnKey(2, keystate);
+	</Binding>
+	<Binding name="EMOTEWHEEL_OPEN3" runOnUp="true" category="BINDING_HEADER_EMOTEWHEEL">
+		EmoteWheel_OnKey(3, keystate);
+	</Binding>
+	<Binding name="EMOTEWHEEL_OPEN4" runOnUp="true" category="BINDING_HEADER_EMOTEWHEEL">
+		EmoteWheel_OnKey(4, keystate);
 	</Binding>
 </Bindings>

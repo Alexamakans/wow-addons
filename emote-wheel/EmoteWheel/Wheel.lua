@@ -1,7 +1,9 @@
 -- The wheel: opens centred on the cursor while the bound key is held, and does the
--- emote the cursor points at when the key is released. The centre cancels.
--- A quick tap (released in the centre) leaves it open: click an emote, right-click or
--- Esc to close.
+-- slice the cursor points at when the key is released. The centre cancels.
+-- A quick tap (released in the centre) leaves it open: click a slice, right-click or
+-- Esc to close. Each binding slot (EMOTEWHEEL_OPEN..OPEN4) opens its own wheel.
+-- Say and yell only send from a key press or click: when the release is only noticed by
+-- polling the key, the wheel stays open for a click instead.
 -- Background, pointer and close button are the ping wheel's art. The game only has the
 -- ring and highlight for 4 wedges, so those are drawn here for any count.
 local _, ns = ...
@@ -20,9 +22,13 @@ local UL, LL, UR, LR = UPPER_LEFT_VERTEX or 1, LOWER_LEFT_VERTEX or 2, UPPER_RIG
 
 local frame, catcher
 local lines, quads, labels = {}, {}, {}
-local emotes, radii = {}, nil
+local slices, radii = {}, nil
 local selected       -- wedge index under the cursor, nil in the centre
 local openedAt, mode -- mode: "hold" while the key is down, "click" after a tap
+local current        -- the slot whose wheel is open
+local openKey        -- the key it was opened with, watched for the release
+local needsClick     -- the release was polled on a say/yell: waiting for a click
+local HINT = { SAY = "Click to say it", YELL = "Click to yell it" }
 
 local function line(i)
     local l = lines[i]
@@ -78,12 +84,24 @@ local function hideFrom(list, first)
     for i = first, #list do list[i]:Hide() end
 end
 
+-- The selected slice's full line under the wheel, and the click hint in the centre.
+local function drawText()
+    local slice = selected and slices[selected]
+    local full = slice and ns.Slices.FullText(slice)
+    frame.Full:SetText(full or "")
+    frame.Full:SetShown(full ~= nil)
+    local hint = needsClick and slice and ns.Slices.NeedsKeyPress(slice) and HINT[slice.chat]
+    frame.Hint:SetText(hint or "")
+    frame.Hint:SetShown(hint ~= nil)
+end
+
 local function drawHighlight()
-    local n = #emotes
+    local n = #slices
     for i, fs in ipairs(labels) do
         fs:SetFontObject(i == selected and "GameFontNormalLarge" or "GameFontHighlight")
     end
     frame.SelectClose:SetShown(selected == nil)
+    drawText()
     if not selected then
         hideFrom(quads, 1)
         return
@@ -97,13 +115,14 @@ local function drawHighlight()
     hideFrom(quads, parts + 1)
 end
 
--- Rings, dividers and labels for the current emotes.
+-- Rings, dividers and labels for the current slices.
 local function layout()
-    local n = #emotes
+    local n = #slices
     radii = G.Radii(n)
     local size = radii.outer * 2 + 20
     frame:SetSize(size, size)
     frame.Background:SetSize(size * 1.1, size * 1.1)
+    frame.Full:SetWidth(size)
 
     local count = 0
     for _, r in ipairs({ radii.inner, radii.outer }) do
@@ -126,9 +145,9 @@ local function layout()
     end
     hideFrom(lines, count + 1)
 
-    for i, token in ipairs(emotes) do
+    for i, slice in ipairs(slices) do
         local fs = label(i)
-        fs:SetText(ns.Emotes.Label(token))
+        fs:SetText(ns.Slices.Label(slice))
         fs:ClearAllPoints()
         fs:SetPoint("CENTER", frame, "CENTER", G.Point(G.WedgeAngle(i, n), radii.label))
     end
@@ -143,21 +162,22 @@ local function cursorOffset()
     return x / scale - cx, y / scale - cy
 end
 
--- Whether the key the wheel is bound to is still held, nil if that can't be told.
+-- Whether the key the wheel was opened with is still held, nil if that can't be told.
+-- Captured at open: Shift let go first must not make it look for a different key.
 local function keyHeld()
-    return ns.KeyGuard.KeyDown(ns.KeyGuard.OpeningKey(1))
+    return ns.KeyGuard.KeyDown(openKey)
 end
 
-local function onKeyUp() end -- set below
+local function onKeyUp(fromPoll) end -- set below
 
 local function update()
     -- The release can reach another binding (Shift let go first), so watch the key too.
     if mode == "hold" and GetTime() - openedAt > 0.05 and keyHeld() == false then
-        onKeyUp()
+        onKeyUp(true)
     end
     if not frame:IsShown() then return end
     local dx, dy = cursorOffset()
-    local now = G.WedgeAt(dx, dy, #emotes, radii.inner)
+    local now = G.WedgeAt(dx, dy, #slices, radii.inner)
     if dx * dx + dy * dy > radii.inner * radii.inner then
         frame.Pointer:SetRotation(math.atan2(dy, dx))
         frame.Pointer:Show()
@@ -175,9 +195,9 @@ local function close()
 end
 
 local function confirm()
-    local token = selected and emotes[selected]
+    local slice = selected and slices[selected]
     close()
-    if token then ns.Emotes.Perform(token) end
+    if slice then ns.Slices.Perform(slice) end
 end
 
 local function create()
@@ -202,6 +222,15 @@ local function create()
     frame.Close:SetAtlas("Radial_Wheel_Icon_Close", true)
     frame.Close:SetPoint("CENTER")
 
+    frame.Hint = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    frame.Hint:SetPoint("CENTER")
+    frame.Hint:Hide()
+
+    frame.Full = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    frame.Full:SetPoint("TOP", frame, "BOTTOM", 0, -4)
+    frame.Full:SetWordWrap(true)
+    frame.Full:Hide()
+
     -- After a tap: takes clicks anywhere on screen until the wheel closes.
     catcher = CreateFrame("Button", nil, frame)
     catcher:SetFrameStrata("DIALOG")
@@ -212,26 +241,31 @@ local function create()
     end)
 
     frame:SetScript("OnUpdate", update)
-    frame:SetScript("OnHide", function() mode = nil end)
+    frame:SetScript("OnHide", function() mode, current, openKey, needsClick = nil, nil, nil, nil end)
 end
 
 function Wheel:IsShown()
     return frame ~= nil and frame:IsShown()
 end
 
-function Wheel:Open()
-    if not frame then create() end
-    emotes = {}
-    local wheel = ns.Data.Get(1) -- stopgap until Task 4 opens the wheel for the pressed key
-    for i, slice in ipairs(wheel and wheel.slices or {}) do
-        if i > ns.MAX_EMOTES then break end
-        emotes[i] = slice.emote
-    end
-    if #emotes == 0 then
-        UIErrorsFrame:AddMessage("EmoteWheel: no emotes chosen. Type /emotewheel to pick some.", 1, 0.1, 0.1)
+-- Opens wheel n (its binding slot) at the cursor.
+function Wheel:Open(n)
+    local wheel = ns.Data.Get(n)
+    if not wheel then
+        UIErrorsFrame:AddMessage("EmoteWheel: no wheel on this key. Add one in /emotewheel.", 1, 0.1, 0.1)
         return
     end
-    local clash, _, label = ns.KeyGuard.Conflict(1)
+    if not frame then create() end
+    slices = {}
+    for i, slice in ipairs(wheel.slices) do
+        if i > ns.MAX_EMOTES then break end
+        slices[i] = slice
+    end
+    if #slices == 0 then
+        UIErrorsFrame:AddMessage(("EmoteWheel: %s is empty. Add slices in /emotewheel."):format(wheel.name), 1, 0.1, 0.1)
+        return
+    end
+    local clash, _, label = ns.KeyGuard.Conflict(n)
     if clash then
         UIErrorsFrame:AddMessage(("EmoteWheel: this key also does %s. Fix it in /emotewheel."):format(label), 1, 0.82, 0)
     end
@@ -241,17 +275,24 @@ function Wheel:Open()
     local scale = frame:GetEffectiveScale()
     frame:ClearAllPoints()
     frame:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / scale, y / scale)
-    selected = nil
+    selected, needsClick = nil, nil
     drawHighlight()
     catcher:Hide()
     openedAt, mode = GetTime(), "hold"
+    current, openKey = n, ns.KeyGuard.OpeningKey(n)
     frame:Show()
     update()
 end
 
-onKeyUp = function()
+-- fromPoll: the release was noticed by update(), not a key press, so say and yell
+-- can't be sent: wait for a click on them instead.
+onKeyUp = function(fromPoll)
     if mode ~= "hold" then return end
-    if selected then
+    if selected and fromPoll and ns.Slices.NeedsKeyPress(slices[selected]) then
+        mode, needsClick = "click", true
+        catcher:Show()
+        drawText()
+    elseif selected then
         confirm()
     elseif ns.settings.tapKeepsOpen and GetTime() - openedAt < TAP_SECONDS then
         mode = "click"
@@ -261,20 +302,24 @@ onKeyUp = function()
     end
 end
 
--- The key binding (Bindings.xml): down opens, up does the emote under the cursor.
--- A second down or up is ignored.
-function Wheel:OnKey(keystate)
+-- The key bindings (Bindings.xml), n the slot: down opens, up does the slice under the
+-- cursor. Another slot's key opens its wheel instead; a second down or another slot's up
+-- is ignored.
+function Wheel:OnKey(n, keystate)
     if keystate == "down" then
-        if mode == "click" then
+        if mode and n ~= current then
+            close()
+            self:Open(n)
+        elseif mode == "click" then
             confirm() -- pressing the key again picks, as a click does
         elseif mode ~= "hold" then
-            self:Open()
+            self:Open(n)
         end
-    else
-        onKeyUp()
+    elseif n == current then
+        onKeyUp(false)
     end
 end
 
-function EmoteWheel_OnKey(keystate)
-    Wheel:OnKey(keystate)
+function EmoteWheel_OnKey(n, keystate)
+    Wheel:OnKey(n, keystate)
 end
