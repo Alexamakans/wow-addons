@@ -20,7 +20,7 @@ Wheels of emotes and chat lines, like the ping wheel. Hold a key, point at a sli
 
 - **Wheels and keys:** up to 4 named wheels (`ns.MAX_WHEELS`), each on its own binding slot, `EMOTEWHEEL_OPEN` to `EMOTEWHEEL_OPEN4` in `Bindings.xml` (all declared up front, each calling `EmoteWheel_OnKey(slot, keystate)`). Options > Keybindings > **EmoteWheel** lists them. Nothing is bound until you pick keys. The game lists only bindings declared in `Bindings.xml` when the addon loads, so all 4 are always there; labels are set at runtime through `BINDING_NAME_<action>` to `Emote wheel: <name>`, or `Emote wheel: (none) N` for a slot with no wheel.
 - **Editor** (`/emotewheel`, `/ewheel`, or **Choose** in Esc > Options > AddOns > EmoteWheel): a 600x480 window. Wheels are the game's standard tabs hanging below it; **+** adds a wheel (up to 4); **Rename** and **Delete** act on the selected one. Slices are 1 to 16, first at the top, then clockwise. **Character-specific wheels** switches this character to its own set (a copy of the shared one at first); unticking returns to the shared set, and neither is lost. Existing saved data (key, emotes, Fix) is migrated into wheel 1.
-- **Slices** are a game emote or a typed line. **Add line** takes `/e`, `/say` or `/yell`, an optional name (shown on the wheel instead of the text) and text up to 255 bytes. Enter in the text box inserts a new line, saved as a space. Emotes go to your target, as the slash command does. Emotes tagged *animation* make your character move and *voice* ones play a sound.
+- **Slices** are a game emote or a typed line. **Add line** takes `/e`, `/say` or `/yell`, an optional name (shown on the wheel instead of the text) and text up to 255 bytes. Enter in the text box saves (the template's default Enter handler, which inserts a new line, is removed with `UnregisterEventsByEventTable`); pasted new lines are saved as spaces. Emotes go to your target, as the slash command does. Emotes tagged *animation* make your character move and *voice* ones play a sound.
 - **Hold** the key: the wheel opens at the cursor. Release over a slice to do it, or in the centre to cancel.
 - **Tap** the key: the wheel stays open. Click a slice, or right-click or press Esc to close. Turn this off with **A quick tap keeps the wheel open**.
 - **Say and yell** are protected: the game sends them only from a key press (or click). A plain hold-and-release sends directly. If the modifier is let go before the key, the release is only seen by polling, so the wheel stays open with "Click to say it" / "Click to yell it" in the centre; a click, or pressing the key again, sends it.
@@ -51,6 +51,7 @@ From the design's "To check in game":
 Also:
 
 - Esc with the Add line form open closes only the form, not the editor.
+- Enter in the line text box saves the line and adds no new line; with the box empty it does nothing.
 - Layout with a 24-character wheel name and several long tab names.
 - The centre hint is drawn under the close icon and may be hard to read.
 - A plain hold-and-release over a /say slice sends directly every time.

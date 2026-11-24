@@ -197,6 +197,11 @@ local function createForm(parent)
     form.Full:Hide()
 
     form.Text:RegisterCallback("OnTextChanged", updateSave, form)
+    -- Enter saves (when Save could) instead of the template's default new line.
+    form.Text:UnregisterEventsByEventTable({ OnEnterPressed = true })
+    form.Text:RegisterCallback("OnEnterPressed", function()
+        if form.Save:IsEnabled() then saveForm() end
+    end, form)
     form.Text:RegisterCallback("OnEscapePressed", closeForm, form)
 end
 
