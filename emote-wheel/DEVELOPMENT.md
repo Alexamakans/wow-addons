@@ -37,21 +37,20 @@ The background, pointer and close button use the ping wheel's art. The game only
 - `BINDING_NAME_*` globals set at runtime for the key labels (see above). `PanelTemplates_TabResize` and `PanelTemplates_DeselectTab` for the tabs.
 - See `docs/forever-notes.md` for how each was verified.
 
+## Verified in game (2026-11-24)
+
+- A wheel on Ctrl+<ping key> opens without a ping out of combat; plain Mouse5 and unit-frame pings still work. In combat it also pings, as designed.
+- `/say` and `/yell` lines send outdoors from a hold and release; `/e` lines send (`SendChatMessage` with `EMOTE` works from addon code).
+- Letting go of the modifier first, then the key: releasing the key still sends the line (the click hint was not needed in that test).
+- Keybindings labels change on rename.
+- Existing key, emotes and Fix carried over.
+- Enter in the line text box saves the line.
+
 ## Not yet tested in game
 
-From the design's "To check in game":
-
-- Plain Mouse5 and unit-frame pings still work with a wheel on Ctrl+Mouse5. (Verified 2026-11-24: Ctrl+<ping key> opens its wheel without a ping out of combat; in combat it also pings, as designed.)
-- `/say` and `/yell` from a key release send outdoors; the release-poll path falls back to a click and the click sends.
-- `SendChatMessage` with `EMOTE` works from addon code; behaviour in instances.
+- `/say`, `/yell` and `/e` in instances.
+- The click fallback itself ("Click to say it"), if the key release ever fails to reach the wheel.
 - The per-character toggle survives a relog on both characters.
-- Keybindings labels change on rename (with the Settings window open and after reopening).
-- Existing users: key, emotes and Fix carried over.
-
-Also:
-
 - Esc with the Add line form open closes only the form, not the editor.
 - Layout with a 24-character wheel name and several long tab names.
-- The centre hint is drawn under the close icon and may be hard to read.
-- A plain hold-and-release over a /say slice sends directly every time.
 - Earlier unverified assumptions (vertex offsets, background size) are listed in the project notes.
