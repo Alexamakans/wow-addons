@@ -176,7 +176,10 @@ local function setupBags(files, prepare)
     _G.UIParent.GetEffectiveScale = function() return 1 end
     _G.C_Container = { GetContainerItemID = function(_, slot) return game.items[slot] end }
     _G.hooksecurefunc = function(t, name, fn) local o = t[name]; t[name] = function(...) o(...); fn(...) end end
-    _G.EventRegistry, _G.TooltipDataProcessor, _G.ContainerFrameUtil_GetShownFrameForID = nil, nil, nil
+    _G.EventRegistry, _G.TooltipDataProcessor = nil, nil
+    -- Calling these first taints every bag open after (they cache a frame list).
+    _G.ContainerFrameUtil_GetShownFrameForID = function() error("taints the bags") end
+    _G.ContainerFrameUtil_EnumerateContainerFrames = function() error("taints the bags") end
     local button = newRegion()
     button.GetBagID = function() return 0 end
     button.GetID = function() return 1 end
@@ -184,7 +187,8 @@ local function setupBags(files, prepare)
     local frame = newRegion()
     frame.UpdateItems = function() end
     frame.EnumerateValidItems = function() return ipairs({ button }) end
-    _G.ContainerFrameUtil_EnumerateContainerFrames = function() return ipairs({ frame }) end
+    frame.MatchesBagID = function(_, id) return id == 0 end
+    _G.ContainerFrameContainer = { ContainerFrames = { frame } }
     _G.CreateFrame = function(_, _, parent)
         local f = newRegion()
         f.parent = parent
@@ -271,7 +275,6 @@ test("closing the bag stops tagging, without hooking the bag frame's scripts", f
             callbacks[event] = callbacks[event] or {}
             table.insert(callbacks[event], function(...) fn(owner, ...) end)
         end }
-        _G.ContainerFrameUtil_GetShownFrameForID = function() return f end
     end)
     local function fire(event, ...) for _, fn in ipairs(callbacks[event] or {}) do fn(...) end end
     eq(#hooked, 0, "no script hooks on bag frames")

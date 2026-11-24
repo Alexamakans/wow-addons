@@ -194,8 +194,7 @@ end
 -- the separate backpack, left of Blizzard's sort button; the search box is narrowed to
 -- make room (Blizzard sets its width each time it lays the bag out, see shrinkSearch).
 local function placeDropdown()
-    if not ContainerFrameUtil_GetShownFrameForID then return end
-    local bagFrame = ContainerFrameUtil_GetShownFrameForID(0)
+    local bagFrame = ns.BagSlots.ShownFrameFor(0)
     if not bagFrame then return end
     if not dropdown then
         dropdown = makeButton(bagFrame)
@@ -242,11 +241,9 @@ ns.OnLoaded(function()
         EventRegistry:RegisterCallback("ContainerFrame.OpenBag", placeDropdown, Paint)
         EventRegistry:RegisterCallback("ContainerFrame.OpenAllBags", placeDropdown, Paint)
     end
-    if ContainerFrameUtil_EnumerateContainerFrames then
-        for _, frame in ContainerFrameUtil_EnumerateContainerFrames() do
-            if type(frame) ~= "table" then break end -- the offline stub client
-            if frame.UpdateSearchBox then hooksecurefunc(frame, "UpdateSearchBox", shrinkSearch) end
-        end
+    for _, frame in ipairs(ns.BagSlots.Frames()) do
+        if type(frame) ~= "table" then break end -- the offline stub client
+        if frame.UpdateSearchBox then hooksecurefunc(frame, "UpdateSearchBox", shrinkSearch) end
     end
     ns.Tags:OnChange(function()
         if brush and brush ~= ns.Tags.REMOVE and not ns.Tags:Get(brush) then Paint:Stop() end

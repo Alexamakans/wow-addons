@@ -151,17 +151,36 @@ local function updateBagFrame(frame)
     for _, button in frame:EnumerateValidItems() do visitBagButton(button) end
 end
 
--- Hooks bag frames not seen before (the set changes when combined bags are switched),
--- then runs every callback over every shown bag and bank button.
+-- Blizzard's bag frames (the combined bag first, shown or not), read straight from the
+-- frames. Never call ContainerFrameUtil_EnumerateContainerFrames, _EnumerateBagFrames or
+-- _GetShownFrameForID: they build a cached frame list on their first call, and when an
+-- addon's call builds it, every bag open reads the tainted list. The bank opens the bags
+-- before it picks its tab, so its bank type was then set tainted and right-clicking bag
+-- items at the bank was blocked (UseContainerItem).
+function BagSlots.Frames()
+    local frames = {}
+    if ContainerFrameCombinedBags then frames[1] = ContainerFrameCombinedBags end
+    local list = ContainerFrameContainer and ContainerFrameContainer.ContainerFrames
+    for _, frame in ipairs(list or {}) do frames[#frames + 1] = frame end
+    return frames
+end
+
+-- The shown bag frame holding bag bagID (0 is the backpack), or nil.
+function BagSlots.ShownFrameFor(bagID)
+    for _, frame in ipairs(BagSlots.Frames()) do
+        if frame:IsShown() and frame.MatchesBagID and frame:MatchesBagID(bagID) then return frame end
+    end
+end
+
+-- Hooks bag frames not seen before, then runs every callback over every shown bag and
+-- bank button.
 function BagSlots.Refresh()
-    if ContainerFrameUtil_EnumerateContainerFrames then
-        for _, frame in ContainerFrameUtil_EnumerateContainerFrames() do
-            if not hookedBagFrames[frame] then
-                hookedBagFrames[frame] = true
-                hooksecurefunc(frame, "UpdateItems", updateBagFrame)
-            end
+    for _, frame in ipairs(BagSlots.Frames()) do
+        if not hookedBagFrames[frame] and frame.UpdateItems then
+            hookedBagFrames[frame] = true
+            hooksecurefunc(frame, "UpdateItems", updateBagFrame)
         end
-        for _, frame in ContainerFrameUtil_EnumerateContainerFrames() do updateBagFrame(frame) end
+        updateBagFrame(frame)
     end
     if BankPanel and BankPanel.EnumerateValidItems and BankPanel:IsShown() then
         for button in BankPanel:EnumerateValidItems() do visitBagButton(button) end

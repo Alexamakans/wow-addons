@@ -112,7 +112,8 @@ local function setupBags()
     local frame = newRegion()
     frame.UpdateItems = function() end
     frame.EnumerateValidItems = function() return ipairs({ button }) end
-    _G.ContainerFrameUtil_EnumerateContainerFrames = function() return ipairs({ frame }) end
+    _G.ContainerFrameUtil_EnumerateContainerFrames = function() error("taints the bags") end
+    _G.ContainerFrameContainer = { ContainerFrames = { frame } }
     ns = {}
     for _, file in ipairs({ "Common", "Core", "Locks", "Bags" }) do
         assert(loadfile("ItemLock/" .. file .. ".lua"))("ItemLock", ns)

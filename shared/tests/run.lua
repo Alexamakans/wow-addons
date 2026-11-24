@@ -419,7 +419,11 @@ test("bag slots: OnUpdate runs on Refresh and on the frame's UpdateItems", funct
     local button = { GetBagID = function() return 0 end, GetID = function() return 1 end }
     local frame = { UpdateItems = function() end, IsShown = function() return true end,
         EnumerateValidItems = function() return ipairs({ button }) end }
-    env.ContainerFrameUtil_EnumerateContainerFrames = function() return ipairs({ frame }) end
+    -- Blizzard's enumerators cache a frame list on first call: an addon calling them first
+    -- taints every bag open after (and the bank, which opens the bags).
+    env.ContainerFrameUtil_EnumerateContainerFrames = function() error("taints the bags") end
+    env.ContainerFrameUtil_GetShownFrameForID = function() error("taints the bags") end
+    env.ContainerFrameContainer, env.ContainerFrameCombinedBags = { ContainerFrames = { frame } }, false
     env.BankPanel, env.BankPanelItemButtonMixin = false, false -- no bank here
     env.C_Container = { GetContainerItemID = function(bag, slot) return bag == 0 and slot == 1 and 2589 or nil end }
     local seen = 0
@@ -435,12 +439,15 @@ test("bag slots: OnUpdate runs on Refresh and on the frame's UpdateItems", funct
     ns.BagSlots.Each(function() each = each + 1 end)
     eq(each, 1, "Each")
     eq(ns.BagSlots.ItemID(button), 2589)
+    frame.MatchesBagID = function(_, id) return id == 0 end
+    eq(ns.BagSlots.ShownFrameFor(0), frame, "shown frame for the backpack")
+    eq(ns.BagSlots.ShownFrameFor(3), nil)
 end)
 
 test("bag slots: bank item buttons are included", function()
     local ns, env = common("Demo", {})
     env.hooksecurefunc = function(t, name, fn) local o = t[name]; t[name] = function(...) o(...); fn(...) end end
-    env.ContainerFrameUtil_EnumerateContainerFrames = function() return ipairs({}) end
+    env.ContainerFrameContainer, env.ContainerFrameCombinedBags = { ContainerFrames = {} }, false
     env.C_Container = { GetContainerItemID = function(bag, slot) return bag == 6 and slot == 3 and 4306 or nil end }
     env.BankPanelItemButtonMixin = { Refresh = function() end }
     local bankButton = { GetBankTabID = function() return 6 end, GetContainerSlotID = function() return 3 end }
