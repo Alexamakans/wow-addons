@@ -41,7 +41,7 @@ The background, pointer and close button use the ping wheel's art. The game only
 
 From the design's "To check in game":
 
-- Ctrl+Mouse5 opens wheel 2 without a ping; plain Mouse5 and unit-frame pings still work.
+- Plain Mouse5 and unit-frame pings still work with a wheel on Ctrl+Mouse5. (Verified 2026-11-24: Ctrl+<ping key> opens its wheel without a ping out of combat; in combat it also pings, as designed.)
 - `/say` and `/yell` from a key release send outdoors; the release-poll path falls back to a click and the click sends.
 - `SendChatMessage` with `EMOTE` works from addon code; behaviour in instances.
 - The per-character toggle survives a relog on both characters.
@@ -51,7 +51,6 @@ From the design's "To check in game":
 Also:
 
 - Esc with the Add line form open closes only the form, not the editor.
-- Enter in the line text box saves the line and adds no new line; with the box empty it does nothing.
 - Layout with a 24-character wheel name and several long tab names.
 - The centre hint is drawn under the close icon and may be hard to read.
 - A plain hold-and-release over a /say slice sends directly every time.
