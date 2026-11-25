@@ -69,8 +69,9 @@ function Provider:RefreshAllData()
     for _, node in ipairs(ns.data.nodes[faction]) do
         if node.confirmed or showUnconfirmed then
             local _, pos = C_Map.GetMapPosFromWorldPos(node.instance, CreateVector2D(node.px, node.py), mapID)
-            local x, y = pos and pos:GetXY()
-            if x and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
+            local x, y
+            if pos then x, y = pos:GetXY() end -- not "pos and pos:GetXY()": that keeps only x
+            if x and y and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
                 self:GetMap():AcquirePin(TEMPLATE, node, faction):SetPosition(x, y)
             end
         end
