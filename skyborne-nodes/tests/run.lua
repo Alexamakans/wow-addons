@@ -22,6 +22,8 @@ for _, f in ipairs({ "Core", "Geometry", "Store", "Learn" }) do
     if chunk then chunk("SkyborneNodes", ns) end
 end
 
+local Geo = ns.Geo
+
 -- Geometry -----------------------------------------------------------------------
 
 test("one circle gives its centre", function()
@@ -42,6 +44,107 @@ end)
 test("small circle inside a big one", function()
     local x, y = ns.Geo.Best({ { 0, 0, 80 }, { 40, 0, 30 } })
     near(x, 40, 2); near(y, 0, 2)
+end)
+
+-- Store --------------------------------------------------------------------------
+
+local Store = ns.Store
+local function fresh() return Store.Init({}) end
+local function hover(x, y, inst) return { instance = inst or 0, x = x, y = y, kind = "hover", t = 0 } end
+local function racial(x, y) return { instance = 0, x = x, y = y, kind = "racial", t = 0 } end
+local function count(d, f) return #d.nodes[f or "Horde"] end
+
+test("first observation makes a node", function()
+    local d = fresh()
+    local node, added = Store.Add(d, "Horde", hover(10, 20), 80)
+    eq(added, true); eq(count(d), 1)
+    near(node.px, 10, 1); near(node.py, 20, 1)
+    eq(node.confirmed, false)
+end)
+
+test("hovers from two sides merge", function()
+    local d = fresh()
+    Store.Add(d, "Horde", hover(0, 0), 80)
+    local node = Store.Add(d, "Horde", hover(120, 0), 80)
+    eq(count(d), 1); near(node.px, 60, 2)
+end)
+
+test("far hovers make two nodes", function()
+    local d = fresh()
+    Store.Add(d, "Horde", hover(0, 0), 80)
+    Store.Add(d, "Horde", hover(200, 0), 80)
+    eq(count(d), 2)
+end)
+
+test("repeat hover within 10 yd is ignored", function()
+    local d = fresh()
+    Store.Add(d, "Horde", hover(0, 0), 80)
+    local node, added = Store.Add(d, "Horde", hover(5, 0), 80)
+    eq(added, false); eq(#node.obs, 1); eq(count(d), 1)
+end)
+
+test("racial confirms and pins tight", function()
+    local d = fresh()
+    Store.Add(d, "Horde", hover(0, 0), 80)
+    Store.Add(d, "Horde", hover(120, 0), 80)
+    local node = Store.Add(d, "Horde", racial(60, 10), 80)
+    eq(count(d), 1); eq(node.confirmed, true)
+    if Geo.Dist(node.px, node.py, 60, 10) > 30 then error("pin outside the racial circle") end
+    eq(#d.samples, 2)
+end)
+
+test("hover prefers the confirmed node", function()
+    local d = fresh()
+    local confirmed = Store.Add(d, "Horde", racial(0, 0), 80)
+    Store.Add(d, "Horde", hover(115, 0), 80) -- too far to fit the confirmed one
+    local node = Store.Add(d, "Horde", hover(45, 0), 80)
+    eq(node, confirmed)
+end)
+
+test("another instance never matches", function()
+    local d = fresh()
+    Store.Add(d, "Horde", hover(0, 0, 0), 80)
+    Store.Add(d, "Horde", hover(0, 0, 1), 80)
+    eq(count(d), 2)
+end)
+
+test("observation cap keeps the racial", function()
+    local d = fresh()
+    local node = Store.Add(d, "Horde", racial(0, 0), 80)
+    for i = 1, 25 do
+        local a = i * 2 * math.pi / 25
+        Store.Add(d, "Horde", hover(50 * math.cos(a), 50 * math.sin(a)), 80)
+    end
+    eq(count(d), 1); eq(#node.obs, 20)
+    local racials = 0
+    for _, o in ipairs(node.obs) do if o.kind == "racial" then racials = racials + 1 end end
+    eq(racials, 1)
+end)
+
+test("hover range: default until 5 samples, then max + 10, clamped", function()
+    local d = fresh()
+    d.samples = { 20, 30, 40, 50 }
+    eq(Store.Range(d, 80), 80)
+    d.samples[5] = 60
+    eq(Store.Range(d, 80), 70)
+    d.samples = { 10, 10, 10, 10, 10 }
+    eq(Store.Range(d, 80), 40)
+    d.samples[6] = 300
+    eq(Store.Range(d, 80), 150)
+end)
+
+test("no nodes: nothing matches", function()
+    local d = fresh()
+    eq(Store.Match(d, "Alliance", hover(0, 0), 80), nil)
+end)
+
+test("forget removes the node", function()
+    local d = fresh()
+    local node = Store.Add(d, "Horde", hover(0, 0), 80)
+    Store.Add(d, "Horde", hover(500, 0), 80)
+    Store.Forget(d, "Horde", node)
+    eq(count(d), 1)
+    eq(d.nodes.Horde[1] ~= node, true)
 end)
 
 realPrint(("%d passed, %d failed"):format(passed, failed))
