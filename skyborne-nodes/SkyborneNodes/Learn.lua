@@ -70,9 +70,16 @@ end
 
 local lastText
 
+-- The mouse is over the 3D world, not a frame. Leaves out tooltips naming a node
+-- elsewhere: our own map pins, and the "Elemental Convergence" nearby buff (1271953).
+local function overWorld()
+    local foci = GetMouseFoci()
+    return foci ~= nil and foci[1] == WorldFrame
+end
+
 local function poll()
     local faction = Learn.Active()
-    if not faction or not GameTooltip:IsShown() or Minimap:IsMouseOver()
+    if not faction or not GameTooltip:IsShown() or not overWorld()
         or UnitExists("mouseover") then
         lastText = nil
         return
