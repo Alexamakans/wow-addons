@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: SkyborneNodes
+## Notes: Learns Skyborne leylines (Alliance) and elemental convergences (Horde) and pins them on the zone maps.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: SkyborneNodesSettings, SkyborneNodesData
+
+Common.lua
+Core.lua
+Geometry.lua
+Store.lua
+Learn.lua
+Pins.lua
+Pins.xml
+Options.lua
+Commands.lua
