@@ -1,4 +1,6 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <!-- No scripts: the map canvas calls OnLoad and sets OnEnter/OnLeave/OnMouseUp itself,
+         and asserts a new pin has no OnEnter/OnLeave of its own. -->
     <Frame name="SkyborneNodesPinTemplate" mixin="SkyborneNodesPinMixin" virtual="true" enableMouse="true">
         <Size x="20" y="20"/>
         <Layers>
@@ -6,11 +8,5 @@
                 <Texture parentKey="Icon" setAllPoints="true"/>
             </Layer>
         </Layers>
-        <Scripts>
-            <OnLoad method="OnLoad"/>
-            <OnEnter method="OnMouseEnter"/>
-            <OnLeave method="OnMouseLeave"/>
-            <OnMouseUp method="OnMouseUp"/>
-        </Scripts>
     </Frame>
 </Ui>

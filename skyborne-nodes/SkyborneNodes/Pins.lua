@@ -42,7 +42,13 @@ function SkyborneNodesPinMixin:OnMouseLeave()
     GameTooltip:Hide()
 end
 
-function SkyborneNodesPinMixin:OnMouseUp(button)
+-- Keep right-clicks (the map passes them through to zoom out by default) for the menu.
+function SkyborneNodesPinMixin:ShouldMouseButtonBePassthrough()
+    return false
+end
+
+-- The map calls this when a click is released over the pin.
+function SkyborneNodesPinMixin:OnClick(button)
     if button ~= "RightButton" then return end
     local node, faction = self.node, self.faction
     MenuUtil.CreateContextMenu(self, function(_, root)
