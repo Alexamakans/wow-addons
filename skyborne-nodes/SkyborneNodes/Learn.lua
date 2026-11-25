@@ -72,9 +72,11 @@ local lastText
 
 -- The mouse is over the 3D world, not a frame. Leaves out tooltips naming a node
 -- elsewhere: our own map pins, and the "Elemental Convergence" nearby buff (1271953).
+-- Over the world Forever reports no mouse focus at all (seen 2026-11-25), not WorldFrame.
 local function overWorld()
     local foci = GetMouseFoci()
-    return foci ~= nil and foci[1] == WorldFrame
+    local f = foci and foci[1]
+    return f == nil or f == WorldFrame
 end
 
 local function poll()
