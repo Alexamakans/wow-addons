@@ -16,7 +16,7 @@ local function near(got, want, within, msg)
     end
 end
 
-local ns = { OnLoaded = function() end }
+local ns = { OnLoaded = function() end, On = function() end }
 for _, f in ipairs({ "Core", "Geometry", "Store", "Learn" }) do
     local chunk = loadfile("SkyborneNodes/" .. f .. ".lua")
     if chunk then chunk("SkyborneNodes", ns) end
@@ -145,6 +145,18 @@ test("forget removes the node", function()
     Store.Forget(d, "Horde", node)
     eq(count(d), 1)
     eq(d.nodes.Horde[1] ~= node, true)
+end)
+
+-- Racial buff check ----------------------------------------------------------------
+
+test("a fresh, long buff counts", function()
+    eq(ns.Learn.BuffFresh({ duration = 3600, expirationTime = 1000 + 3600 }, 1000), true)
+end)
+test("a short buff doesn't", function()
+    eq(ns.Learn.BuffFresh({ duration = 5, expirationTime = 1005 }, 1000), false)
+end)
+test("an old buff doesn't", function()
+    eq(ns.Learn.BuffFresh({ duration = 3600, expirationTime = 900 + 3600 }, 1000), false)
 end)
 
 realPrint(("%d passed, %d failed"):format(passed, failed))
