@@ -12,6 +12,19 @@ local TABS = { { key = "account", label = "Account" }, { key = "character", labe
 
 local frame, editor, picker
 local viewing -- the character whose note the Character tab shows (a Store key)
+local ctrlBackspace -- { text, cursor } while Ctrl+Backspace is down; see create()
+-- Set when the window opens and takes the keyboard: the text and cursor then. A key that
+-- runs /notes from a macro also reaches the text field as typing; the field never saw
+-- that key go down, so typing before any key of its own is undone.
+local opening
+
+-- Shows the window, if hidden, and starts typing in it.
+local function focus()
+    frame:Show()
+    editor:SetFocus()
+    local box = editor:GetEditBox()
+    opening = { text = box:GetText(), cursor = box:GetCursorPosition() }
+end
 
 local function showNote()
     local data = ns.data
@@ -77,9 +90,40 @@ local function create()
     editor = CreateFrame("Frame", nil, frame.Inset, "ScrollingEditBoxTemplate")
     editor:SetPoint("TOPLEFT", 8, -6)
     editor:SetPoint("BOTTOMRIGHT", -24, 6)
+    -- The client changes the text between a key's OnKeyDown and OnKeyUp (Blizzard's
+    -- AutoComplete relies on it), so ctrlBackspace, the text and cursor when Ctrl+Backspace
+    -- went down, is there when its deletion arrives. Any key of the field's own ends
+    -- `opening`.
+    local box = editor:GetEditBox()
+    box:RegisterCallback("OnKeyDown", function(_, _, key)
+        opening = nil
+        ctrlBackspace = key == "BACKSPACE" and IsControlKeyDown()
+            and { text = box:GetText(), cursor = box:GetCursorPosition() } or nil
+    end, frame)
+    box:HookScript("OnKeyUp", function(_, key)
+        opening = nil
+        if key == "BACKSPACE" then ctrlBackspace = nil end
+    end)
+
     -- Switching tabs sets the text too, but not as typing, so it isn't saved back.
     editor:RegisterCallback("OnTextChanged", function(_, editBox, userChanged)
         if not userChanged then return end
+        if opening then
+            -- Typed by the key that opened the window (a macro running /notes): the box
+            -- has seen no key of its own yet, so put the text back.
+            editBox:SetText(opening.text)
+            editBox:SetCursorPosition(opening.cursor)
+            return
+        end
+        if ctrlBackspace then
+            local text, cursor = ns.Edit.KeepLines(ctrlBackspace.text, ctrlBackspace.cursor, editBox:GetText())
+            if text then
+                editBox:SetText(text)
+                editBox:SetCursorPosition(cursor)
+            end
+            -- Held down, the key repeats from here.
+            ctrlBackspace = { text = editBox:GetText(), cursor = editBox:GetCursorPosition() }
+        end
         if ns.settings.tab == "account" then
             ns.data.text = editBox:GetText()
         else
@@ -133,8 +177,7 @@ function Window:Toggle()
     if frame:IsShown() then
         frame:Hide()
     else
-        frame:Show()
-        editor:SetFocus()
+        focus()
     end
 end
 
@@ -145,6 +188,5 @@ function Window:Open(key)
     for id, t in ipairs(TABS) do
         if t.key == key then selectTab(id) end
     end
-    frame:Show()
-    editor:SetFocus()
+    focus()
 end

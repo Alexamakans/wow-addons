@@ -8,6 +8,7 @@
 
 Common.lua
 Store.lua
+Edit.lua
 Core.lua
 Window.lua
 Options.lua

@@ -40,5 +40,37 @@ test("store: the old per-character note moves in once", function()
     eq(data.text, "account")
 end)
 
+
+assert(loadfile("Notes/Edit.lua"))("Notes", ns)
+local Edit = ns.Edit
+
+-- The client's own Ctrl+Backspace, as seen by OnTextChanged: before, cursor before, after.
+test("ctrl+backspace: a deleted newline is put back with the line above it", function()
+    local text, cursor = Edit.KeepLines("first line\nsecond", 17, "first ")
+    eq(text, "first line\n")
+    eq(cursor, 11)
+end)
+
+test("ctrl+backspace at the start of a line deletes only the line break", function()
+    local text, cursor = Edit.KeepLines("one two\nthree", 8, "one three")
+    eq(text, "one twothree")
+    eq(cursor, 7)
+end)
+
+test("ctrl+backspace: spaces after a line break go, the break stays", function()
+    local text, cursor = Edit.KeepLines("a\n\n   x", 6, "a\nx")
+    eq(text, "a\n\nx")
+    eq(cursor, 3)
+end)
+
+test("ctrl+backspace within a line is left alone", function()
+    eq(Edit.KeepLines("one\ntwo three", 13, "one\ntwo "), nil)
+end)
+
+test("a deletion that doesn't end at the cursor is left alone", function()
+    eq(Edit.KeepLines("ab\ncd", 0, "d"), nil, "a selection deleted ahead of the cursor")
+    eq(Edit.KeepLines("ab\ncd", 5, "abcdx"), nil, "not a deletion")
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

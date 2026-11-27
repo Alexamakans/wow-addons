@@ -30,5 +30,12 @@ Tabs under the window switch between them. The window opens on whichever tab you
 - Notes are saved as you type. The game writes them to disk when you log out or `/reload`, so a client crash loses what was typed since then.
 - Drag the title to move the window, and the corner grip to resize it. Both are remembered.
 - Esc stops typing; Esc again closes the window.
+- Ctrl+Backspace deletes back to the start of the word but stops at a line break; at the start of a line it deletes only the line break. The client's own Ctrl+Backspace runs on across line breaks, so `Window.lua` undoes the part of its deletion before the last line break (`Edit.KeepLines`).
+- Opening the window with a key (a macro running `/notes`, or the key binding) doesn't type that key into the note. The client also delivers the key to the text field once it has focus. Until the field sees a key go down or up itself, typed text is put back.
 
 All notes are saved for the whole account, which is what lets one character read another's. A character's note from the first version (kept only on that character) moves in the first time you log in on it.
+
+## Not yet checked in game
+
+- Ctrl+Backspace across a line break (`Edit.KeepLines`), including holding it down. It assumes `GetCursorPosition` counts bytes (a mismatch makes the fix do nothing, never delete more) and that the client changes the text between the edit box's `OnKeyDown` and `OnKeyUp`, as Blizzard's AutoComplete relies on.
+- A macro running `/notes` no longer types its key. Ctrl+Backspace with a selection that crosses a line break, the selection ending at the cursor, would also be trimmed back to the line break.
