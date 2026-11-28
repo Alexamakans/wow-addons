@@ -4,6 +4,10 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
+## Version 11 (2026-11-28)
+
+- **RangeTint**: the icon turns red at the same moment as the keybind, instead of a moment later. Also tints the buttons of Bartender4 and other bar addons built on LibActionButton-1.0.
+
 ## Version 10 (2026-11-28)
 
 - **SkyborneNodes** (new): for Skyborne characters, puts leylines (Alliance) and elemental convergences (Horde) on the zone maps. It learns them as you play: hovering a node marks it as seen nearby (a dimmed pin), and Read Leyline or Skysight confirms it. Right-click a pin to forget it (`/skyborne`).
