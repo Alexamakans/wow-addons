@@ -4,6 +4,13 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
+## Version 10 (2026-11-28)
+
+- **SkyborneNodes** (new): for Skyborne characters, puts leylines (Alliance) and elemental convergences (Horde) on the zone maps. It learns them as you play: hovering a node marks it as seen nearby (a dimmed pin), and Read Leyline or Skysight confirms it. Right-click a pin to forget it (`/skyborne`).
+- **EmoteWheel**: up to 4 wheels, each with its own key (Shift or Ctrl). A slice can now be a `/e`, `/say` or `/yell` line as well as an emote. A character can have its own wheels instead of the shared ones.
+- **ItemTags**, **ItemLock**: fixed right-clicking bag items being blocked (at the bank, too) after ItemTags was loaded.
+- **Notes**: Ctrl+Backspace stops at a line break instead of deleting across lines. Opening the window from a key or macro no longer types that key into the note.
+
 ## Version 9 (2026-11-22)
 
 - **ItemTags** (new): tag items with a plan (Crafting, Vendor, AH, or your own tags) and they get a border in the tag's colour in your bags and bank. Click the note button beside the bag sort button, pick a tag and click items to tag them. Tags can be renamed, recoloured, added and deleted (`/itemtags`).
