@@ -21,3 +21,8 @@ The addon that turns an action button's icon red while your target is out of tha
 - Actions without a range, like self-buffs, are never tinted.
 - Red wins over the game's grey (unusable) and blue (no mana). Back in range, the game's colour returns.
 - Covers the main bar, the extra bars and stance/form bars, not the pet bar.
+- The tint follows the same event as the red keybind (`ACTION_RANGE_CHECK_UPDATE`), so both change together; between events it polls `C_ActionBar.IsActionInRange` five times a second. A slot's saved event answer is dropped when its range check is turned off (button swapped to another slot) or the slot changes.
+
+## Not yet checked in game
+
+- That the icon now turns red at the same moment as the keybind.

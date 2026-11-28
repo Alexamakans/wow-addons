@@ -40,6 +40,11 @@ local function setup()
         t[name] = function(...) orig(...); fn(...) end
     end
     _G.ActionBarButtonEventsFrame = { frames = buttons }
+    -- As Blizzard's: slot -> its buttons; unregistering stops that slot's events.
+    local actions = {}
+    for slot, b in ipairs(buttons) do actions[slot] = { [b] = b } end
+    _G.ActionBarButtonRangeCheckFrame = { actions = actions,
+        UnregisterFrame = function(self, action, frame) self.actions[action][frame] = nil end }
     _G.HasAction = function(a) return a <= 4 end
     _G.UnitExists = function() return game.target end
     _G.C_ActionBar = { IsActionInRange = function(a) return game.inRange[a] end }
@@ -100,6 +105,30 @@ test("no target, or turned off, clears the tint", function()
     ns.settings.enabled = false
     ns.Range.Refresh()
     eq(buttons[1].icon.color, WHITE, "off")
+end)
+
+test("the range event tints at once and beats a lagging IsActionInRange", function()
+    setup()
+    game.inRange[1] = true -- IsActionInRange hasn't caught up yet
+    ns.fire("ACTION_RANGE_CHECK_UPDATE", 1, false, true)
+    eq(buttons[1].icon.color, RED, "tinted on the event")
+    ns.Range.Update()
+    eq(buttons[1].icon.color, RED, "a poll doesn't undo it")
+    eq(buttons[2].icon.color, WHITE, "other slots untouched")
+    ns.fire("ACTION_RANGE_CHECK_UPDATE", 1, true, true)
+    eq(buttons[1].icon.color, WHITE, "back in range")
+end)
+
+test("an unchecked slot falls back to IsActionInRange", function()
+    setup()
+    ns.fire("ACTION_RANGE_CHECK_UPDATE", 1, false, true)
+    ns.fire("ACTION_RANGE_CHECK_UPDATE", 1, false, false)
+    ns.Range.Update()
+    eq(buttons[1].icon.color, WHITE, "checksRange false")
+    ns.fire("ACTION_RANGE_CHECK_UPDATE", 2, false, true)
+    ActionBarButtonRangeCheckFrame:UnregisterFrame(2, buttons[2])
+    ns.Range.Update()
+    eq(buttons[2].icon.color, WHITE, "range check turned off")
 end)
 
 realPrint(("%d passed, %d failed"):format(passed, failed))

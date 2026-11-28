@@ -9,6 +9,13 @@
 -- of mana, grey when unusable), so RangeTint hooks it and puts the tint back
 -- afterwards. To remove a tint it calls UpdateUsable, which restores the
 -- game's colour.
+--
+-- The red keybind comes from ACTION_RANGE_CHECK_UPDATE, which the game sends
+-- for each slot a shown button range-checks. IsActionInRange can lag it by
+-- seconds, so RangeTint keeps the event's answer per slot and prefers it, and
+-- re-checks that slot's buttons at once instead of waiting for the next poll.
+-- When a button stops showing a slot, Blizzard turns its range check off and
+-- no more events come, so the saved answer is dropped then.
 local _, ns = ...
 local Range = {}
 ns.Range = Range
@@ -17,10 +24,12 @@ local INTERVAL = 0.2 -- seconds between checks while you have a target
 
 local tinted = {} -- button -> true while its icon is tinted
 local hooked = {} -- button -> true
+local slotRange = {} -- slot -> true/false from ACTION_RANGE_CHECK_UPDATE
 
 -- Whether the action in this slot is out of range of your target.
 function Range.OutOfRange(action)
     if not action or not HasAction(action) then return false end
+    if slotRange[action] ~= nil then return not slotRange[action] end
     local inRange = C_ActionBar.IsActionInRange(action)
     if ns.IsSecret(inRange) then return false end
     return inRange == false
@@ -56,15 +65,17 @@ local function hook(button)
     end)
 end
 
+local function check(button)
+    hook(button)
+    if hooked[button] then
+        if wanted(button) then tint(button) else untint(button) end
+    end
+end
+
 -- Every action bar button registers with ActionBarButtonEventsFrame.
 function Range.Update()
     local frames = ActionBarButtonEventsFrame and ActionBarButtonEventsFrame.frames
-    for _, button in pairs(frames or {}) do
-        hook(button)
-        if hooked[button] then
-            if wanted(button) then tint(button) else untint(button) end
-        end
-    end
+    for _, button in pairs(frames or {}) do check(button) end
 end
 
 local elapsed = 0
@@ -84,6 +95,21 @@ function Range.Refresh()
     Range.Update()
 end
 
+-- The buttons showing a slot are in ActionBarButtonRangeCheckFrame.actions.
+local rangeFrame = ActionBarButtonRangeCheckFrame
+ns.On("ACTION_RANGE_CHECK_UPDATE", function(slot, inRange, checksRange)
+    if ns.IsSecret(slot) or ns.IsSecret(inRange) or ns.IsSecret(checksRange) then return end
+    if checksRange then slotRange[slot] = inRange and true or false else slotRange[slot] = nil end
+    for button in pairs(rangeFrame and rangeFrame.actions and rangeFrame.actions[slot] or {}) do
+        check(button)
+    end
+end)
+if rangeFrame and rangeFrame.UnregisterFrame then
+    hooksecurefunc(rangeFrame, "UnregisterFrame", function(_, action) slotRange[action] = nil end)
+end
+ns.On("ACTIONBAR_SLOT_CHANGED", function(slot)
+    if slot == 0 then slotRange = {} elseif slot then slotRange[slot] = nil end
+end)
 ns.On("PLAYER_LOGIN", Range.Refresh)
 for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "PLAYER_ENTERING_WORLD", "ACTIONBAR_SLOT_CHANGED",
     "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR" }) do
