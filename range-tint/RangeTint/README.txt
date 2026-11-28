@@ -6,6 +6,7 @@ turns the keybind text red.
 
 - Actions with no range, like self-buffs, are never tinted.
 - Works on the main bar, extra bars and stance/form bars, but not the pet bar.
+- Also works on Bartender4's bars.
 
 OPTIONS
 

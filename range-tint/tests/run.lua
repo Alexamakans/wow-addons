@@ -49,6 +49,7 @@ local function setup()
     _G.UnitExists = function() return game.target end
     _G.C_ActionBar = { IsActionInRange = function(a) return game.inRange[a] end }
     _G.RangeTintSettings = nil
+    _G.LibStub = nil
     local onEvent
     _G.CreateFrame = function()
         return { RegisterEvent = function() end, Hide = function() end, SetShown = function() end,
@@ -129,6 +130,23 @@ test("an unchecked slot falls back to IsActionInRange", function()
     ActionBarButtonRangeCheckFrame:UnregisterFrame(2, buttons[2])
     ns.Range.Update()
     eq(buttons[2].icon.color, WHITE, "range check turned off")
+end)
+
+test("a LibActionButton button is tinted and untinted", function()
+    setup()
+    local lab = { action = 0, visible = true, inRange = false }
+    function lab:IsVisible() return self.visible end
+    function lab:IsInRange() return self.inRange end
+    function lab:UpdateAction() self.icon:SetVertexColor(1, 1, 1) end
+    lab.icon = { SetVertexColor = function(self, r, g, b2) self.color = ("%.2f %.2f %.2f"):format(r, g, b2) end }
+    _G.LibStub = function(name) if name == "LibActionButton-1.0" then return { buttonRegistry = { [lab] = true } } end end
+    ns.Range.Update()
+    eq(lab.icon.color, RED, "out of range")
+    lab.icon:SetVertexColor(1, 1, 1) -- the library repaints
+    eq(lab.icon.color, RED, "survives a repaint")
+    lab.inRange = true
+    ns.Range.Update()
+    eq(lab.icon.color, WHITE, "back in range")
 end)
 
 realPrint(("%d passed, %d failed"):format(passed, failed))

@@ -16,6 +16,10 @@
 -- re-checks that slot's buttons at once instead of waiting for the next poll.
 -- When a button stops showing a slot, Blizzard turns its range check off and
 -- no more events come, so the saved answer is dropped then.
+--
+-- Bartender4's buttons (LibActionButton-1.0) have no UpdateUsable method, so
+-- RangeTint hooks the icon's SetVertexColor instead, asks button:IsInRange(),
+-- and untints with UpdateAction(true), which repaints the icon.
 local _, ns = ...
 local Range = {}
 ns.Range = Range
@@ -41,28 +45,46 @@ local function color()
     return r, g, b
 end
 
+local painting = false -- true while RangeTint sets an icon's colour
+
 local function tint(button)
     tinted[button] = true
+    painting = true
     button.icon:SetVertexColor(color())
+    painting = false
 end
 
 local function untint(button)
     if not tinted[button] then return end
     tinted[button] = nil
-    button:UpdateUsable()
+    if button.UpdateUsable then button:UpdateUsable() else button:UpdateAction(true) end
+end
+
+local function outOfRange(button)
+    if not button.IsInRange or (button.action or 0) ~= 0 then return Range.OutOfRange(button.action) end
+    local inRange = button:IsInRange()
+    return not ns.IsSecret(inRange) and inRange == false
 end
 
 local function wanted(button)
     return ns.settings and ns.settings.enabled and UnitExists("target") and button:IsVisible()
-        and Range.OutOfRange(button.action)
+        and outOfRange(button)
 end
 
 local function hook(button)
-    if hooked[button] or not button.UpdateUsable or not button.icon then return end
+    if hooked[button] or not button.icon then return end
+    if button.UpdateUsable then
+        hooksecurefunc(button, "UpdateUsable", function(self)
+            if wanted(self) then tint(self) else tinted[self] = nil end
+        end)
+    elseif button.UpdateAction and button.IsInRange then
+        hooksecurefunc(button.icon, "SetVertexColor", function()
+            if tinted[button] and not painting then tint(button) end
+        end)
+    else
+        return
+    end
     hooked[button] = true
-    hooksecurefunc(button, "UpdateUsable", function(self)
-        if wanted(self) then tint(self) else tinted[self] = nil end
-    end)
 end
 
 local function check(button)
@@ -72,10 +94,13 @@ local function check(button)
     end
 end
 
--- Every action bar button registers with ActionBarButtonEventsFrame.
+-- Every Blizzard action bar button registers with ActionBarButtonEventsFrame,
+-- every LibActionButton-1.0 button (Bartender4) in the library's buttonRegistry.
 function Range.Update()
     local frames = ActionBarButtonEventsFrame and ActionBarButtonEventsFrame.frames
     for _, button in pairs(frames or {}) do check(button) end
+    local lab = LibStub and LibStub("LibActionButton-1.0", true)
+    for button in pairs(lab and lab.buttonRegistry or {}) do check(button) end
 end
 
 local elapsed = 0

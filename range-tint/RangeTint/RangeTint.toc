@@ -4,6 +4,7 @@
 ## Author: Alexamakans
 ## Version: 0.1.0
 ## SavedVariables: RangeTintSettings
+## OptionalDeps: Bartender4
 
 Common.lua
 Core.lua
