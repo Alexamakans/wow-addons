@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: EnemyCursor
+## Notes: Your chosen cursor while the mouse is over an enemy-faction player.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: EnemyCursorSettings
+
+Common.lua
+Core.lua
+Cursors.lua
+Swap.lua

@@ -1,0 +1,147 @@
+-- luajit tests/run.lua (from enemy-cursor/): the swap decision against a stub client.
+local realPrint = print
+local passed, failed = 0, 0
+local function test(name, fn)
+    local ok, err = pcall(fn)
+    if ok then passed = passed + 1 else failed = failed + 1; realPrint("FAIL " .. name .. ": " .. tostring(err)) end
+end
+local function eq(got, want, msg)
+    if got ~= want then
+        error((msg and msg .. " " or "") .. "expected " .. tostring(want) .. ", got " .. tostring(got), 2)
+    end
+end
+
+local SECRET = setmetatable({}, { __tostring = function() return "<secret>" end })
+local FILES = { "Common", "Core", "Cursors", "Swap" }
+local ns, game, calls
+
+local function newFrame()
+    local f = { scripts = {} }
+    function f:SetScript(name, fn) self.scripts[name] = fn end
+    function f:HookScript(name, fn) self.scripts[name] = fn end
+    function f:RegisterEvent() return true end
+    function f:Show() end
+    function f:Hide() end
+    function f:CreateAnimationGroup()
+        local g = { anims = {} }
+        function g:SetLooping() end
+        function g:Play() self.playing = true end
+        function g:CreateAnimation()
+            local a = newFrame()
+            function a:SetDuration() end
+            table.insert(g.anims, a)
+            return a
+        end
+        f.group = g
+        return g
+    end
+    return f
+end
+
+local function setup()
+    game = { units = { player = { player = true, faction = "Alliance" } } }
+    calls = { set = {}, reset = 0 }
+    _G.print = function() end
+    _G.issecretvalue = function(v) return v == SECRET end
+    _G.UnitIsPlayer = function(u) local x = game.units[u]; return x and x.player or false end
+    _G.UnitFactionGroup = function(u) local x = game.units[u]; return x and x.faction end
+    _G.UnitExists = function(u) return game.units[u] ~= nil end
+    _G.Enum = { Cursormode = { AttackCursor = 4, InspectCursor = 7 }, TooltipDataType = { Unit = 2 } }
+    _G.SetCursorByMode = function(mode) table.insert(calls.set, mode); if game.onSet then game.onSet() end; return true end
+    _G.ResetCursor = function() calls.reset = calls.reset + 1 end
+    _G.EnemyCursorSettings = nil
+    local frames = {}
+    _G.CreateFrame = function() local f = newFrame(); table.insert(frames, f); return f end
+    _G.C_Timer = { NewTicker = function(_, fn) game.ticker = fn; return {} end }
+    _G.GameTooltip = newFrame()
+    _G.TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) game.tooltipPost = fn end }
+    ns = {}
+    for _, file in ipairs(FILES) do
+        assert(loadfile("EnemyCursor/" .. file .. ".lua"))("EnemyCursor", ns)
+    end
+    local events = frames[1].scripts.OnEvent
+    ns.fire = function(event, ...) events(nil, event, ...) end
+    ns.frames = frames
+    ns.fire("ADDON_LOADED", "EnemyCursor")
+end
+
+local function hoverEnemy() game.units.mouseover = { player = true, faction = "Horde" } end
+
+test("who counts as an enemy", function()
+    setup()
+    hoverEnemy()
+    eq(ns.Swap.IsEnemy("mouseover"), true, "other faction")
+    game.units.mouseover = { player = true, faction = "Alliance" }
+    eq(ns.Swap.IsEnemy("mouseover"), false, "same faction")
+    game.units.mouseover = { player = false, faction = "Horde" }
+    eq(ns.Swap.IsEnemy("mouseover"), false, "NPC")
+    game.units.mouseover = { player = true, faction = nil }
+    eq(ns.Swap.IsEnemy("mouseover"), false, "no faction")
+    game.units.mouseover = { player = true, faction = SECRET }
+    eq(ns.Swap.IsEnemy("mouseover"), false, "secret faction")
+    game.units.mouseover = nil
+    eq(ns.Swap.IsEnemy("mouseover"), false, "nothing hovered")
+end)
+
+test("an enemy gets the chosen cursor, from enabled hooks only", function()
+    setup()
+    hoverEnemy()
+    ns.Swap.Tick("hookOnUpdate")
+    eq(#calls.set, 1)
+    eq(calls.set[1], 4, "Attack by default")
+    ns.settings.hookOnUpdate = false
+    ns.Swap.Tick("hookOnUpdate")
+    eq(#calls.set, 1, "hook turned off")
+end)
+
+test("leaving the enemy resets the cursor once", function()
+    setup()
+    hoverEnemy()
+    ns.Swap.Tick("hookOnUpdate")
+    game.units.mouseover = nil
+    ns.Swap.Tick("hookOnUpdate")
+    ns.Swap.Tick("hookTicker")
+    eq(calls.reset, 1)
+end)
+
+test("turning it off while hovering resets once and stops", function()
+    setup()
+    hoverEnemy()
+    ns.Swap.Tick("hookOnUpdate")
+    ns.settings.enabled = false
+    ns.Swap.Refresh()
+    ns.Swap.Tick("hookOnUpdate")
+    eq(calls.reset, 1)
+    eq(#calls.set, 1)
+end)
+
+test("an unknown saved cursor does nothing", function()
+    setup()
+    hoverEnemy()
+    ns.settings.cursor = "NoSuchCursor"
+    ns.Swap.Tick("hookOnUpdate")
+    eq(#calls.set, 0)
+end)
+
+test("a cursor change fired while setting the cursor doesn't recurse", function()
+    setup()
+    hoverEnemy()
+    game.onSet = function() ns.Swap.Tick("hookCursorChanged") end
+    ns.Swap.Tick("hookOnUpdate")
+    eq(#calls.set, 1)
+end)
+
+test("every cursor in the list is a known mode name", function()
+    setup()
+    local seen = {}
+    for _, c in ipairs(ns.CURSORS) do
+        assert(type(c.mode) == "string" and c.mode:match("Cursor$"), "mode " .. tostring(c.mode))
+        assert(type(c.label) == "string", "label")
+        assert(not seen[c.mode], "duplicate " .. c.mode)
+        seen[c.mode] = true
+    end
+    assert(seen[ns.DEFAULTS.cursor], "default is listed")
+end)
+
+realPrint(("%d passed, %d failed"):format(passed, failed))
+os.exit(failed == 0 and 0 or 1)
