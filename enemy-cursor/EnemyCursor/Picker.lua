@@ -62,7 +62,8 @@ local function create()
     frame:SetSize(2 * PAD + COLUMNS * SIZE + (COLUMNS - 1) * GAP + 4,
         TOP + rows * SIZE + (rows - 1) * GAP + BOTTOM)
     frame:SetPoint("CENTER")
-    frame:SetFrameStrata("HIGH")
+    frame:SetFrameStrata("DIALOG") -- in front of the Settings panel it can be opened from
+    frame:SetToplevel(true)
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
     frame:EnableMouse(true)
@@ -82,8 +83,8 @@ end
 
 function Picker.Show()
     if not frame then create() end
-    frame:Show()
-    Picker.Redraw()
+    frame:Show() -- OnShow redraws
+    frame:Raise()
 end
 
 function Picker.Toggle()

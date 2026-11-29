@@ -21,11 +21,17 @@ local function mode()
     return m
 end
 
+-- A targeting spell or something held on the cursor (item, spell, money) has its own
+-- cursor the player needs to see; ours never replaces it.
+local function cursorBusy()
+    return SpellIsTargeting() or GetCursorInfo() ~= nil
+end
+
 -- source: the settings key of the hook calling, e.g. "hookOnUpdate".
 function Swap.Tick(source)
     if busy or not ns.settings then return end
     local s = ns.settings
-    if s.enabled and Swap.IsEnemy("mouseover") then
+    if s.enabled and not cursorBusy() and Swap.IsEnemy("mouseover") then
         local m = mode()
         if m and s[source] then
             busy = true

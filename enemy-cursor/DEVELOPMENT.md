@@ -18,6 +18,7 @@ luajit tests/run.lua   # the enemy check, set/reset, re-entry guard and hook wir
 - While hovering an enemy, `SetCursorByMode(Enum.Cursormode[settings.cursor])` runs from each enabled hook. On leaving (or turning it off, or choosing a cursor while not hovering), `ResetCursor()` runs once.
 - The game re-picks its world cursor every frame, so a cursor set by an addon flickers (see `docs/forever-notes.md`). To win as many frames as possible, `Hooks.lua` sets it from six places: our frame's `OnUpdate`, a `C_Timer.NewTicker(0)`, `CURSOR_CHANGED`, `UPDATE_MOUSEOVER_UNIT`, a looping animation's `OnUpdate`, and `GameTooltip`'s `OnUpdate` plus the unit tooltip post-call. Each is a `hook*` setting.
 - `CURSOR_CHANGED` is synchronous and may fire inside `SetCursorByMode`; `Swap.Tick` ignores calls made while it is setting the cursor.
+- While a spell is targeting (`SpellIsTargeting()`) or something is held on the cursor (`GetCursorInfo()`), the game's cursor is left alone and ours is reset once.
 - A saved cursor name missing from `Enum.Cursormode` does nothing.
 - The picker lists `ns.CURSORS` (`Cursors.lua`): 26 cursors with their `Interface\Cursor\` image, the rest by name.
 
@@ -26,4 +27,6 @@ luajit tests/run.lua   # the enemy check, set/reset, re-entry guard and hook wir
 - Which hooks reduce the flicker, and whether all six together beat `OnUpdate` alone.
 - That the animation hook and the zero-interval ticker run every frame.
 - That every `Interface\Cursor\` image shows in the picker, and that every listed mode name exists in `Enum.Cursormode` (the cursors without an image especially).
+- That the picker opens in front of the Settings panel (DIALOG strata, raised).
+- That `ResetCursor()` after picking something up doesn't hide the held item's icon.
 - That `CURSOR_CHANGED` doesn't fire in a loop with the cursor being set.

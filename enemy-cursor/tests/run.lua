@@ -48,6 +48,8 @@ local function setup()
     _G.UnitExists = function(u) return game.units[u] ~= nil end
     _G.Enum = { Cursormode = { AttackCursor = 4, InspectCursor = 7 }, TooltipDataType = { Unit = 2 } }
     _G.SetCursorByMode = function(mode) table.insert(calls.set, mode); if game.onSet then game.onSet() end; return true end
+    _G.SpellIsTargeting = function() return game.targeting == true end
+    _G.GetCursorInfo = function() return game.holding end
     _G.ResetCursor = function() calls.reset = calls.reset + 1 end
     _G.EnemyCursorSettings = nil
     local frames = {}
@@ -164,6 +166,23 @@ test("every hook point sets the cursor", function()
     assert(anim and anim.playing, "animation playing")
     anim.anims[1].scripts.OnUpdate(anim.anims[1], 0)
     eq(#calls.set, 7, "frame OnUpdate and animation")
+end)
+
+test("spell targeting or holding something keeps the game's cursor", function()
+    setup()
+    hoverEnemy()
+    ns.Swap.Tick("hookOnUpdate")
+    game.targeting = true
+    ns.Swap.Tick("hookOnUpdate")
+    eq(#calls.set, 1, "not set while targeting")
+    eq(calls.reset, 1, "handed back once")
+    game.targeting = false
+    game.holding = "item"
+    ns.Swap.Tick("hookOnUpdate")
+    eq(#calls.set, 1, "not set while holding an item")
+    game.holding = nil
+    ns.Swap.Tick("hookOnUpdate")
+    eq(#calls.set, 2, "back once empty-handed")
 end)
 
 realPrint(("%d passed, %d failed"):format(passed, failed))
