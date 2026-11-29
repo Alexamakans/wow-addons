@@ -19,4 +19,5 @@ COMMANDS
 
   /enemycursor (/ecursor)         Opens the cursor picker
   /enemycursor toggle (on, off)   Turns it on or off
+  /enemycursor test               Every unit gets it too (testing)
   /enemycursor options            Opens the options

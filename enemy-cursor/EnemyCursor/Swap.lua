@@ -27,11 +27,18 @@ local function cursorBusy()
     return SpellIsTargeting() or GetCursorInfo() ~= nil
 end
 
+-- Whether the hovered unit gets our cursor: an enemy-faction player, or any unit at
+-- all while the anyUnit testing setting is on.
+local function wanted()
+    if ns.settings.anyUnit then return UnitExists("mouseover") end
+    return Swap.IsEnemy("mouseover")
+end
+
 -- source: the settings key of the hook calling, e.g. "hookOnUpdate".
 function Swap.Tick(source)
     if busy or not ns.settings then return end
     local s = ns.settings
-    if s.enabled and not cursorBusy() and Swap.IsEnemy("mouseover") then
+    if s.enabled and not cursorBusy() and wanted() then
         local m = mode()
         if m and s[source] then
             busy = true
@@ -47,7 +54,7 @@ end
 
 -- After a settings change: drops our cursor if it shouldn't be shown any more.
 function Swap.Refresh()
-    if active and not (ns.settings.enabled and mode() and Swap.IsEnemy("mouseover")) then
+    if active and not (ns.settings.enabled and mode() and wanted()) then
         active = false
         ResetCursor()
     end

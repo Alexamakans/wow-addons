@@ -12,4 +12,5 @@ ns.DEFAULTS = {
     hookMouseover = true,
     hookAnimation = true,
     hookTooltip = true,
+    anyUnit = false, -- testing: swap over every unit (NPCs, friendlies), not just enemy players
 }

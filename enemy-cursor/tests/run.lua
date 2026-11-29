@@ -185,5 +185,18 @@ test("spell targeting or holding something keeps the game's cursor", function()
     eq(#calls.set, 2, "back once empty-handed")
 end)
 
+test("the testing setting swaps over any unit", function()
+    setup()
+    game.units.mouseover = { player = false, faction = "Alliance" }
+    ns.Swap.Tick("hookOnUpdate")
+    eq(#calls.set, 0, "off: friendly NPC ignored")
+    ns.settings.anyUnit = true
+    ns.Swap.Tick("hookOnUpdate")
+    eq(#calls.set, 1, "on: friendly NPC")
+    game.units.mouseover = nil
+    ns.Swap.Tick("hookOnUpdate")
+    eq(calls.reset, 1, "nothing hovered resets")
+end)
+
 realPrint(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

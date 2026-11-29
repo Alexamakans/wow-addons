@@ -21,5 +21,8 @@ ns.OnLoaded(function()
     o:Header("When to set the cursor")
     for _, h in ipairs(HOOKS) do o:Checkbox(h[1], h[2], h[3] ..
         " The game puts its own cursor back every frame; more of these on means less flicker.", refresh) end
+    o:Header("Testing")
+    o:Checkbox("anyUnit", "Every unit, not just enemy players",
+        "For testing: the cursor changes over every NPC, monster and friendly player too.", refresh)
     o:End()
 end)
