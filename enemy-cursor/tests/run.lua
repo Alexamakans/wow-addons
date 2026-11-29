@@ -12,7 +12,7 @@ local function eq(got, want, msg)
 end
 
 local SECRET = setmetatable({}, { __tostring = function() return "<secret>" end })
-local FILES = { "Common", "Core", "Cursors", "Swap" }
+local FILES = { "Common", "Core", "Cursors", "Swap", "Hooks" }
 local ns, game, calls
 
 local function newFrame()
@@ -141,6 +141,29 @@ test("every cursor in the list is a known mode name", function()
         seen[c.mode] = true
     end
     assert(seen[ns.DEFAULTS.cursor], "default is listed")
+end)
+
+test("every hook point sets the cursor", function()
+    setup()
+    hoverEnemy()
+    ns.fire("CURSOR_CHANGED", false, 0, 0, 0)
+    eq(#calls.set, 1, "CURSOR_CHANGED")
+    ns.fire("UPDATE_MOUSEOVER_UNIT")
+    eq(#calls.set, 2, "UPDATE_MOUSEOVER_UNIT")
+    game.ticker()
+    eq(#calls.set, 3, "ticker")
+    game.tooltipPost(GameTooltip, {})
+    GameTooltip.scripts.OnUpdate(GameTooltip, 0)
+    eq(#calls.set, 5, "tooltip post-call and OnUpdate")
+    local onUpdate, anim = 0, nil
+    for _, f in ipairs(ns.frames) do
+        if f.scripts.OnUpdate then onUpdate = onUpdate + 1; f.scripts.OnUpdate(f, 0) end
+        if f.group then anim = f.group end
+    end
+    eq(onUpdate, 1, "one frame OnUpdate")
+    assert(anim and anim.playing, "animation playing")
+    anim.anims[1].scripts.OnUpdate(anim.anims[1], 0)
+    eq(#calls.set, 7, "frame OnUpdate and animation")
 end)
 
 realPrint(("%d passed, %d failed"):format(passed, failed))
