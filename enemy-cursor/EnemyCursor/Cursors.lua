@@ -47,4 +47,39 @@ ns.CURSORS = {
     c("QuestLegendaryCursor", "Legendary quest"),
     c("QuestMetaCursor", "Meta quest"),
     c("QuestRecurringCursor", "Recurring quest"),
+    c("CampaignQuestTurninCursor", "Campaign quest turn-in"),
+    c("QuestImportantTurninCursor", "Important quest turn-in"),
+    c("QuestLegendaryTurninCursor", "Legendary quest turn-in"),
+    c("QuestMetaTurninCursor", "Meta quest turn-in"),
+    c("QuestRecurringTurninCursor", "Recurring quest turn-in"),
+    c("UIMoveCursor", "Move window"),
+    c("UIResizeCursor", "Resize window"),
+    c("GamepadInteractCursor", "Gamepad interact"),
 }
+
+-- The "can't do that" version of each cursor that has one: <Name>ErrorCursor, drawn
+-- from Interface\Cursor\Unable<file> where the game has that image. Left out of the
+-- whole Enum.Cursormode list: NoCursor and CustomCursor (no image of their own).
+local ERRORS = {
+    { "Attack", "Attack" }, { "Point", "Point" }, { "Cast", "Cast" }, { "Inspect", "Inspect" },
+    { "Interact", "Interact" }, { "Speak", "Speak" }, { "Buy", "Buy" }, { "Repair", "Repair" },
+    { "Repairnpc", "RepairNPC" }, { "Trainer", "Trainer" }, { "Taxi", "Taxi" },
+    { "Innkeeper", "Innkeeper" }, { "Mail", "Mail" }, { "LootAll", "LootAll" },
+    { "Pickup", "Pickup" }, { "Item", "Item" }, { "Lock", "PickLock" }, { "Mine", "Mine" },
+    { "Gather", "GatherHerbs" }, { "Skin", "Skin" }, { "SkinAlliance", "SkinAlliance" },
+    { "SkinHorde", "SkinHorde" }, { "Quest", "Quest" }, { "QuestRepeatable", "QuestRepeatable" },
+    { "QuestTurnin", "QuestTurnIn" }, { "Vehicle", "vehichleCursor" },
+    { "Enchant" }, { "Stablemaster" }, { "Palette" }, { "Broom" }, { "HoldingHand" },
+    { "GrabbingHand" }, { "Ping" }, { "MapPin" }, { "CampaignQuest" }, { "CampaignQuestTurnin" },
+    { "QuestImportant" }, { "QuestImportantTurnin" }, { "QuestLegendary" },
+    { "QuestLegendaryTurnin" }, { "QuestMeta" }, { "QuestMetaTurnin" }, { "QuestRecurring" },
+    { "QuestRecurringTurnin" },
+}
+
+local labels = {}
+for _, cursor in ipairs(ns.CURSORS) do labels[cursor.mode] = cursor.label end
+for _, e in ipairs(ERRORS) do
+    local base = e[1] .. "Cursor"
+    table.insert(ns.CURSORS, c(e[1] .. "ErrorCursor", (labels[base] or e[1]) .. " (can't)",
+        e[2] and ("Unable" .. e[2])))
+end

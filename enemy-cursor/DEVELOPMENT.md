@@ -21,7 +21,7 @@ luajit tests/run.lua   # the enemy check, set/reset, re-entry guard and hook wir
 - `anyUnit` (testing; Options, `/enemycursor test`): any `mouseover` unit gets the cursor, NPCs and friendlies included.
 - While a spell is targeting (`SpellIsTargeting()`) or something is held on the cursor (`GetCursorInfo()`), the game's cursor is left alone and ours is reset once.
 - A saved cursor name missing from `Enum.Cursormode` does nothing.
-- The picker lists `ns.CURSORS` (`Cursors.lua`): 26 cursors with their `Interface\Cursor\` image, the rest by name.
+- The picker lists `ns.CURSORS` (`Cursors.lua`): all 93 `Enum.Cursormode` cursors but NoCursor and CustomCursor, the "can't" (`*ErrorCursor`) versions last. 52 have an `Interface\Cursor\` image (`Unable*` for the error ones); the rest show by name.
 
 ## Not yet checked in game
 

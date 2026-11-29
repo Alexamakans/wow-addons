@@ -5,7 +5,7 @@ local _, ns = ...
 local Picker = {}
 ns.Picker = Picker
 
-local COLUMNS, SIZE, GAP, PAD = 6, 40, 4, 14
+local COLUMNS, SIZE, GAP, PAD = 10, 40, 4, 14
 local TOP, BOTTOM = 32, 34 -- title bar; the hint line under the grid
 local frame
 local buttons = {}

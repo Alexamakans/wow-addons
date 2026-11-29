@@ -143,6 +143,8 @@ test("every cursor in the list is a known mode name", function()
         seen[c.mode] = true
     end
     assert(seen[ns.DEFAULTS.cursor], "default is listed")
+    eq(#ns.CURSORS, 91, "all of Enum.Cursormode but NoCursor and CustomCursor")
+    assert(not seen.NoCursor and not seen.CustomCursor, "left out")
 end)
 
 test("every hook point sets the cursor", function()
