@@ -57,6 +57,8 @@ Facts verified on WoW Forever (interface 16001; build 1.60.1.70790 until 2026-11
 - Ping: `GameEvent.HandleGlobalMouseEvent` toggles the ping listener when the bare mouse button matches the saved ping binding, whatever modifiers are held. `C_Ping.TogglePingListener` is restricted. See `emote-wheel/`. (2026-11-15)
 - Keybindings window (verified from UI source 2026-11-24, `Blizzard_SettingsDefinitions_Frame/Keybindings.lua`): it lists only the bindings declared in an addon's `Bindings.xml` when it loads. There is no adding or hiding a binding at runtime. Labels can still change through `BINDING_NAME_<action>` globals. `PanelTemplates_TabResize` and `PanelTemplates_DeselectTab` exist (`Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.lua`).
 
+- Cursor over the world (2026-11-29, hovering NPCs and players): `SetCursor("INSPECT_CURSOR")` and `SetCursorByMode(Enum.Cursormode.InspectCursor)` both work over a world unit, but the game re-picks its own world cursor every frame, so the cursor flickers even with the mouse still. From a 30 ms `C_Timer` ticker it flickers heavily; from an `OnUpdate` script much less, with `SetCursorByMode` best. Also setting it from a `CURSOR_CHANGED` handler made no visible difference. `Enum.Cursormode` lists about 55 cursors (Attack, Inspect, SkinHorde, Broom, ...); `Blizzard_GlueXML/Mainline/Redlist.xml` names their `Interface\Cursor\*.blp` images.
+
 ## Addon messages and Battle.net
 
 From Forever's UI source and API docs only (2026-11-20); nothing here has been seen working in game yet:

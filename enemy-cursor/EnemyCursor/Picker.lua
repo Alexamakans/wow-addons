@@ -1,0 +1,91 @@
+-- The cursor picker (/enemycursor): every cursor in ns.CURSORS as a button showing
+-- its image (or its name when no image is known). Clicking one makes it the cursor
+-- shown over enemy-faction players.
+local _, ns = ...
+local Picker = {}
+ns.Picker = Picker
+
+local COLUMNS, SIZE, GAP, PAD = 6, 40, 4, 14
+local TOP, BOTTOM = 32, 34 -- title bar; the hint line under the grid
+local frame
+local buttons = {}
+
+function Picker.Redraw()
+    if not frame then return end
+    for _, b in ipairs(buttons) do b.selected:SetShown(b.cursor.mode == ns.settings.cursor) end
+end
+
+local function newButton(index, cursor)
+    local b = CreateFrame("Button", nil, frame)
+    b:SetSize(SIZE, SIZE)
+    local col, row = (index - 1) % COLUMNS, math.floor((index - 1) / COLUMNS)
+    b:SetPoint("TOPLEFT", PAD + col * (SIZE + GAP), -(TOP + row * (SIZE + GAP)))
+    b.cursor = cursor
+    local bg = b:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0, 0, 0, 0.4)
+    b.selected = b:CreateTexture(nil, "BORDER")
+    b.selected:SetAllPoints()
+    b.selected:SetColorTexture(1, 0.82, 0, 0.45)
+    if cursor.texture then
+        local icon = b:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(SIZE - 8, SIZE - 8)
+        icon:SetPoint("CENTER")
+        icon:SetTexture(cursor.texture)
+    else
+        local text = b:CreateFontString(nil, "ARTWORK", "GameFontNormalTiny")
+        text:SetPoint("TOPLEFT", 2, -2)
+        text:SetPoint("BOTTOMRIGHT", -2, 2)
+        text:SetText(cursor.label)
+    end
+    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(self.cursor.label)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnClick", function(self)
+        ns.settings.cursor = self.cursor.mode
+        Picker.Redraw()
+        ns.Swap.Refresh()
+    end)
+    return b
+end
+
+local function create()
+    local rows = math.ceil(#ns.CURSORS / COLUMNS)
+    frame = CreateFrame("Frame", "EnemyCursorPicker", UIParent, "ButtonFrameTemplate")
+    ButtonFrameTemplate_HidePortrait(frame)
+    ButtonFrameTemplate_HideButtonBar(frame)
+    frame:SetTitle("EnemyCursor")
+    frame:SetSize(2 * PAD + COLUMNS * SIZE + (COLUMNS - 1) * GAP + 4,
+        TOP + rows * SIZE + (rows - 1) * GAP + BOTTOM)
+    frame:SetPoint("CENTER")
+    frame:SetFrameStrata("HIGH")
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:Hide()
+    table.insert(UISpecialFrames, "EnemyCursorPicker") -- Esc closes it
+
+    for i, cursor in ipairs(ns.CURSORS) do buttons[i] = newButton(i, cursor) end
+    local hint = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    hint:SetPoint("BOTTOM", 0, 12)
+    hint:SetText("Shown over enemy-faction players.")
+
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    frame:SetScript("OnShow", Picker.Redraw)
+end
+
+function Picker.Show()
+    if not frame then create() end
+    frame:Show()
+    Picker.Redraw()
+end
+
+function Picker.Toggle()
+    if frame and frame:IsShown() then frame:Hide() else Picker.Show() end
+end

@@ -10,3 +10,6 @@ Core.lua
 Cursors.lua
 Swap.lua
 Hooks.lua
+Picker.lua
+Options.lua
+Commands.lua

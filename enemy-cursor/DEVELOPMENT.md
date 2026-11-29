@@ -1,0 +1,29 @@
+# EnemyCursor: development
+
+For working on EnemyCursor in this repository. What it does is in [`EnemyCursor/README.txt`](EnemyCursor/README.txt), which ships with the addon. Design: `docs/superpowers/specs/2026-11-29-enemy-cursor-design.md`.
+
+## Install
+
+Link or copy the `EnemyCursor` folder into `_forever_/Interface/AddOns/` and restart the client.
+
+## Tests
+
+```sh
+luajit tests/run.lua   # the enemy check, set/reset, re-entry guard and hook wiring
+```
+
+## Detailed behaviour
+
+- Enemy: `UnitIsPlayer("mouseover")` and `UnitFactionGroup("mouseover")` differs from the player's. A nil or secret faction counts as not an enemy. The PvP flag is ignored.
+- While hovering an enemy, `SetCursorByMode(Enum.Cursormode[settings.cursor])` runs from each enabled hook. On leaving (or turning it off, or choosing a cursor while not hovering), `ResetCursor()` runs once.
+- The game re-picks its world cursor every frame, so a cursor set by an addon flickers (see `docs/forever-notes.md`). To win as many frames as possible, `Hooks.lua` sets it from six places: our frame's `OnUpdate`, a `C_Timer.NewTicker(0)`, `CURSOR_CHANGED`, `UPDATE_MOUSEOVER_UNIT`, a looping animation's `OnUpdate`, and `GameTooltip`'s `OnUpdate` plus the unit tooltip post-call. Each is a `hook*` setting.
+- `CURSOR_CHANGED` is synchronous and may fire inside `SetCursorByMode`; `Swap.Tick` ignores calls made while it is setting the cursor.
+- A saved cursor name missing from `Enum.Cursormode` does nothing.
+- The picker lists `ns.CURSORS` (`Cursors.lua`): 26 cursors with their `Interface\Cursor\` image, the rest by name.
+
+## Not yet checked in game
+
+- Which hooks reduce the flicker, and whether all six together beat `OnUpdate` alone.
+- That the animation hook and the zero-interval ticker run every frame.
+- That every `Interface\Cursor\` image shows in the picker, and that every listed mode name exists in `Enum.Cursormode` (the cursors without an image especially).
+- That `CURSOR_CHANGED` doesn't fire in a loop with the cursor being set.
