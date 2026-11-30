@@ -89,3 +89,17 @@ function Swap.Refresh()
         ResetCursor()
     end
 end
+
+-- With the hardware cursor (the graphics driver draws it, outside the game's frames)
+-- the game's own world cursor wins some frames and ours flickers. With HardwareCursor 0
+-- the game draws the cursor itself and ours holds (seen in game, 2026-11-30). Applied
+-- when the option changes, and at login while it's on; turning the option off puts the
+-- hardware cursor back. A client without the setting is left alone.
+function Swap.ApplyCursorDrawing()
+    if GetCVar("HardwareCursor") == nil then return end
+    SetCVar("HardwareCursor", ns.settings.noFlicker and "0" or "1")
+end
+
+ns.OnLoaded(function()
+    if ns.settings.noFlicker then Swap.ApplyCursorDrawing() end
+end)

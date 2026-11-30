@@ -53,6 +53,9 @@ local function setup()
     _G.SetCursor = function(path) table.insert(calls.set, path); return true end
     _G.CheckInteractDistance = function(_, index) return (game.distance or 0) <= ({ 9.9, 11.1, 9.9, 28 })[index] end
     _G.InCombatLockdown = function() return game.combat == true end
+    game.cvars = { HardwareCursor = "1" }
+    _G.GetCVar = function(name) return game.cvars[name] end
+    _G.SetCVar = function(name, value) game.cvars[name] = tostring(value) end
     _G.ResetCursor = function() calls.reset = calls.reset + 1 end
     _G.EnemyCursorSettings = nil
     local frames = {}
@@ -315,6 +318,20 @@ test("out of range shows the chosen cursor's can't version", function()
     ns.settings.cursor = "Gunner"
     ns.Swap.Tick("hookOnUpdate")
     eq(calls.set[10], "Interface\\CURSOR\\Gunner", "no can't image in the game: normal image")
+end)
+
+test("the no-flicker option switches the hardware cursor", function()
+    setup()
+    ns.settings.noFlicker = true
+    ns.Swap.ApplyCursorDrawing()
+    eq(game.cvars.HardwareCursor, "0", "on: game draws the cursor")
+    ns.settings.noFlicker = false
+    ns.Swap.ApplyCursorDrawing()
+    eq(game.cvars.HardwareCursor, "1", "off: hardware cursor back")
+    game.cvars.HardwareCursor = nil
+    ns.settings.noFlicker = true
+    ns.Swap.ApplyCursorDrawing()
+    eq(game.cvars.HardwareCursor, nil, "no such setting: left alone")
 end)
 
 realPrint(("%d passed, %d failed"):format(passed, failed))

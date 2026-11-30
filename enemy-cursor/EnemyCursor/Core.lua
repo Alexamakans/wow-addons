@@ -16,5 +16,7 @@ ns.DEFAULTS = {
     -- Beyond this CheckInteractDistance index the chosen cursor's "can't" version shows,
     -- as the game greys its own out of range: 3 about 10 yards, 4 about 28, 0 never.
     cantRange = 3,
+    -- Game-drawn cursor (HardwareCursor 0): our cursor no longer flickers over the world.
+    noFlicker = false,
     anyUnit = false, -- testing: swap over every unit (NPCs, friendlies), not just enemy players
 }

@@ -18,6 +18,10 @@ ns.OnLoaded(function()
     o:Checkbox("enabled", "Change the cursor over enemy players",
         "While the mouse is over a player of the other faction, the cursor becomes the one you chose.", refresh)
     o:Button("Cursor", "Choose...", ns.Picker.Show, "Opens the cursor picker.")
+    o:Checkbox("noFlicker", "No flicker (game-drawn cursor)",
+        "Turns the game's hardware cursor off (HardwareCursor 0), so the game draws the cursor itself and yours stops flickering. "
+        .. "The cursor may lag the mouse slightly at low frame rates. Unticking turns the hardware cursor back on.",
+        ns.Swap.ApplyCursorDrawing)
     o:Dropdown("cantRange", "\"Can't\" version beyond", {
         { 3, "About 10 yards" }, { 4, "About 28 yards" }, { 0, "Never" },
     }, "Out of range the cursor shows its \"can't\" version, as the game's own cursors do. Not in combat; not for your own image.", refresh)

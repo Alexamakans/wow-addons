@@ -8,8 +8,10 @@ one you choose, such as the sword, the magnifying glass or the skinning knife.
 - Out of range (about 10 yards; changeable in the options) it shows the
   "can't" version of your cursor, as the game does. Not in combat.
 - It also changes over an enemy player's portrait (target or party frame).
-- The game puts its own cursor back many times a second, so over the world
-  the cursor flickers a little. That can't be fully stopped by an addon.
+- Over the world the cursor flickers, because the game keeps putting its own
+  cursor back. Tick "No flicker" in the options to stop that: the game then
+  draws the cursor itself instead of your graphics driver, which can make it
+  lag the mouse slightly at low frame rates.
 
 YOUR OWN CURSOR
 
