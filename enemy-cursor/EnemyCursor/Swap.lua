@@ -64,12 +64,45 @@ local function wanted()
     return Swap.IsEnemy("mouseover")
 end
 
+-- A click drops mouseover: the game clears it while a mouse button is down, and brings
+-- it back only once the mouse moves (in game, 2026-11-30). So after a click on the
+-- unit, ours is kept, with the cursor last shown, until the mouse moves.
+local clicked = false   -- a button went down while ours was shown, mouse not moved since
+local lastX, lastY, lastKey
+
+local function buttonDown()
+    return IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton")
+end
+
+local function mouseStill()
+    local x, y = GetCursorPosition()
+    return x == lastX and y == lastY
+end
+
+-- The key of the cursor to show now, or nil for the game's own.
+local function showKey()
+    local s = ns.settings
+    if not s.enabled or cursorBusy() then return nil end
+    if wanted() then
+        clicked = false
+        lastX, lastY = GetCursorPosition()
+        lastKey = currentKey()
+        return lastKey
+    end
+    if active and (buttonDown() or clicked) and mouseStill() then
+        clicked = true
+        return lastKey
+    end
+    return nil
+end
+
 -- source: the settings key of the hook calling, e.g. "hookOnUpdate".
 function Swap.Tick(source)
     if busy or not ns.settings then return end
     local s = ns.settings
-    if s.enabled and not cursorBusy() and wanted() then
-        local set, arg = setter(currentKey())
+    local key = showKey()
+    if key then
+        local set, arg = setter(key)
         if set and s[source] then
             busy = true
             set(arg)
@@ -78,6 +111,7 @@ function Swap.Tick(source)
         end
     elseif active then
         active = false
+        clicked = false
         ResetCursor()
     end
 end
@@ -86,6 +120,7 @@ end
 function Swap.Refresh()
     if active and not (ns.settings.enabled and setter(ns.settings.cursor) and wanted()) then
         active = false
+        clicked = false
         ResetCursor()
     end
 end

@@ -56,6 +56,9 @@ local function setup()
     game.cvars = { HardwareCursor = "1" }
     _G.GetCVar = function(name) return game.cvars[name] end
     _G.SetCVar = function(name, value) game.cvars[name] = tostring(value) end
+    game.buttons, game.x, game.y = {}, 100, 100
+    _G.IsMouseButtonDown = function(b) return game.buttons[b] == true end
+    _G.GetCursorPosition = function() return game.x, game.y end
     _G.ResetCursor = function() calls.reset = calls.reset + 1 end
     _G.EnemyCursorSettings = nil
     local frames = {}
@@ -332,6 +335,44 @@ test("the no-flicker option switches the hardware cursor", function()
     ns.settings.noFlicker = true
     ns.Swap.ApplyCursorDrawing()
     eq(game.cvars.HardwareCursor, nil, "no such setting: left alone")
+end)
+
+test("a click keeps our cursor until the mouse moves", function()
+    setup()
+    hoverEnemy()
+    ns.Swap.Tick("hookOnUpdate")
+    game.units.mouseover = nil -- the game drops mouseover while a button is down
+    game.buttons.LeftButton = true
+    ns.Swap.Tick("hookOnUpdate")
+    eq(calls.reset, 0, "held")
+    eq(calls.set[2], 4, "still ours while held")
+    game.buttons.LeftButton = false
+    ns.Swap.Tick("hookOnUpdate")
+    eq(calls.reset, 0, "released, mouse still")
+    eq(calls.set[3], 4, "still ours after release")
+    game.x = 120
+    ns.Swap.Tick("hookOnUpdate")
+    eq(calls.reset, 1, "mouse moved: the game's again")
+end)
+
+test("a unit walking out from under a still mouse resets", function()
+    setup()
+    hoverEnemy()
+    ns.Swap.Tick("hookOnUpdate")
+    game.units.mouseover = nil
+    ns.Swap.Tick("hookOnUpdate")
+    eq(calls.reset, 1)
+end)
+
+test("after a click the can't version seen last is kept", function()
+    setup()
+    hoverEnemy()
+    game.distance = 20
+    ns.Swap.Tick("hookOnUpdate")
+    game.units.mouseover = nil
+    game.buttons.RightButton = true
+    ns.Swap.Tick("hookOnUpdate")
+    eq(calls.set[2], 53, "still the can't version")
 end)
 
 realPrint(("%d passed, %d failed"):format(passed, failed))
