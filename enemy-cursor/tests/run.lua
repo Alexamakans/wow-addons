@@ -236,5 +236,39 @@ test("image tiles the game doesn't have are hidden, with a safe fallback", funct
     eq(ns.Available(axe), true, "check errors: shown")
 end)
 
+-- A frame that accepts any method; scripts are kept so tests can run them.
+local function anyFrame()
+    local f = { scripts = {} }
+    function f:SetScript(name, fn) self.scripts[name] = fn end
+    function f:IsShown() return self.shown end
+    function f:Show() self.shown = true; if self.scripts.OnShow then self.scripts.OnShow(self) end end
+    function f:Hide() self.shown = false end
+    function f:HasFocus() return false end
+    function f:GetText() return self.text end
+    function f:SetText(t) self.text = t end
+    return setmetatable(f, { __index = function() return function() return anyFrame() end end })
+end
+
+test("clicking any picker tile chooses it", function()
+    setup()
+    local made = {}
+    _G.CreateFrame = function() local f = anyFrame(); table.insert(made, f); return f end
+    _G.UIParent, _G.UISpecialFrames = anyFrame(), {}
+    _G.ButtonFrameTemplate_HidePortrait = function() end
+    _G.ButtonFrameTemplate_HideButtonBar = function() end
+    _G.GetFileIDFromPath = nil
+    assert(loadfile("EnemyCursor/Picker.lua"))("EnemyCursor", ns)
+    ns.Picker.Show()
+    for _, key in ipairs({ "Gunner", "custom", "InspectCursor", "UnableAxe" }) do
+        local clicked
+        for _, f in ipairs(made) do
+            local c = rawget(f, "cursor")
+            if c and c.key == key then f.scripts.OnClick(f); clicked = true end
+        end
+        assert(clicked, "tile for " .. key)
+        eq(ns.settings.cursor, key)
+    end
+end)
+
 realPrint(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

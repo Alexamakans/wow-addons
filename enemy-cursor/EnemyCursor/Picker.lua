@@ -60,7 +60,7 @@ local function newButton(index, cursor)
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     b:SetScript("OnClick", function(self)
-        ns.settings.cursor = self.cursor.mode
+        ns.settings.cursor = self.cursor.key
         Picker.Redraw()
         ns.Swap.Refresh()
     end)
