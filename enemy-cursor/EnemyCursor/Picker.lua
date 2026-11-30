@@ -70,7 +70,7 @@ end
 local function create()
     local shown = {}
     for _, cursor in ipairs(ns.CURSORS) do
-        if ns.Available(cursor) then table.insert(shown, cursor) end
+        if ns.Listed(cursor) then table.insert(shown, cursor) end
     end
     local rows = math.ceil(#shown / COLUMNS)
     frame = CreateFrame("Frame", "EnemyCursorPicker", UIParent, "ButtonFrameTemplate")

@@ -46,11 +46,13 @@ local function setup()
     _G.UnitIsPlayer = function(u) local x = game.units[u]; return x and x.player or false end
     _G.UnitFactionGroup = function(u) local x = game.units[u]; return x and x.faction end
     _G.UnitExists = function(u) return game.units[u] ~= nil end
-    _G.Enum = { Cursormode = { AttackCursor = 4, InspectCursor = 7 }, TooltipDataType = { Unit = 2 } }
+    _G.Enum = { Cursormode = { AttackCursor = 4, InspectCursor = 7, AttackErrorCursor = 53 }, TooltipDataType = { Unit = 2 } }
     _G.SetCursorByMode = function(mode) table.insert(calls.set, mode); if game.onSet then game.onSet() end; return true end
     _G.SpellIsTargeting = function() return game.targeting == true end
     _G.GetCursorInfo = function() return game.holding end
     _G.SetCursor = function(path) table.insert(calls.set, path); return true end
+    _G.CheckInteractDistance = function(_, index) return (game.distance or 0) <= ({ 9.9, 11.1, 9.9, 28 })[index] end
+    _G.InCombatLockdown = function() return game.combat == true end
     _G.ResetCursor = function() calls.reset = calls.reset + 1 end
     _G.EnemyCursorSettings = nil
     local frames = {}
@@ -259,15 +261,60 @@ test("clicking any picker tile chooses it", function()
     _G.GetFileIDFromPath = nil
     assert(loadfile("EnemyCursor/Picker.lua"))("EnemyCursor", ns)
     ns.Picker.Show()
-    for _, key in ipairs({ "Gunner", "custom", "InspectCursor", "UnableAxe" }) do
+    for _, key in ipairs({ "Gunner", "custom", "InspectCursor" }) do
         local clicked
         for _, f in ipairs(made) do
             local c = rawget(f, "cursor")
+            if c then assert(not c.unable, "can't tile listed: " .. c.key) end
             if c and c.key == key then f.scripts.OnClick(f); clicked = true end
         end
         assert(clicked, "tile for " .. key)
         eq(ns.settings.cursor, key)
     end
+end)
+
+test("out of range shows the chosen cursor's can't version", function()
+    setup()
+    hoverEnemy()
+    game.distance = 20
+    ns.Swap.Tick("hookOnUpdate")
+    eq(calls.set[1], 53, "Attack -> AttackError beyond 10 yards")
+    ns.settings.cursor = "Gunner"
+    ns.Swap.Tick("hookOnUpdate")
+    eq(calls.set[2], "Interface\\CURSOR\\UnableGunner", "image -> Unable image")
+    ns.settings.cursor = "custom"
+    ns.settings.customPath = "Interface\\AddOns\\Mine\\Arrow"
+    ns.Swap.Tick("hookOnUpdate")
+    eq(calls.set[3], "Interface\\AddOns\\Mine\\Arrow", "your image has no can't version")
+    ns.settings.cursor = "AttackCursor"
+    game.distance = 5
+    ns.Swap.Tick("hookOnUpdate")
+    eq(calls.set[4], 4, "in range: normal")
+    game.distance = 20
+    ns.settings.cantRange = 4
+    ns.Swap.Tick("hookOnUpdate")
+    eq(calls.set[5], 4, "within the 28-yard choice: normal")
+    ns.settings.cantRange = 0
+    game.distance = 50
+    ns.Swap.Tick("hookOnUpdate")
+    eq(calls.set[6], 4, "never")
+    ns.settings.cantRange = 3
+    game.combat = true
+    ns.Swap.Tick("hookOnUpdate")
+    eq(calls.set[7], 4, "in combat: normal, not checked")
+    game.combat = false
+    _G.CheckInteractDistance = function() error("blocked") end
+    ns.Swap.Tick("hookOnUpdate")
+    eq(calls.set[8], 4, "check errors: normal")
+    _G.CheckInteractDistance = nil
+    ns.Swap.Tick("hookOnUpdate")
+    eq(calls.set[9], 4, "no check: normal")
+    _G.CheckInteractDistance = function() return false end
+    _G.GetFileIDFromPath = function(path) if not path:find("Unable") then return 1 end end
+    ns.ResetAvailability()
+    ns.settings.cursor = "Gunner"
+    ns.Swap.Tick("hookOnUpdate")
+    eq(calls.set[10], "Interface\\CURSOR\\Gunner", "no can't image in the game: normal image")
 end)
 
 realPrint(("%d passed, %d failed"):format(passed, failed))

@@ -18,6 +18,9 @@ ns.OnLoaded(function()
     o:Checkbox("enabled", "Change the cursor over enemy players",
         "While the mouse is over a player of the other faction, the cursor becomes the one you chose.", refresh)
     o:Button("Cursor", "Choose...", ns.Picker.Show, "Opens the cursor picker.")
+    o:Dropdown("cantRange", "\"Can't\" version beyond", {
+        { 3, "About 10 yards" }, { 4, "About 28 yards" }, { 0, "Never" },
+    }, "Out of range the cursor shows its \"can't\" version, as the game's own cursors do. Not in combat; not for your own image.", refresh)
     o:Header("When to set the cursor")
     for _, h in ipairs(HOOKS) do o:Checkbox(h[1], h[2], h[3] ..
         " The game puts its own cursor back every frame; more of these on means less flicker.", refresh) end

@@ -13,5 +13,8 @@ ns.DEFAULTS = {
     hookMouseover = true,
     hookAnimation = true,
     hookTooltip = true,
+    -- Beyond this CheckInteractDistance index the chosen cursor's "can't" version shows,
+    -- as the game greys its own out of range: 3 about 10 yards, 4 about 28, 0 never.
+    cantRange = 3,
     anyUnit = false, -- testing: swap over every unit (NPCs, friendlies), not just enemy players
 }

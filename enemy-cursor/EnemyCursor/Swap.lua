@@ -19,8 +19,8 @@ end
 -- The game function that sets the chosen cursor and its argument, or nil when it
 -- can't be set (a saved key the game or this version doesn't know, an empty custom
 -- path). Runs every frame, so it makes no closures.
-local function setter()
-    local c = ns.CURSOR_BY_KEY[ns.settings.cursor]
+local function setter(key)
+    local c = ns.CURSOR_BY_KEY[key]
     if not c then return nil end
     if c.mode then
         local m = Enum and Enum.Cursormode and Enum.Cursormode[c.mode]
@@ -38,6 +38,25 @@ local function cursorBusy()
     return SpellIsTargeting() or GetCursorInfo() ~= nil
 end
 
+-- Whether the hovered unit is beyond the cantRange distance, so the "can't" version
+-- shows. Only checked out of combat (modern clients restrict this check against
+-- hostile units in combat); a missing or failing check counts as in range.
+local function outOfRange()
+    local index = ns.settings.cantRange
+    if not index or index == 0 or type(CheckInteractDistance) ~= "function" then return false end
+    if InCombatLockdown() then return false end
+    local ok, inRange = pcall(CheckInteractDistance, "mouseover", index)
+    return ok and inRange == false
+end
+
+-- The key of the cursor to show now: the chosen one, or its "can't" version.
+local function currentKey()
+    local key = ns.settings.cursor
+    local cantKey = ns.CANT[key]
+    if cantKey and ns.Available(ns.CURSOR_BY_KEY[cantKey]) and outOfRange() then return cantKey end
+    return key
+end
+
 -- Whether the hovered unit gets our cursor: an enemy-faction player, or any unit at
 -- all while the anyUnit testing setting is on.
 local function wanted()
@@ -50,7 +69,7 @@ function Swap.Tick(source)
     if busy or not ns.settings then return end
     local s = ns.settings
     if s.enabled and not cursorBusy() and wanted() then
-        local set, arg = setter()
+        local set, arg = setter(currentKey())
         if set and s[source] then
             busy = true
             set(arg)
@@ -65,7 +84,7 @@ end
 
 -- After a settings change: drops our cursor if it shouldn't be shown any more.
 function Swap.Refresh()
-    if active and not (ns.settings.enabled and setter() and wanted()) then
+    if active and not (ns.settings.enabled and setter(ns.settings.cursor) and wanted()) then
         active = false
         ResetCursor()
     end

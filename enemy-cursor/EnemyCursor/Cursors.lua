@@ -114,13 +114,20 @@ local ERRORS = {
 
 local labels = {}
 for _, cursor in ipairs(ns.CURSORS) do labels[cursor.key] = cursor.label end
+-- The "can't" versions aren't offered in the picker: ns.CANT maps a cursor's key to its
+-- "can't" version's key, shown instead while out of range (Swap.lua).
+ns.CANT = {}
+local function cant(baseKey, entry)
+    entry.unable = true
+    ns.CANT[baseKey] = entry.key
+    table.insert(ns.CURSORS, entry)
+end
 for _, e in ipairs(ERRORS) do
     local base = e[1] .. "Cursor"
-    table.insert(ns.CURSORS, c(e[1] .. "ErrorCursor", (labels[base] or e[1]) .. " (can't)",
-        e[2] and ("Unable" .. e[2])))
+    cant(base, c(e[1] .. "ErrorCursor", (labels[base] or e[1]) .. " (can't)", e[2] and ("Unable" .. e[2])))
 end
 for _, i in ipairs(IMAGES) do
-    table.insert(ns.CURSORS, image("Unable" .. i[1], "Unable" .. i[2], i[3] .. " (can't)"))
+    cant(i[1], image("Unable" .. i[1], "Unable" .. i[2], i[3] .. " (can't)"))
 end
 
 ns.CURSOR_BY_KEY = {}
@@ -130,12 +137,18 @@ for _, cursor in ipairs(ns.CURSORS) do ns.CURSOR_BY_KEY[cursor.key] = cursor end
 -- (GetFileIDFromPath gives nil) is hidden. The check counts only when it exists, doesn't
 -- error, and knows Gunner (seen working in game); otherwise everything is shown.
 local fileCheck -- nil: not decided yet; false: unreliable; else the function
+local known = {}  -- path -> whether the game has it, once asked
 
-function ns.ResetAvailability() fileCheck = nil end
+function ns.ResetAvailability() fileCheck = nil; known = {} end
 
 local function fileID(path)
     local ok, id = pcall(GetFileIDFromPath, path)
     return ok and id or nil
+end
+
+-- Whether the picker offers a cursor: not a "can't" version, and the game has it.
+function ns.Listed(cursor)
+    return not cursor.unable and ns.Available(cursor)
 end
 
 function ns.Available(cursor)
@@ -145,7 +158,8 @@ function ns.Available(cursor)
             and fileID(ns.CURSOR_BY_KEY.Gunner.path) ~= nil and fileID or false
     end
     if not fileCheck then return true end
-    return fileCheck(cursor.path) ~= nil
+    if known[cursor.path] == nil then known[cursor.path] = fileCheck(cursor.path) ~= nil end
+    return known[cursor.path]
 end
 
 -- The custom path trimmed, or nil when it's empty.

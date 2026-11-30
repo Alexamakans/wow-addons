@@ -5,6 +5,8 @@ While your mouse is over a player of the other faction, the cursor changes to
 one you choose, such as the sword, the magnifying glass or the skinning knife.
 
 - NPCs and players of your own faction keep the normal cursor.
+- Out of range (about 10 yards; changeable in the options) it shows the
+  "can't" version of your cursor, as the game does. Not in combat.
 - It also changes over an enemy player's portrait (target or party frame).
 - The game puts its own cursor back many times a second, so over the world
   the cursor flickers a little. That can't be fully stopped by an addon.
