@@ -146,7 +146,7 @@ test("every cursor in the list is a known mode name", function()
         seen[c.key] = true
     end
     assert(seen[ns.DEFAULTS.cursor], "default is listed")
-    eq(#ns.CURSORS, 94, "Enum.Cursormode but NoCursor and CustomCursor, Driver, Gunner, your image")
+    eq(#ns.CURSORS, 158, "91 modes, 33 images, 33 unable images, your image")
     assert(not seen.NoCursor and not seen.CustomCursor, "left out")
 end)
 
@@ -216,6 +216,24 @@ test("image cursors are set by path", function()
     ns.settings.customPath = "  "
     ns.Swap.Tick("hookOnUpdate")
     eq(#calls.set, 2, "no path, nothing set")
+end)
+
+test("image tiles the game doesn't have are hidden, with a safe fallback", function()
+    setup()
+    local gunner, axe, attack = ns.CURSOR_BY_KEY.Gunner, ns.CURSOR_BY_KEY.Axe, ns.CURSOR_BY_KEY.AttackCursor
+    _G.GetFileIDFromPath = nil
+    eq(ns.Available(axe), true, "no check: shown")
+    _G.GetFileIDFromPath = function(path) if path:find("Gunner") then return 1 end end
+    ns.ResetAvailability()
+    eq(ns.Available(gunner), true, "file exists")
+    eq(ns.Available(axe), false, "file missing")
+    eq(ns.Available(attack), true, "modes always shown")
+    _G.GetFileIDFromPath = function() return nil end
+    ns.ResetAvailability()
+    eq(ns.Available(axe), true, "check doesn't know Gunner either: unreliable, shown")
+    _G.GetFileIDFromPath = function() error("boom") end
+    ns.ResetAvailability()
+    eq(ns.Available(axe), true, "check errors: shown")
 end)
 
 realPrint(("%d passed, %d failed"):format(passed, failed))

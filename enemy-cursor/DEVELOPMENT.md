@@ -21,7 +21,8 @@ luajit tests/run.lua   # the enemy check, set/reset, re-entry guard and hook wir
 - `anyUnit` (testing; Options, `/enemycursor test`): any `mouseover` unit gets the cursor, NPCs and friendlies included.
 - While a spell is targeting (`SpellIsTargeting()`) or something is held on the cursor (`GetCursorInfo()`), the game's cursor is left alone and ours is reset once.
 - A saved cursor name missing from `Enum.Cursormode` does nothing.
-- Image cursors: `SetCursor(path)` takes an image path (Blizzard's `VehicleSeatIndicator.lua` sets `Interface\CURSOR\Driver` and `\Gunner` this way; Gunner checked in game over a world unit, 2026-11-30). The picker offers Driver and Gunner, and "Your image", which uses `settings.customPath` (default `Interface\AddOns\EnemyCursor\Custom`). `Custom.*` in the addon folder is git-ignored, and `scripts/package.sh` leaves git-ignored files out of zips.
+- Image cursors: `SetCursor(path)` takes an image path (Blizzard's `VehicleSeatIndicator.lua` sets `Interface\CURSOR\Driver` and `\Gunner` this way; Gunner checked in game over a world unit, 2026-11-30). The picker offers Driver, Gunner and the 31 other `Interface\Cursor\` images in the community listfile (from all WoW versions; no 2x or `crosshair/` copies), each with its `Unable` version, and "Your image", which uses `settings.customPath` (default `Interface\AddOns\EnemyCursor\Custom`). `Custom.*` in the addon folder is git-ignored, and `scripts/package.sh` leaves git-ignored files out of zips.
+- The picker hides an image tile when `GetFileIDFromPath(path)` is nil (`ns.Available`). The check is trusted only when the function exists, doesn't error and knows Gunner; otherwise every tile shows.
 - The picker lists `ns.CURSORS` (`Cursors.lua`): all 93 `Enum.Cursormode` cursors but NoCursor and CustomCursor, the "can't" (`*ErrorCursor`) versions last. 52 have an `Interface\Cursor\` image (`Unable*` for the error ones); the rest show by name.
 
 ## Not yet checked in game
@@ -29,6 +30,7 @@ luajit tests/run.lua   # the enemy check, set/reset, re-entry guard and hook wir
 - Which hooks reduce the flicker, and whether all six together beat `OnUpdate` alone.
 - That the animation hook and the zero-interval ticker run every frame.
 - That every `Interface\Cursor\` image shows in the picker, and that every listed mode name exists in `Enum.Cursormode` (the cursors without an image especially).
+- That `GetFileIDFromPath` exists on Forever and knows `Interface\CURSOR\Gunner` (if not, every image tile shows, missing ones blank), and which listfile images Forever has.
 - That a custom image works as a cursor: which formats and sizes, whether a new file needs a game restart, and what an unknown path does (probably the default cursor, or none).
 - That the path box and "Your image" tile behave (the tile shows the image; Enter picks it).
 - That the picker opens in front of the Settings panel (DIALOG strata, raised).

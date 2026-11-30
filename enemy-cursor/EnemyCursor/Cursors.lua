@@ -59,14 +59,38 @@ ns.CURSORS = {
     c("GamepadInteractCursor", "Gamepad interact"),
 }
 
--- Game cursor images with no Enum.Cursormode of their own; Blizzard's
--- VehicleSeatIndicator.lua sets these by path. Then the player's own image.
-local function image(file, label)
+-- Game cursor images with no Enum.Cursormode of their own, set by path. Blizzard's
+-- VehicleSeatIndicator.lua sets Driver and Gunner this way. The rest are every other
+-- Interface\\Cursor\\ image in the community listfile, from all WoW versions: the
+-- picker hides any the game says it doesn't have (ns.Available). Each also has an
+-- Unable<file> ("can't") image, listed with the other "can't" cursors below.
+local IMAGES = {
+    { "Driver", "Driver", "Vehicle driver" }, { "Gunner", "Gunner", "Vehicle gunner" },
+    { "Axe", "Axe", "Axe" }, { "Sawblade", "Sawblade", "Saw blade" },
+    { "Fishing", "Fishing", "Fishing" }, { "DisarmTrap", "DisarmTrap", "Disarm trap" },
+    { "EngineerSkin", "EngineerSkin", "Engineer skin" }, { "Ferry", "Ferry", "Ferry" },
+    { "Teleport", "Teleport", "Teleport" }, { "ArgusTeleporter", "ArgusTeleporter", "Argus teleporter" },
+    { "BastionTeleporter", "BastionTeleporter", "Bastion teleporter" },
+    { "ProgenitorFlightMaster", "ProgenitorFlightMaster", "Progenitor flight master" },
+    { "Directions", "Directions", "Directions" }, { "Reforge", "Reforge", "Reforge" },
+    { "Transmogrify", "Transmogrify", "Transmogrify" }, { "VoidStorage", "VoidStorage", "Void storage" },
+    { "WorkOrders", "WorkOrders", "Work orders" }, { "Missions", "Missions", "Missions" },
+    { "Architect", "Architect", "Architect" }, { "Petting", "Petting", "Petting" },
+    { "WildPet", "WildPet", "Wild pet" }, { "WildPetCapturable", "WildPetCapturable", "Wild pet (capturable)" },
+    { "WildPetCrate", "WildPetCrate", "Wild pet crate" }, { "Crosshairs", "Crosshairs", "Crosshairs" },
+    { "PVP", "PVP", "PvP" }, { "QuestInteract", "QuestInteract", "Quest interact" },
+    { "ThumbsUp", "ThumbsUp", "Thumbs up" }, { "OpenHand", "OpenHand", "Open hand (image)" },
+    { "OpenHandGlow", "OpenHandGlow", "Open hand glow" },
+    { "UICursorMove", "UI-Cursor-Move", "Move arrows" }, { "UICursorSize", "UI-Cursor-Size", "Resize arrows" },
+    { "UICursorSizeLeft", "UI-Cursor-SizeLeft", "Resize arrows (left)" },
+    { "UICursorSizeRight", "UI-Cursor-SizeRight", "Resize arrows (right)" },
+}
+
+local function image(key, file, label)
     local path = "Interface\\CURSOR\\" .. file
-    return { key = file, path = path, label = label, texture = path }
+    return { key = key, path = path, label = label, texture = path, checkFile = true }
 end
-table.insert(ns.CURSORS, image("Driver", "Vehicle driver"))
-table.insert(ns.CURSORS, image("Gunner", "Vehicle gunner"))
+for _, i in ipairs(IMAGES) do table.insert(ns.CURSORS, image(i[1], i[2], i[3])) end
 table.insert(ns.CURSORS, { key = "custom", custom = true, label = "Your image" })
 
 -- The "can't do that" version of each cursor that has one: <Name>ErrorCursor, drawn
@@ -95,9 +119,34 @@ for _, e in ipairs(ERRORS) do
     table.insert(ns.CURSORS, c(e[1] .. "ErrorCursor", (labels[base] or e[1]) .. " (can't)",
         e[2] and ("Unable" .. e[2])))
 end
+for _, i in ipairs(IMAGES) do
+    table.insert(ns.CURSORS, image("Unable" .. i[1], "Unable" .. i[2], i[3] .. " (can't)"))
+end
 
 ns.CURSOR_BY_KEY = {}
 for _, cursor in ipairs(ns.CURSORS) do ns.CURSOR_BY_KEY[cursor.key] = cursor end
+
+-- Whether the picker shows a cursor: an image the game says it doesn't have
+-- (GetFileIDFromPath gives nil) is hidden. The check counts only when it exists, doesn't
+-- error, and knows Gunner (seen working in game); otherwise everything is shown.
+local fileCheck -- nil: not decided yet; false: unreliable; else the function
+
+function ns.ResetAvailability() fileCheck = nil end
+
+local function fileID(path)
+    local ok, id = pcall(GetFileIDFromPath, path)
+    return ok and id or nil
+end
+
+function ns.Available(cursor)
+    if not cursor.checkFile then return true end
+    if fileCheck == nil then
+        fileCheck = type(GetFileIDFromPath) == "function"
+            and fileID(ns.CURSOR_BY_KEY.Gunner.path) ~= nil and fileID or false
+    end
+    if not fileCheck then return true end
+    return fileCheck(cursor.path) ~= nil
+end
 
 -- The custom path trimmed, or nil when it's empty.
 function ns.CustomPath()

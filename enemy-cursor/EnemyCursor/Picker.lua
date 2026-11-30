@@ -6,7 +6,7 @@ local _, ns = ...
 local Picker = {}
 ns.Picker = Picker
 
-local COLUMNS, SIZE, GAP, PAD = 10, 40, 4, 14
+local COLUMNS, SIZE, GAP, PAD = 14, 40, 4, 14
 local TOP, BOTTOM = 32, 64 -- title bar; the path box and hint line under the grid
 local frame, pathBox
 local buttons = {}
@@ -68,7 +68,11 @@ local function newButton(index, cursor)
 end
 
 local function create()
-    local rows = math.ceil(#ns.CURSORS / COLUMNS)
+    local shown = {}
+    for _, cursor in ipairs(ns.CURSORS) do
+        if ns.Available(cursor) then table.insert(shown, cursor) end
+    end
+    local rows = math.ceil(#shown / COLUMNS)
     frame = CreateFrame("Frame", "EnemyCursorPicker", UIParent, "ButtonFrameTemplate")
     ButtonFrameTemplate_HidePortrait(frame)
     ButtonFrameTemplate_HideButtonBar(frame)
@@ -94,7 +98,7 @@ local function create()
     pathBox:SetPoint("LEFT", label, "RIGHT", 10, 0)
     pathBox:SetPoint("RIGHT", frame, "RIGHT", -PAD, 0)
 
-    for i, cursor in ipairs(ns.CURSORS) do buttons[i] = newButton(i, cursor) end
+    for i, cursor in ipairs(shown) do buttons[i] = newButton(i, cursor) end
     local hint = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     hint:SetPoint("BOTTOM", 0, 12)
     hint:SetText("Shown over enemy-faction players. Enter in the box uses your image.")
