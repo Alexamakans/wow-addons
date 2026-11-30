@@ -3,7 +3,8 @@ local _, ns = ...
 
 ns.DEFAULTS = {
     enabled = true,
-    cursor = "AttackCursor", -- an Enum.Cursormode key, from ns.CURSORS
+    cursor = "AttackCursor", -- a ns.CURSORS key: an Enum.Cursormode key, an image's name, or "custom"
+    customPath = "Interface\\AddOns\\EnemyCursor\\Custom", -- the "custom" cursor's image
     -- Where in the frame the cursor is set (see Hooks.lua). All on; switchable to
     -- compare how much each one helps against the game's own cursor.
     hookOnUpdate = true,

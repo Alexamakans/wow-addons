@@ -50,6 +50,7 @@ local function setup()
     _G.SetCursorByMode = function(mode) table.insert(calls.set, mode); if game.onSet then game.onSet() end; return true end
     _G.SpellIsTargeting = function() return game.targeting == true end
     _G.GetCursorInfo = function() return game.holding end
+    _G.SetCursor = function(path) table.insert(calls.set, path); return true end
     _G.ResetCursor = function() calls.reset = calls.reset + 1 end
     _G.EnemyCursorSettings = nil
     local frames = {}
@@ -137,13 +138,15 @@ test("every cursor in the list is a known mode name", function()
     setup()
     local seen = {}
     for _, c in ipairs(ns.CURSORS) do
-        assert(type(c.mode) == "string" and c.mode:match("Cursor$"), "mode " .. tostring(c.mode))
+        assert(type(c.key) == "string", "key")
+        assert(c.mode or c.path or c.custom, "how to set " .. c.key)
+        if c.mode then assert(c.mode:match("Cursor$"), "mode " .. c.mode) end
         assert(type(c.label) == "string", "label")
-        assert(not seen[c.mode], "duplicate " .. c.mode)
-        seen[c.mode] = true
+        assert(not seen[c.key], "duplicate " .. c.key)
+        seen[c.key] = true
     end
     assert(seen[ns.DEFAULTS.cursor], "default is listed")
-    eq(#ns.CURSORS, 91, "all of Enum.Cursormode but NoCursor and CustomCursor")
+    eq(#ns.CURSORS, 94, "Enum.Cursormode but NoCursor and CustomCursor, Driver, Gunner, your image")
     assert(not seen.NoCursor and not seen.CustomCursor, "left out")
 end)
 
@@ -198,6 +201,21 @@ test("the testing setting swaps over any unit", function()
     game.units.mouseover = nil
     ns.Swap.Tick("hookOnUpdate")
     eq(calls.reset, 1, "nothing hovered resets")
+end)
+
+test("image cursors are set by path", function()
+    setup()
+    hoverEnemy()
+    ns.settings.cursor = "Gunner"
+    ns.Swap.Tick("hookOnUpdate")
+    eq(calls.set[1], "Interface\\CURSOR\\Gunner", "game image")
+    ns.settings.cursor = "custom"
+    ns.settings.customPath = "Interface\\AddOns\\Mine\\Arrow"
+    ns.Swap.Tick("hookOnUpdate")
+    eq(calls.set[2], "Interface\\AddOns\\Mine\\Arrow", "your image")
+    ns.settings.customPath = "  "
+    ns.Swap.Tick("hookOnUpdate")
+    eq(#calls.set, 2, "no path, nothing set")
 end)
 
 realPrint(("%d passed, %d failed"):format(passed, failed))

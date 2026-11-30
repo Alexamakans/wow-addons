@@ -1,3 +1,5 @@
 .superpowers/
 luac.out
 dist/
+# A player's own cursor image for EnemyCursor
+enemy-cursor/EnemyCursor/Custom.*

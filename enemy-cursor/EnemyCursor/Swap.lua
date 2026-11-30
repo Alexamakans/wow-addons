@@ -16,9 +16,20 @@ function Swap.IsEnemy(unit)
     return theirs ~= mine
 end
 
-local function mode()
-    local m = Enum and Enum.Cursormode and Enum.Cursormode[ns.settings.cursor]
-    return m
+-- The game function that sets the chosen cursor and its argument, or nil when it
+-- can't be set (a saved key the game or this version doesn't know, an empty custom
+-- path). Runs every frame, so it makes no closures.
+local function setter()
+    local c = ns.CURSOR_BY_KEY[ns.settings.cursor]
+    if not c then return nil end
+    if c.mode then
+        local m = Enum and Enum.Cursormode and Enum.Cursormode[c.mode]
+        if m then return SetCursorByMode, m end
+        return nil
+    end
+    local path = c.path or ns.CustomPath()
+    if path then return SetCursor, path end
+    return nil
 end
 
 -- A targeting spell or something held on the cursor (item, spell, money) has its own
@@ -39,10 +50,10 @@ function Swap.Tick(source)
     if busy or not ns.settings then return end
     local s = ns.settings
     if s.enabled and not cursorBusy() and wanted() then
-        local m = mode()
-        if m and s[source] then
+        local set, arg = setter()
+        if set and s[source] then
             busy = true
-            SetCursorByMode(m)
+            set(arg)
             busy = false
             active = true
         end
@@ -54,7 +65,7 @@ end
 
 -- After a settings change: drops our cursor if it shouldn't be shown any more.
 function Swap.Refresh()
-    if active and not (ns.settings.enabled and mode() and wanted()) then
+    if active and not (ns.settings.enabled and setter() and wanted()) then
         active = false
         ResetCursor()
     end

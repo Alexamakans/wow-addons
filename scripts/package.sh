@@ -26,6 +26,9 @@ for toc in "${tocs[@]}"; do
     dir=$(dirname "$toc")
     name=$(basename "$dir")
     cp -r "$dir" "$stage/AddOns/$name"
+    # Files git ignores (a player's own image dropped into the addon, say) aren't shipped.
+    while IFS= read -r f; do rm -f "$stage/AddOns/$name/${f#"$dir"/}"; done \
+        < <(git ls-files --others --ignored --exclude-standard -- "$dir")
     notes=$(sed -n 's/^## Notes: //p' "$toc" | tr -d '\r')
     deps=$(sed -n 's/^## Dependencies: //p' "$toc" | tr -d '\r')
     list+="- ${name}: ${notes}"

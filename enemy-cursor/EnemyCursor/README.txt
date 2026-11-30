@@ -9,6 +9,13 @@ one you choose, such as the sword, the magnifying glass or the skinning knife.
 - The game puts its own cursor back many times a second, so over the world
   the cursor flickers a little. That can't be fully stopped by an addon.
 
+YOUR OWN CURSOR
+
+Save a square image (32x32 or 64x64, .tga or .blp) as Custom.tga in the
+EnemyCursor folder, restart the game, then click "Your image" in the picker.
+For an image elsewhere, type its path in the box under the picker and press
+Enter, e.g. Interface\AddOns\EnemyCursor\MyCursor (no extension needed).
+
 OPTIONS
 
 Esc > Options > AddOns > EnemyCursor: turn it on or off, choose the cursor,

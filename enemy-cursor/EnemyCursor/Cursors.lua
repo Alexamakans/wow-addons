@@ -1,10 +1,12 @@
--- The cursors the picker offers: an Enum.Cursormode key, a label, and the image the
--- game draws for it (the file names Blizzard_GlueXML/Mainline/Redlist.xml lists), or
--- nil when no image is known and the picker shows the label instead.
+-- The cursors the picker offers. Each has a key (what settings.cursor stores), a label,
+-- the image the picker shows (nil: it shows the label), and how it's set: mode, an
+-- Enum.Cursormode key for SetCursorByMode (images: the file names
+-- Blizzard_GlueXML/Mainline/Redlist.xml lists); path, an image for SetCursor; or
+-- custom, the image at settings.customPath.
 local _, ns = ...
 
 local function c(mode, label, file)
-    return { mode = mode, label = label, texture = file and ("Interface\\Cursor\\" .. file) }
+    return { key = mode, mode = mode, label = label, texture = file and ("Interface\\Cursor\\" .. file) }
 end
 
 ns.CURSORS = {
@@ -57,6 +59,16 @@ ns.CURSORS = {
     c("GamepadInteractCursor", "Gamepad interact"),
 }
 
+-- Game cursor images with no Enum.Cursormode of their own; Blizzard's
+-- VehicleSeatIndicator.lua sets these by path. Then the player's own image.
+local function image(file, label)
+    local path = "Interface\\CURSOR\\" .. file
+    return { key = file, path = path, label = label, texture = path }
+end
+table.insert(ns.CURSORS, image("Driver", "Vehicle driver"))
+table.insert(ns.CURSORS, image("Gunner", "Vehicle gunner"))
+table.insert(ns.CURSORS, { key = "custom", custom = true, label = "Your image" })
+
 -- The "can't do that" version of each cursor that has one: <Name>ErrorCursor, drawn
 -- from Interface\Cursor\Unable<file> where the game has that image. Left out of the
 -- whole Enum.Cursormode list: NoCursor and CustomCursor (no image of their own).
@@ -77,9 +89,18 @@ local ERRORS = {
 }
 
 local labels = {}
-for _, cursor in ipairs(ns.CURSORS) do labels[cursor.mode] = cursor.label end
+for _, cursor in ipairs(ns.CURSORS) do labels[cursor.key] = cursor.label end
 for _, e in ipairs(ERRORS) do
     local base = e[1] .. "Cursor"
     table.insert(ns.CURSORS, c(e[1] .. "ErrorCursor", (labels[base] or e[1]) .. " (can't)",
         e[2] and ("Unable" .. e[2])))
+end
+
+ns.CURSOR_BY_KEY = {}
+for _, cursor in ipairs(ns.CURSORS) do ns.CURSOR_BY_KEY[cursor.key] = cursor end
+
+-- The custom path trimmed, or nil when it's empty.
+function ns.CustomPath()
+    local path = (ns.settings.customPath or ""):match("^%s*(.-)%s*$")
+    return path ~= "" and path or nil
 end
