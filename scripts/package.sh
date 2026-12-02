@@ -4,6 +4,7 @@
 # and CHANGELOG.txt. N is the first "## Version N" in CHANGELOG.md.
 # Given an addon name, builds dist/<Name>.zip instead: that addon only, versioned by
 # its .toc, with INSTALL.txt but no changelog. Other zips in dist/ are left alone.
+# Everything in dist/ but the zips is then replaced by the new zip's contents.
 #   scripts/package.sh             every addon
 #   scripts/package.sh RangeTint   one addon
 set -euo pipefail
@@ -90,4 +91,7 @@ sed -i 's/$/\r/' "${files[@]/#/$stage/}" "$stage"/AddOns/*/README.txt # Windows 
 
 rm -f "dist/$zipname"
 (cd "$stage" && zip -qr -X "$OLDPWD/dist/$zipname" "${files[@]}" AddOns)
+# dist/ also holds the new zip unpacked, to look through; zips stay, everything else goes.
+find dist -mindepth 1 -maxdepth 1 ! -name '*.zip' -exec rm -rf {} +
+unzip -q "dist/$zipname" -d dist
 echo "dist/$zipname ($version)"
