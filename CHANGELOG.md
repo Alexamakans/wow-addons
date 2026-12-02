@@ -4,6 +4,10 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
+## Version 12 (2026-12-02)
+
+- **EnemyCursor** (new): while the mouse is over a player of the other faction (in the world or on their portrait), the cursor changes to one you pick, such as the sword, the magnifying glass or your own image. Out of range it shows the "can't" version, as the game does. A "No flicker" option lets the game draw the cursor itself (`/enemycursor`).
+
 ## Version 11 (2026-11-28)
 
 - **RangeTint**: the icon turns red at the same moment as the keybind, instead of a moment later. Also tints the buttons of Bartender4 and other bar addons built on LibActionButton-1.0.
