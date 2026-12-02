@@ -99,7 +99,7 @@ test("an enemy gets the chosen cursor, from enabled hooks only", function()
     hoverEnemy()
     ns.Swap.Tick("hookOnUpdate")
     eq(#calls.set, 1)
-    eq(calls.set[1], 4, "Attack by default")
+    eq(calls.set[1], "Interface\\CURSOR\\Crosshairs", "Crosshairs by default")
     ns.settings.hookOnUpdate = false
     ns.Swap.Tick("hookOnUpdate")
     eq(#calls.set, 1, "hook turned off")
@@ -281,6 +281,7 @@ end)
 
 test("out of range shows the chosen cursor's can't version", function()
     setup()
+    ns.settings.cursor = "AttackCursor"
     hoverEnemy()
     game.distance = 20
     ns.Swap.Tick("hookOnUpdate")
@@ -339,6 +340,7 @@ end)
 
 test("a click keeps our cursor until the mouse moves", function()
     setup()
+    ns.settings.cursor = "AttackCursor"
     hoverEnemy()
     ns.Swap.Tick("hookOnUpdate")
     game.units.mouseover = nil -- the game drops mouseover while a button is down
@@ -366,6 +368,7 @@ end)
 
 test("after a click the can't version seen last is kept", function()
     setup()
+    ns.settings.cursor = "AttackCursor"
     hoverEnemy()
     game.distance = 20
     ns.Swap.Tick("hookOnUpdate")

@@ -6,7 +6,7 @@ version from the first one.
 
 ## Version 12 (2026-12-02)
 
-- **EnemyCursor** (new): while the mouse is over a player of the other faction (in the world or on their portrait), the cursor changes to one you pick, such as the sword, the magnifying glass or your own image. Out of range it shows the "can't" version, as the game does. A "No flicker" option lets the game draw the cursor itself (`/enemycursor`).
+- **EnemyCursor** (new): while the mouse is over a player of the other faction (in the world or on their portrait), the cursor changes to one you pick, crosshairs by default, or another such as the sword, the magnifying glass or your own image. Out of range it shows the "can't" version, as the game does. A "No flicker" option lets the game draw the cursor itself (`/enemycursor`).
 
 ## Version 11 (2026-11-28)
 

@@ -2,7 +2,8 @@ EnemyCursor
 ===========
 
 While your mouse is over a player of the other faction, the cursor changes to
-one you choose, such as the sword, the magnifying glass or the skinning knife.
+one you choose (crosshairs to start with), such as the sword, the magnifying
+glass or the skinning knife.
 
 - NPCs and players of your own faction keep the normal cursor.
 - Out of range (about 10 yards; changeable in the options) it shows the
