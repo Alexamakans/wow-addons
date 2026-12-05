@@ -478,7 +478,9 @@ local function levelRows()
     if route.sales > 0 then summary = summary .. GREY .. " (?)|r" end
     frame.Summary:SetText(summary)
     local message
-    if route.stuck then
+    if route.stuck and route.stuck == from and not rank then
+        message = ("This character hasn't learned %s, so no recipe is usable yet."):format(ns.ProfessionName(prof) or "this profession")
+    elseif route.stuck then
         message = ("No usable recipe at skill %d: reagents unpriced, or nothing to learn there."):format(route.stuck)
     elseif #rows == 0 then
         message = "Nothing to do: the target is not above the current skill."
