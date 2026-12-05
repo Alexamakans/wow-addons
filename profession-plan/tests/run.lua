@@ -100,9 +100,12 @@ local function count(route, kind)
     return n
 end
 
-test("plan: a maxed skill is an empty route the window can sum", function()
+test("plan: empty routes still have totals the window can sum", function()
     local route = plan({}, 300, 300)
     eq(#route.steps, 0); eq(route.spend, 0); eq(route.sales, 0)
+    -- Stuck at the start: no recipe can be used at all.
+    route = plan({ { n = "R", y = 1, g = 10, r = { 1, 1 }, unusable = true } }, 1, 75)
+    eq(route.stuck, 1); eq(route.spend, 0); eq(route.sales, 0)
 end)
 
 test("plan: cheaper recipe, then switches when it goes grey", function()
