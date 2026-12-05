@@ -19,6 +19,7 @@ For working on MailStash in this repository. What it does is in [`MailStash/READ
 13. Whether the game fires `MAIL_FAILED` for a refused attachment. Either way the run should carry on, because only a failure while sending ends it.
 14. Send requested: the split (`C_Container.SplitContainerItem`, then `C_Container.PickupContainerItem` on a free slot) puts exactly n in a free slot; each mail holds the exact requested counts; the request disappears from both characters' trackers after sending; one recipient's mails follow another's.
 15. Withdraw requested: the button sits left of Deposit in the Forever bank frame's bottom bar; `C_Container.UseContainerItem` moves a bank stack to the bags; a split lands in a free bag slot; no taint.
+16. Each character keeps its own default destination (`MailStashCharacter`, per character): set different ones on two characters, log between them, and each keeps its own. A character with none yet starts from the last account-wide value.
 
 ## Install
 
@@ -45,7 +46,7 @@ The addon that adds a panel beside the Send Mail tab. It mails everything this c
   - Right-click under Kept to **Always send** an item, or route it. An item routed here by a category rule offers to remove that rule; it says "(all characters)" because the rule is shared.
   - Its X hides it until the mailbox closes; the arrow next to To: can bring it back. **Show the panel with the Send Mail tab** in the options turns it off for good.
 - **Mail items**, the bottom button, labelled **Send to <name> (N)** (or **Send to 2 characters (N)** when items are routed to several): N is how many mails. It loads the first mail: recipient, subject `Stash 1/3` and up to 12 attachments. Press the normal **Send**. When the mail is out, the next one loads by itself.
-- **The arrow next to To:** pick a recipient from your default destination, your routing destinations and your other characters on this realm and faction. "Make … the default" sets the To: box as the default destination. It takes a full name ("First Last"), or a first name that only one of your characters has. A character shows up in the list once it has logged in with MailStash.
+- **The arrow next to To:** pick a recipient from your default destination, your routing destinations and your other characters on this realm and faction. "Make … the default" sets the To: box as this character's default destination (each character has its own). It takes a full name ("First Last"), or a first name that only one of your characters has. A character shows up in the list once it has logged in with MailStash.
 - Typed gold or a C.O.D. amount is cleared when a run starts: gold is never sent.
 - A send the game doesn't answer within 15 seconds counts as failed. If the success arrives later, the run carries on.
 - Editing the recipient or the attachments yourself stops the run. Press Mail items again to start over from your current bags.

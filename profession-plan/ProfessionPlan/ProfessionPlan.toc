@@ -18,4 +18,5 @@ Prices.lua
 Knowledge.lua
 Options.lua
 Window.lua
+ProfessionButton.lua
 Commands.lua

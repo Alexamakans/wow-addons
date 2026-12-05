@@ -5,6 +5,7 @@
 ## Version: 0.1.0
 ## OptionalDeps: CraftPlanner
 ## SavedVariables: MailStashSettings, MailStashData
+## SavedVariablesPerCharacter: MailStashCharacter
 
 Common.lua
 Core.lua

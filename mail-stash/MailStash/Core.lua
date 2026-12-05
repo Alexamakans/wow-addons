@@ -98,6 +98,24 @@ function ns.KnownCharacters()
     return out
 end
 
+-- The default destination is per character (one alt's bank alt is another's main):
+-- MailStashCharacter keeps it, and ns.settings.destination holds it while logged in so
+-- the options dropdown and the rest of the addon read it like any setting. A character
+-- without one yet starts from the account-wide value older versions saved.
+ns.OnLoaded(function()
+    MailStashCharacter = MailStashCharacter or {}
+    if type(MailStashCharacter.destination) == "string" then
+        ns.settings.destination = MailStashCharacter.destination
+    end
+    MailStashCharacter.destination = ns.settings.destination
+end)
+
+ns.On("PLAYER_LOGOUT", function()
+    if ns.settings and MailStashCharacter then
+        MailStashCharacter.destination = ns.settings.destination
+    end
+end)
+
 ns.OnLoaded(function()
     MailStashData = MailStashData or {}
     local d = MailStashData

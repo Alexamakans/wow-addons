@@ -776,6 +776,21 @@ function Window:Toggle()
     frame:SetShown(not frame:IsShown())
 end
 
+-- Toggles the window on a profession (a skill line): shows it there, or hides it when
+-- it is already showing that one. A profession the plan doesn't cover just toggles.
+function Window:ToggleFor(skillLine)
+    local known = false
+    for _, p in ipairs(ns.PROFESSIONS) do
+        if p.id == skillLine then known = true end
+    end
+    if not frame then create() end
+    if not known or (frame:IsShown() and currentProf() == skillLine) then
+        return self:Toggle()
+    end
+    if currentProf() ~= skillLine then state.prof, state.from, state.to = skillLine, nil, nil end
+    if frame:IsShown() then self:Refresh() else frame:Show() end
+end
+
 ns.OnLoaded(function()
     if AuctionValueAPI then AuctionValueAPI.OnChange(redraw) end
     ns.Knowledge.OnChange(redraw)

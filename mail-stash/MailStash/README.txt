@@ -15,6 +15,7 @@ USING IT
 4. Press the normal Send. The next mail fills in by itself.
 
 - Pick your bank alt with the arrow next to To:, then "Make ... the default".
+  Each character has its own default.
 - Untick an item to skip it this time.
 - Right-click an item to always keep it, or send it (or its whole category) to
   another character.
