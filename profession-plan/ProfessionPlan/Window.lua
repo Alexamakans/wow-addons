@@ -71,11 +71,23 @@ local function ago(t)
     return ("%d d ago"):format(math.floor(s / 86400))
 end
 
--- The profession shown: the one picked, else the character's first, else Alchemy.
+-- The professions to offer: the character's own; every one if it has none (or its
+-- skills haven't loaded yet), so the window still works.
+local function offered()
+    local mine = ns.Knowledge.MyProfessions()
+    if #mine > 0 then return mine end
+    local all = {}
+    for _, p in ipairs(ns.PROFESSIONS) do all[#all + 1] = p.id end
+    return all
+end
+
+-- The profession shown: the one picked while it is offered, else the first offered.
 local function currentProf()
-    if not state.prof then
-        state.prof = ns.Knowledge.MyProfessions()[1] or ns.PROFESSIONS[1].id
+    local list = offered()
+    for _, id in ipairs(list) do
+        if id == state.prof then return state.prof end
     end
+    state.prof, state.from, state.to = list[1], nil, nil
     return state.prof
 end
 
@@ -656,11 +668,12 @@ local function create()
     profDropdown:SetWidth(160)
     profDropdown:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -30)
     profDropdown:SetupMenu(function(_, root)
-        for _, p in ipairs(ns.PROFESSIONS) do
-            local rank = ns.Knowledge.Skill(p.id)
-            local text = rank and ("%s (%d)"):format(p.name, rank) or p.name
-            root:CreateRadio(text, function() return currentProf() == p.id end, function()
-                state.prof, state.from, state.to = p.id, nil, nil
+        for _, id in ipairs(offered()) do
+            local name = ns.ProfessionName(id)
+            local rank = ns.Knowledge.Skill(id)
+            local text = rank and ("%s (%d)"):format(name, rank) or name
+            root:CreateRadio(text, function() return currentProf() == id end, function()
+                state.prof, state.from, state.to = id, nil, nil
                 Window:Refresh()
             end)
         end

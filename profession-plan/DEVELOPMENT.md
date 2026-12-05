@@ -45,7 +45,7 @@ It ships every crafting recipe of Alchemy, Blacksmithing, Cooking, Enchanting, E
 
 ### Window
 
-`/prof` opens it, and so does the note button next to the chat-link button in the profession window: that one opens it on the open profession (or closes it when it already shows that one; for a profession the plan doesn't cover it just toggles). Pick a profession at the top left (your skill is shown next to the ones you have) and a tab at the top right. Drag the title to move it; Esc closes it.
+`/prof` opens it, and so does the scroll button next to the chat-link button in the profession window: that one opens it on the open profession (or closes it when it already shows that one; for a profession the plan doesn't cover it just toggles). Pick a profession at the top left: only the character's own, with its skill (every profession when it has none, or before its skills load) and a tab at the top right. Drag the title to move it; Esc closes it.
 
 ### Level
 
