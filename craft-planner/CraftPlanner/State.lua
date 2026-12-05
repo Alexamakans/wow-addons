@@ -141,9 +141,11 @@ local function api()
         end,
         -- Queues `count` crafts of recipeID for this character, like the "Add to queue" row.
         -- craftItems (optional): item IDs to switch to "craft" (the reagent toggle), so the
-        -- queue crafts them instead of buying them.
-        Enqueue = function(recipeID, count, craftItems)
+        -- queue crafts them instead of buying them. info (optional, as in Recipes:Record):
+        -- the recipe itself, for one no character here has learned yet.
+        Enqueue = function(recipeID, count, craftItems, info)
             if not (ns.queue and recipeID and count and count > 0) then return false end
+            if info then ns.recipes:Remember(recipeID, info) end
             for _, itemID in ipairs(craftItems or {}) do ns.recipes:SetCraft(itemID, true) end
             ns.queue:Add(myGuid(), recipeID, math.floor(count), time())
             ns.Refresh()

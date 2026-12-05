@@ -54,6 +54,18 @@ function Recipes:Record(guid, recipeID, info)
     if info.output then addOutput(self.byOutput, info.output, recipeID) end
 end
 
+-- Stores a recipe nobody here has learned yet (info as in Record), so a queue can plan its
+-- reagents. Recorded data wins: this never overwrites it, and marks no one as knowing it,
+-- so For never offers it as a way to craft a reagent.
+function Recipes:Remember(recipeID, info)
+    if self.data.recipes[recipeID] then return end
+    self.data.recipes[recipeID] = {
+        recipeID = recipeID, output = info.output, qmin = info.qmin, qmax = info.qmax,
+        slots = info.slots, skillLine = info.skillLine,
+    }
+    if info.output then addOutput(self.byOutput, info.output, recipeID) end
+end
+
 -- Removes guid from every recipe for which keep(recipe) is false; a recipe nobody knows any
 -- more is dropped with its byOutput entry.
 local function unlearn(self, guid, keep)

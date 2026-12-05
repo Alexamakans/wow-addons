@@ -42,6 +42,15 @@ function Data.ByOutput(itemID)
     return byOutput[itemID] or NONE
 end
 
+-- A recipe as CraftPlanner's store keeps it (see its Recipes:Record), for queueing one
+-- nobody has learned yet; nil for one that makes no item.
+function Data.PlannerInfo(r)
+    if not r.o then return nil end
+    local slots = {}
+    for i = 1, #(r.r or {}), 2 do slots[#slots + 1] = { itemIDs = { r.r[i] }, qty = r.r[i + 1] } end
+    return { output = r.o, qmin = r.c, qmax = r.c, slots = slots, skillLine = r.p }
+end
+
 function Data.Get(spellID)
     if not byProf then build() end
     return ns.RecipeData[spellID]

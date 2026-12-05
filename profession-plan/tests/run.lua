@@ -47,6 +47,16 @@ end)
 
 -- Skill -------------------------------------------------------------------------------
 
+test("data: PlannerInfo turns a recipe into CraftPlanner's form", function()
+    local ns = load("Core", "RecipeData", "Data")
+    local info = ns.Data.PlannerInfo(ns.Data.Get(2149)) -- Handstitched Leather Boots
+    eq(info.output, 2302); eq(info.qmin, 1); eq(info.qmax, 1); eq(info.skillLine, 165)
+    eq(#info.slots, 2)
+    eq(info.slots[1].itemIDs[1], 2318); eq(info.slots[1].qty, 2)
+    eq(info.slots[2].itemIDs[1], 2320); eq(info.slots[2].qty, 1)
+    eq(ns.Data.PlannerInfo({ p = 333, r = {} }), nil) -- an enchant makes no item
+end)
+
 test("skill: chance and colour", function()
     local S = load("Skill").Skill
     local r = { y = 100, g = 140 }

@@ -27,9 +27,9 @@ luajit shared/tests/run.lua   # from the repository root
 Only checked offline. To check in game:
 
 1. `/prof` opens the window; the profession dropdown, the tabs, the skill boxes, Reset, the checkboxes and the minimum-profit dropdown all work and don't overlap.
-2. Opening a profession window records known recipes (a known recipe loses its Learn row and gets [Queue]).
+2. Opening a profession window records known recipes (a known recipe loses its Learn row).
 3. Opening a profession trainer records costs and skill requirements: Learn rows show `Train (cost)`, and rank rows show their cost. Check that `GetTrainerServiceSkillReq` gives the profession's name and that rank services ("Journeyman" etc.) are recognised.
-4. [Queue] adds the crafts to CraftPlanner's tracker.
+4. [Queue] adds the crafts to CraftPlanner's tracker, unlearned recipes too: the tracker names one by its item and lists its reagents to buy; once learned, crafting it counts down the entry.
 5. The current-skill row highlight follows skill-ups.
 6. Right-click → Exclude takes a recipe out of the route; Options → Clear brings it back.
 7. Money columns fit large amounts without cutting them off.
@@ -82,4 +82,4 @@ The data is account-wide.
 ### Optional dependencies
 
 - **AuctionValue** for prices. Without it everything reads `?` and there is no route.
-- **CraftPlanner** for [Queue] and for what your other characters know.
+- **CraftPlanner** for [Queue] and for what your other characters know. [Queue] works on recipes nobody has learned yet: it passes the recipe from our data (`Data.PlannerInfo`) to `CraftPlannerAPI.Enqueue`, which stores it for the queue. Enchants (no item made) can only be queued once known.

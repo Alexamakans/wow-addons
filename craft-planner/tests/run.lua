@@ -46,6 +46,21 @@ test("recipes: For prefers my recipe, else lowest id in group, else nil", functi
     eq(ns.Recipes.New(data):For(5, G, A).recipeID, 30)
 end)
 
+test("recipes: Remember stores an unlearned recipe without overwriting or offering it", function()
+    local ns = load("Recipes")
+    local data = {}
+    local store = ns.Recipes.New(data)
+    store:SetChar(A, { name = "Alice", realm = "Realm", group = G })
+    store:Remember(40, { output = 5, qmin = 1, qmax = 1, slots = { { itemIDs = { 9 }, qty = 2 } }, skillLine = 1 })
+    eq(data.recipes[40].slots[1].qty, 2)
+    eq(data.known[40], nil)
+    eq(store:For(5, G, A), nil) -- nobody knows it: not a way to craft item 5
+    store:Record(A, 40, { output = 5, qmin = 1, qmax = 1, slots = { { itemIDs = { 9 }, qty = 3 } }, skillLine = 1 })
+    store:Remember(40, { output = 5, qmin = 1, qmax = 1, slots = {}, skillLine = 1 })
+    eq(data.recipes[40].slots[1].qty, 3) -- recorded data wins
+    eq(store:For(5, G, A).recipeID, 40)
+end)
+
 test("recipes: prune a profession, dropped professions, forget a character", function()
     local ns = load("Recipes")
     local data = {}

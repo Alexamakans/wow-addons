@@ -239,7 +239,7 @@ local function onQueue(button)
         -- Reagents the step crafts for skill are set to craft in CraftPlanner too.
         local craftItems = {}
         for _, m in ipairs(d.step and d.step.made or {}) do craftItems[#craftItems + 1] = m.recipe.o end
-        CraftPlannerAPI.Enqueue(d.recipe.id, d.queueCount or 1, craftItems)
+        CraftPlannerAPI.Enqueue(d.recipe.id, d.queueCount or 1, craftItems, ns.Data.PlannerInfo(d.recipe))
     end
 end
 
@@ -309,8 +309,11 @@ local function buildRow(row)
     row:SetScript("OnClick", onRowClick)
 end
 
+-- Unlearned recipes too when they make an item: the queue gets the recipe from our data
+-- (see onQueue).
 local function canQueue(recipe)
-    return CraftPlannerAPI ~= nil and CraftPlannerAPI.Enqueue ~= nil and ns.Knowledge.Known(recipe)
+    return CraftPlannerAPI ~= nil and CraftPlannerAPI.Enqueue ~= nil
+        and (recipe.o ~= nil or ns.Knowledge.Known(recipe))
 end
 
 local function initRow(row, d)

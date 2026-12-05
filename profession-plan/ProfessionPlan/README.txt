@@ -7,7 +7,8 @@ Engineering, First Aid, Leatherworking and Tailoring, including recipes you
 don't know yet.
 
 Needs AuctionValue for prices (scan the auction house first). With
-CraftPlanner, [Queue] buttons add crafts to its queue, and it knows which
+CraftPlanner, [Queue] buttons add crafts to its queue (also recipes you
+haven't learned yet, so it can gather the reagents first), and it knows which
 recipes your other characters have.
 
 USING IT

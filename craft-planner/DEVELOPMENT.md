@@ -15,7 +15,7 @@ A global table for other addons (ProfessionPlan uses it).
 | `Needed(guid)` | `{ [itemID] = count }`: what that character's own queue takes from its bags |
 | `Sends(guid)` | That character's outgoing sends, each with `toName` |
 | `Knows(recipeID)` | Full names of this realm and faction's characters who know the recipe, this character first, or nil |
-| `Enqueue(recipeID, count, craftItems)` | Queues `count` crafts for this character, like the "Add to queue" row; true when queued. `craftItems` (optional): item IDs whose reagent toggle is switched to craft first |
+| `Enqueue(recipeID, count, craftItems, info)` | Queues `count` crafts for this character, like the "Add to queue" row; true when queued. `craftItems` (optional): item IDs whose reagent toggle is switched to craft first. `info` (optional, `{ output, qmin, qmax, slots, skillLine }` as recorded): the recipe, for one no character has learned yet; stored without marking anyone as knowing it, and never over recorded data |
 | `OnChange(fn)` | Calls `fn()` after the queue's needs are recomputed |
 
 ## Untested in game
@@ -59,6 +59,7 @@ This has only been checked offline. Things to check in game:
 35. AH buy panel (untested in game): the docking and look beside the auction house, `SelectBrowseResult` with a hand-made `{itemKey, minPrice = 0}` result, the quantity fill for commodities (via `CommoditiesQuantitySelectionChanged`, on the commodity search results), the item list for non-commodities, the Next order, and the count-down after Buy Now once the mail arrives.
 36. The tracker sits right under the last section the objective tracker shows (Quests, Achievements, ...), following it as quests are added, removed or collapsed, and under "All Objectives" when everything is collapsed. It follows the tracker's layout by hooking its background's `SetPoint` and show/hide; no taint from those hooks.
 37. No taint or "action blocked" on Buy Now after pressing Next or clicking a row in the AH buy panel.
+38. A queued recipe nobody has learned (from ProfessionPlan) shows in the tracker by its item name with its reagents to buy; clicking it does nothing until learned; after learning it, crafting counts it down.
 
 ## Tests
 
