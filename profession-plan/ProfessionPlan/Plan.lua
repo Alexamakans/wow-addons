@@ -96,8 +96,8 @@ function Plan.Route(opts)
         return point, spend, points, made
     end
 
+    if from >= to then return { steps = {}, total = 0, spend = 0, sales = 0 } end
     local result = { steps = {}, total = 0 }
-    if from >= to then return result end
     if #usable == 0 and anyUsable then return nil, "noprice" end
 
     -- back[s][i] = the index made the point before s->s+1 when s+1 was reached with i,

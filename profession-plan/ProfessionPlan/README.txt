@@ -13,7 +13,7 @@ recipes your other characters have.
 USING IT
 
 /prof opens the window. Pick a profession at the top left and a tab at the top
-right. In the profession window, the note button next to the chat-link button
+right. In the profession window, the scroll button next to the chat-link button
 opens it on that profession.
 
 LEVEL TAB

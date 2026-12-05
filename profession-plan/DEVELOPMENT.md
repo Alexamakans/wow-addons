@@ -33,7 +33,7 @@ Only checked offline. To check in game:
 5. The current-skill row highlight follows skill-ups.
 6. Right-click → Exclude takes a recipe out of the route; Options → Clear brings it back.
 7. Money columns fit large amounts without cutting them off.
-8. The note button right of the chat-link button in the profession window (`ProfessionsFrame.CraftingPage.LinkButton`) looks like it, doesn't overlap the search box or the close button, hides with the rank bar, and opens the window on the open profession (`C_TradeSkillUI.GetBaseProfessionInfo`); a second click closes it. The `common-button-tertiary-square-*` atlases and `INV_Misc_Note_01` render.
+8. The scroll button right of the chat-link button in the profession window (`ProfessionsFrame.CraftingPage.LinkButton`) looks like it (frame in BACKGROUND, `INV_Scroll_03` icon above it, hover and pressed atlases swapped by hand), doesn't overlap the search box or the close button, hides with the rank bar and for gathering professions (Mining, Herbalism, Skinning, Fishing), and opens the window on the open profession (`C_TradeSkillUI.GetBaseProfessionInfo`); a second click closes it.
 
 ## Detailed behaviour
 

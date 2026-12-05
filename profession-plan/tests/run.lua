@@ -100,6 +100,11 @@ local function count(route, kind)
     return n
 end
 
+test("plan: a maxed skill is an empty route the window can sum", function()
+    local route = plan({}, 300, 300)
+    eq(#route.steps, 0); eq(route.spend, 0); eq(route.sales, 0)
+end)
+
 test("plan: cheaper recipe, then switches when it goes grey", function()
     local cheap = { n = "Cheap", y = 1, g = 10, r = { 1, 1 }, known = true }
     local dear = { n = "Dear", y = 1, g = 30, r = { 2, 1 }, known = true }
