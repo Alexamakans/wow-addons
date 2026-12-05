@@ -39,8 +39,9 @@ function Search.Rows(store, group, query, expanded, now, opts)
                 icon = f.info.icon, link = f.info.link, total = total, expanded = open }
             if open then
                 table.sort(entries, function(a, b)
-                    if a.total ~= b.total then return a.total > b.total end
-                    return (a.name or ""):lower() < (b.name or ""):lower()
+                    local na, nb = (a.name or ""):lower(), (b.name or ""):lower()
+                    if na ~= nb then return na < nb end
+                    return a.guid < b.guid
                 end)
                 for _, entry in ipairs(entries) do
                     rows[#rows + 1] = { kind = "char", itemID = f.id, guid = entry.guid, name = entry.name,

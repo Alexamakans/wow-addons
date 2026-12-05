@@ -11,23 +11,27 @@ end
 
 local function openPicker()
     MenuUtil.CreateContextMenu(picker, function(_, root)
-        local listed = {}
-        local function entry(name, suffix)
+        -- The default, routing targets and known characters, A to Z.
+        local names, listed = {}, {}
+        local function add(name)
             if not name or name == "" or listed[name:lower()] or ns.IsSelf(name) then return end
             listed[name:lower()] = true
-            root:CreateButton(name .. (suffix or ""), function()
+            names[#names + 1] = name
+        end
+        add(ns.settings.destination)
+        for _, r in ipairs(ns.data.routes) do add(r.to) end
+        for _, name in ipairs(ns.KnownCharacters()) do add(name) end
+        table.sort(names, ns.ByName)
+        root:CreateTitle("Send to")
+        for _, name in ipairs(names) do
+            local suffix = ns.SameName(name, ns.settings.destination) and " (default)" or ""
+            root:CreateButton(name .. suffix, function()
                 -- Picking a recipient by hand ends a run, like typing one does.
                 if ns.Run.active then ns.Run:Cancel() end
                 SendMailNameEditBox:SetText(name)
                 SendMailNameEditBox:SetCursorPosition(0)
             end)
         end
-        root:CreateTitle("Send to")
-        entry(ns.settings.destination, " (default)")
-        for _, r in ipairs(ns.data.routes) do entry(r.to) end
-        local others = ns.KnownCharacters()
-        if #others > 0 then root:CreateDivider() end
-        for _, name in ipairs(others) do entry(name) end
         root:CreateDivider()
         -- Only a full name ("First Last") is a character; a first name alone is completed
         -- from the characters seen with MailStash when exactly one has it.

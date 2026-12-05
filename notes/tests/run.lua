@@ -19,7 +19,7 @@ test("store: character notes by name and realm; emptied notes leave the list", f
     Store.SetCharacter(data, Store.Key("bob Jones", "Other-Realm"), "bob")
     local list = Store.List(data, me)
     eq(#list, 3)
-    eq(list[1].label, "Ana Smith", "me first, even without a note")
+    eq(list[1].label, "Ana Smith", "me included even without a note, A to Z")
     eq(list[2].label, "bob Jones (Other-Realm)", "realm shown when not mine")
     eq(list[3].label, "Zed Brown")
     eq(Store.Character(data, list[3].key), "zed")

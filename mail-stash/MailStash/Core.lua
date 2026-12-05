@@ -88,13 +88,20 @@ function ns.ResolveName(text)
     return full == text and full or nil
 end
 
--- Characters of this group that have logged in with MailStash, sorted, without self.
+-- Names A to Z, ignoring case.
+function ns.ByName(a, b)
+    local la, lb = a:lower(), b:lower()
+    if la ~= lb then return la < lb end
+    return a < b
+end
+
+-- Characters of this group that have logged in with MailStash, A to Z, without self.
 function ns.KnownCharacters()
     local out = {}
     for name in pairs(ns.data.chars[ns.GroupKey()] or {}) do
         if not ns.IsSelf(name) then out[#out + 1] = name end
     end
-    table.sort(out)
+    table.sort(out, ns.ByName)
     return out
 end
 

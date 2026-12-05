@@ -103,11 +103,10 @@ function Plan.Build(stacks, lists, settings, isSelf, skipped, unmailable, reserv
         end
     end
 
-    -- The default destination first, the rest by name.
-    local default = not blocked and settings.destination
+    -- Destinations A to Z.
     table.sort(plan.dests, function(a, b)
-        local ad, bd = ns.SameName(a.name, default), ns.SameName(b.name, default)
-        if ad ~= bd then return ad end
+        local la, lb = a.name:lower(), b.name:lower()
+        if la ~= lb then return la < lb end
         return a.name < b.name
     end)
     table.sort(plan.kept, byName)

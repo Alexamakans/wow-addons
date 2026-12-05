@@ -36,6 +36,16 @@ local function who(guid)
     return ns.State.NameOf(guid) or "?"
 end
 
+-- Rows by the character in `field`, A to Z, then by item.
+local function byWho(list, field)
+    table.sort(list, function(a, b)
+        local x, y = who(a[field]):lower(), who(b[field]):lower()
+        if x ~= y then return x < y end
+        return a.itemID < b.itemID
+    end)
+    return list
+end
+
 -- " (+x on alts)": what other usable characters hold (bags, bank, mail), or "".
 local function onAlts(itemID, me)
     if not (GlobalInventoryAPI and GlobalInventoryAPI.Holdings) then return "" end
@@ -163,7 +173,9 @@ local function build()
     group("To collect", mine.collect, function(c)
         return { kind = "line", text = itemName(c.itemID) .. " ×" .. c.count .. " (" .. (c.where == "bank" and "bank" or "mailbox") .. ")" }
     end)
-    group("Requested", mine.requests, function(r)
+    local requests = {}
+    for _, r in ipairs(mine.requests) do requests[#requests + 1] = r end
+    group("Requested", byWho(requests, "from"), function(r)
         return { kind = "line", text = itemName(r.itemID) .. " ×" .. r.count .. " from " .. who(r.from) .. (r.crafted and " (crafts)" or "") }
     end)
     -- Other characters' buys come after this one's: buying here and mailing works too.
@@ -171,7 +183,7 @@ local function build()
     for _, b in ipairs(mine.buys) do buys[#buys + 1] = b end
     local result = ns.State.Result()
     if result then
-        for _, b in ipairs(ns.Needs.OthersBuys(result, me, soulbound)) do buys[#buys + 1] = b end
+        for _, b in ipairs(byWho(ns.Needs.OthersBuys(result, me, soulbound), "forGuid")) do buys[#buys + 1] = b end
     end
     group("To buy", buys, function(b)
         if b.forGuid then
@@ -185,19 +197,14 @@ local function build()
 
     local sends = {}
     for _, s in ipairs(mine.sends) do sends[#sends + 1] = s end
-    table.sort(sends, function(a, b)
-        local x, y = who(a.to), who(b.to)
-        if x ~= y then return x < y end
-        return a.itemID < b.itemID
-    end)
-    group("To send", sends, function(s)
+    group("To send", byWho(sends, "to"), function(s)
         local where = {}
         if (s.bank or 0) > 0 then where[#where + 1] = "bank" end
         if (s.mail or 0) > 0 then where[#where + 1] = "mailbox" end
         local suffix = #where > 0 and (" (" .. table.concat(where, ", ") .. ")") or ""
         return { kind = "line", text = itemName(s.itemID) .. " ×" .. s.count .. " to " .. who(s.to) .. suffix }
     end)
-    group("To craft for others", others, function(c)
+    group("To craft for others", byWho(others, "forGuid"), function(c)
         return { kind = "line", text = itemName(c.itemID) .. " ×" .. c.crafts .. " for " .. who(c.forGuid) }
     end)
     return list

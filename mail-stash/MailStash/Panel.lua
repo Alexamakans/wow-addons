@@ -31,6 +31,7 @@ local function destinations()
     add(ns.settings.destination)
     for _, r in ipairs(ns.data.routes) do add(r.to) end
     for _, n in ipairs(ns.KnownCharacters()) do add(n) end
+    table.sort(out, ns.ByName)
     return out
 end
 
@@ -222,7 +223,7 @@ end
 local function rows(plan, sends, req)
     local out = {}
     requestedRows(out, sends, req)
-    -- Destinations in plan order; unticked lines stay under their destination.
+    -- Destinations A to Z; unticked lines stay under their destination.
     local byDest, order = {}, {}
     local function dest(name)
         if not byDest[name] then
@@ -239,6 +240,7 @@ local function rows(plan, sends, req)
         local list = dest(line.dest)
         list[#list + 1] = { line = line, checked = false }
     end
+    table.sort(order, ns.ByName)
     for _, name in ipairs(order) do
         out[#out + 1] = { kind = "header", text = "To " .. name }
         local list = byDest[name]

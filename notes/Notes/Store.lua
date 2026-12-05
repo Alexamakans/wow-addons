@@ -39,19 +39,22 @@ function Store.Migrate(data, key, old)
     end
 end
 
--- { key, label } for every character with a note, and `me` even without one: `me`
--- first, then by label. The realm is in the label only when it isn't my realm.
+-- { key, label } for every character with a note, and `me` even without one: all A to Z
+-- by label. The realm is in the label only when it isn't my realm.
 function Store.List(data, me)
     local _, myRealm = Store.Split(me)
     local function item(key)
         local name, realm = Store.Split(key)
         return { key = key, label = realm == myRealm and name or ("%s (%s)"):format(name, realm) }
     end
-    local others = {}
+    local list = { item(me) }
     for key in pairs(data.characters) do
-        if key ~= me then others[#others + 1] = item(key) end
+        if key ~= me then list[#list + 1] = item(key) end
     end
-    table.sort(others, function(a, b) return a.label:lower() < b.label:lower() end)
-    table.insert(others, 1, item(me))
-    return others
+    table.sort(list, function(a, b)
+        local la, lb = a.label:lower(), b.label:lower()
+        if la ~= lb then return la < lb end
+        return a.key < b.key
+    end)
+    return list
 end

@@ -55,6 +55,10 @@ ns.OnLoaded(function()
         end
         add(ns.settings.destination)
         for _, name in ipairs(ns.KnownCharacters()) do add(name) end
+        table.sort(out, function(a, b)
+            if (a[1] == "") ~= (b[1] == "") then return a[1] == "" end
+            return ns.ByName(a[1], b[1])
+        end)
         return out
     end
     o:Dropdown("destination", "Default destination", choices,

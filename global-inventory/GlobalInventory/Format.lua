@@ -36,16 +36,15 @@ function Format.Breakdown(entry, char, now, sep)
     return table.concat(parts, sep)
 end
 
--- Current character first, then by total (most first), then by name.
+-- Characters A to Z.
 function Format.TooltipLines(total, entries, store, currentGuid, now)
     if total == 0 then return {} end
     local sorted = {}
     for i, entry in ipairs(entries) do sorted[i] = entry end
     table.sort(sorted, function(a, b)
-        local aCur, bCur = a.guid == currentGuid, b.guid == currentGuid
-        if aCur ~= bCur then return aCur end
-        if a.total ~= b.total then return a.total > b.total end
-        return a.name:lower() < b.name:lower()
+        local na, nb = a.name:lower(), b.name:lower()
+        if na ~= nb then return na < nb end
+        return a.guid < b.guid
     end)
     local lines = { { "Total", total } }
     for _, entry in ipairs(sorted) do
