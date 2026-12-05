@@ -121,7 +121,7 @@ test("format: breakdown shows first and last name", function()
     store:SetLocation(A, "bags", { [2589] = 4 }, 100)
     local total, entries = store:Count(2589, G)
     ns = load("Store", "Format")
-    local out = ns.Format.TooltipLines(total, entries, store, A, 100)
+    local out = ns.Format.TooltipLines(total, entries, store, 100)
     eq(out[2][1], "  Alice Smith")
 end)
 

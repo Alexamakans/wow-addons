@@ -12,7 +12,7 @@ local function addLines(tooltip)
     if not itemID then return end
 
     local total, entries = ns.store:Count(itemID, ns.group)
-    local lines = ns.Format.TooltipLines(total, entries, ns.store, ns.guid, ns.Now())
+    local lines = ns.Format.TooltipLines(total, entries, ns.store, ns.Now())
     if #lines == 0 then return end
     if not ns.ModifierHeld(ns.settings.tooltipModifier) then
         return ns.AddModifierHint(tooltip, ns.settings.tooltipModifier)

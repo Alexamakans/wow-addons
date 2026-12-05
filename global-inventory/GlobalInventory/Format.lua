@@ -37,7 +37,7 @@ function Format.Breakdown(entry, char, now, sep)
 end
 
 -- Characters A to Z.
-function Format.TooltipLines(total, entries, store, currentGuid, now)
+function Format.TooltipLines(total, entries, store, now)
     if total == 0 then return {} end
     local sorted = {}
     for i, entry in ipairs(entries) do sorted[i] = entry end
