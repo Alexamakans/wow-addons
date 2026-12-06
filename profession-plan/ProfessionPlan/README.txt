@@ -35,6 +35,8 @@ The cheapest route from your current skill to the end of your rank (75, 150,
 - Hover a row for its reagents and prices. Right-click a step to stop it using
   that recipe (for recipes you can't get). The Excluded button lists this
   profession's: untick one to let routes use it again.
+- Tick Lock to keep the route as it is: new prices, recipes or skill-ups no
+  longer change it. Untick it to plan again. Each character keeps its own.
 
 Sale prices assume everything sells at today's price.
 

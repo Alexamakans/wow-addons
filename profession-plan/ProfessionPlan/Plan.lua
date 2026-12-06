@@ -192,3 +192,42 @@ function Plan.Route(opts)
     result.spend, result.sales, result.total = spend, sales, spend - sales
     return result
 end
+
+-- A route as saved data, for a locked plan: each step's recipe (and the recipes it
+-- crafts along the way) kept as its id, the rest copied.
+local function copy(t)
+    local out = {}
+    for k, v in pairs(t) do out[k] = type(v) == "table" and copy(v) or v end
+    return out
+end
+
+function Plan.Freeze(route)
+    local saved = copy(route)
+    saved.steps = {}
+    for i, s in ipairs(route.steps) do
+        local st = copy(s)
+        st.recipe = s.recipe and s.recipe.id
+        if s.made then
+            st.made = {}
+            for j, m in ipairs(s.made) do st.made[j] = { recipe = m.recipe.id, crafts = m.crafts } end
+        end
+        saved.steps[i] = st
+    end
+    return saved
+end
+
+-- A saved route back, its recipes looked up with get(id). Nil when one is gone.
+function Plan.Thaw(saved, get)
+    local route = copy(saved)
+    for _, st in ipairs(route.steps or {}) do
+        if st.recipe then
+            st.recipe = get(st.recipe)
+            if not st.recipe then return nil end
+        end
+        for _, m in ipairs(st.made or {}) do
+            m.recipe = get(m.recipe)
+            if not m.recipe then return nil end
+        end
+    end
+    return route
+end

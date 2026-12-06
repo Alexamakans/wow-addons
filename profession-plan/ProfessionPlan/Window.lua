@@ -15,7 +15,8 @@ local GREY, RED, GREEN, YELLOW = "|cff808080", "|cffff4040", "|cff40ff40", "|cff
 local COLORS = { orange = "|cffff8040", yellow = "|cffffff00", green = "|cff40c040", grey = "|cff808080" }
 
 local frame, scrollBox, profDropdown, fromBox, toBox, itemsCheck, minDropdown, knownCheck, aboveCheck
-local excludedButton
+local excludedButton, lockCheck, reset
+local lastRoute -- the route last planned live, with its from and to, for Lock
 local tabs = {}
 -- Session state: the open tab and profession, and skill boxes the user typed into.
 local state = { tab = "level", prof = nil, from = nil, to = nil, open = {} }
@@ -439,20 +440,46 @@ local function plan(opts)
     return route, why
 end
 
+-- This character's locked plan for a profession, if any.
+local function lockedPlan(prof)
+    local mine = ns.data.locked[UnitGUID("player")]
+    return mine and mine[prof]
+end
+
+local function setLocked(prof, on)
+    local g = UnitGUID("player")
+    if on then
+        if not (lastRoute and lastRoute.prof == prof) then return end
+        ns.data.locked[g] = ns.data.locked[g] or {}
+        ns.data.locked[g][prof] = { from = lastRoute.from, to = lastRoute.to, route = ns.Plan.Freeze(lastRoute.route) }
+    elseif ns.data.locked[g] then
+        ns.data.locked[g][prof] = nil
+    end
+end
+
 local function levelRows()
     local prof = currentProf()
     local from, to, rank, maxRank = skillBoxes(prof)
-    if not fromBox:HasFocus() then fromBox:SetNumber(from) end
-    if not toBox:HasFocus() then toBox:SetNumber(to) end
-    local route, why = plan(function() return {
-        recipes = ns.Data.ForProf(prof), from = from, to = to, maxRank = maxRank or 0,
-        price = function(id) return (cost:Unit(id)) end,
-        value = function(r) return cost:Value(r) end,
-        bundle = function(r, s, chance) return cost:Bundle(r, s, chance) end,
-        perCraft = ns.settings.perCraft,
-        info = function(r) return ns.Knowledge.Info(r, ns.settings.recipeItems) end,
-        rankCost = function(cap) return ns.Knowledge.RankCost(prof, cap) end,
-    } end)
+    local lock = lockedPlan(prof)
+    if lock then from, to = lock.from, lock.to end
+    if lock or not fromBox:HasFocus() then fromBox:SetNumber(from) end
+    if lock or not toBox:HasFocus() then toBox:SetNumber(to) end
+    local route, why
+    if lock then
+        route = ns.Plan.Thaw(lock.route, ns.Data.Get)
+        if not route then return {}, "The locked plan uses a recipe this version no longer has. Untick Lock." end
+    else
+        route, why = plan(function() return {
+            recipes = ns.Data.ForProf(prof), from = from, to = to, maxRank = maxRank or 0,
+            price = function(id) return (cost:Unit(id)) end,
+            value = function(r) return cost:Value(r) end,
+            bundle = function(r, s, chance) return cost:Bundle(r, s, chance) end,
+            perCraft = ns.settings.perCraft,
+            info = function(r) return ns.Knowledge.Info(r, ns.settings.recipeItems) end,
+            rankCost = function(cap) return ns.Knowledge.RankCost(prof, cap) end,
+        } end)
+        lastRoute = route and { prof = prof, from = from, to = to, route = route } or nil
+    end
     local rows = {}
     if not route then
         return rows, why == "noprice"
@@ -492,6 +519,7 @@ local function levelRows()
     for _, d in ipairs(rows) do if d.flood then flooded = flooded + 1 end end
     if flooded > 0 then summary = WARN_ICON .. summary end
     if route.sales > 0 then summary = summary .. GREY .. " (?)|r" end
+    if lock then summary = "Locked · " .. summary end
     frame.Summary:SetText(summary)
     local message
     if route.stuck and route.stuck == from and not rank then
@@ -556,6 +584,10 @@ function Window:Refresh()
     for _, w in ipairs(frame.moneyWidgets) do w:SetShown(not level) end
     itemsCheck:SetChecked(ns.settings.recipeItems)
     excludedButton:SetText(("Excluded (%d)"):format(#ns.ExcludedFor(currentProf())))
+    local locked = lockedPlan(currentProf()) ~= nil
+    lockCheck:SetChecked(locked)
+    fromBox:SetEnabled(not locked); toBox:SetEnabled(not locked); reset:SetEnabled(not locked)
+    itemsCheck:SetEnabled(not locked)
     knownCheck:SetChecked(ns.settings.onlyKnown)
     aboveCheck:SetChecked(ns.settings.aboveSkill)
     aboveCheck:SetEnabled(not ns.settings.onlyKnown)
@@ -707,7 +739,7 @@ local function create()
     local arrow = label(frame, "to", fromBox, 6)
     toBox = skillBox(function(n) state.to = n end)
     toBox:SetPoint("LEFT", arrow, "RIGHT", 10, 0)
-    local reset = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    reset = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     reset:SetSize(60, 20)
     reset:SetPoint("LEFT", toBox, "RIGHT", 6, 0)
     reset:SetText("Reset")
@@ -724,7 +756,11 @@ local function create()
     excludedButton:SetSize(100, 20)
     excludedButton:SetPoint("LEFT", itemsCheck.text, "RIGHT", 10, 0)
     excludedButton:SetScript("OnClick", function(self) ns.PickExcluded(self, currentProf()) end)
-    frame.levelWidgets = { fromLabel, fromBox, arrow, toBox, reset, itemsCheck, excludedButton }
+    lockCheck = checkbox("Lock",
+        "Keep this route as it is now: changes to prices, recipes or your skill no longer re-plan it. Untick to plan again.",
+        function(v) setLocked(currentProf(), v) end)
+    lockCheck:SetPoint("LEFT", excludedButton, "RIGHT", 8, 0)
+    frame.levelWidgets = { fromLabel, fromBox, arrow, toBox, reset, itemsCheck, excludedButton, lockCheck }
 
     local minLabel = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
     minLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", 18, -66)

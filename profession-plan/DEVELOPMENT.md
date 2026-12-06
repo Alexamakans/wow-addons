@@ -32,8 +32,9 @@ Only checked offline. To check in game:
 4. [Queue] adds the crafts to CraftPlanner's tracker, unlearned recipes too: the tracker names one by its item and lists its reagents to buy; once learned, crafting it counts down the entry.
 5. The current-skill row highlight follows skill-ups.
 6. Right-click → Exclude takes a recipe out of the route, and the Level tab's Excluded (N) button counts it (the shown profession's only). That button lists the shown profession's excluded recipes, Options → Excluded recipes → Choose... every profession's (`Name (Profession)`), A–Z as ticked checkboxes; unticking one lets routes use it again without closing the menu, and Clear all lets back in everything listed.
-7. Money columns fit large amounts without cutting them off.
-8. The scroll button right of the chat-link button in the profession window (`ProfessionsFrame.CraftingPage.LinkButton`) looks like it (frame in BACKGROUND, `INV_Scroll_03` icon above it, hover and pressed atlases swapped by hand), doesn't overlap the search box or the close button, hides with the rank bar and for gathering professions (Mining, Herbalism, Skinning, Fishing), and opens the window on the open profession (`C_TradeSkillUI.GetBaseProfessionInfo`); a second click closes it.
+7. Lock (Level tab, right of Excluded) keeps the shown route: price scans, skill-ups and newly known recipes don't change it, the skill boxes, Reset and Recipe items are greyed out, the summary starts with `Locked ·`, and it survives `/reload`. Unticking plans live again. Locks are per character and per profession.
+8. Money columns fit large amounts without cutting them off.
+9. The scroll button right of the chat-link button in the profession window (`ProfessionsFrame.CraftingPage.LinkButton`) looks like it (frame in BACKGROUND, `INV_Scroll_03` icon above it, hover and pressed atlases swapped by hand), doesn't overlap the search box or the close button, hides with the rank bar and for gathering professions (Mining, Herbalism, Skinning, Fishing), and opens the window on the open profession (`C_TradeSkillUI.GetBaseProfessionInfo`); a second click closes it.
 
 ## Detailed behaviour
 
@@ -63,6 +64,7 @@ The cheapest route from **Skill** to **to**. Skill starts at your current skill 
 - Each step shows the colours it goes through (`orange-green`).
 - The summary (bottom right) shows the route's cost (or profit), what you spend and what the crafts sell for, and what you still have to buy after your bags, with crafted reagents broken down into what they're made of.
 - **Recipe items**: whether the route may use recipes taught by a recipe item. Only items a vendor or the auction house has been seen selling (by AuctionValue) are used.
+- **Lock** keeps the shown route as it is (saved per character and profession in `ProfessionPlanData.locked`, recipes stored by id through `Plan.Freeze`/`Plan.Thaw`). Prices, skill-ups, newly known recipes and exclusions no longer re-plan it; the current-skill highlight, flood warnings and "to buy" still follow the live game. If a later data update drops one of its recipes, the window asks to untick it.
 - Hover a row for the item, its skill colours and the reagents with their prices. Right-click a step to keep that recipe out of routes (the **Excluded (N)** button next to Recipe items, or Options → Excluded recipes, lets them back in one at a time or all). Use it for recipes you can't get, such as a specialization's.
 
 The planner looks at the whole route: it charges a recipe's learn cost once, and switches recipes where that is cheaper overall. Every craft counts as costing 1 copper more, so among equally cheap routes the one with fewer crafts wins; **Routes: fewer crafts** in the options raises that.

@@ -41,6 +41,7 @@ ns.RANKS = { { cap = 75, name = "Journeyman" }, { cap = 150, name = "Expert" }, 
 --   ranks[skillLine][cap] = the cost of the rank that lifts that cap
 --   known[guid] = { [spellID] = true } recipes each character knows
 --   excluded[spellID] = true, recipes the user took out of routes
+--   locked[guid][skillLine] = { from, to, route = Plan.Freeze(route) }, plans kept as they were
 ns.OnLoaded(function()
     local d = ProfessionPlanData or {}
     d.trainer = d.trainer or {}
@@ -48,6 +49,7 @@ ns.OnLoaded(function()
     d.ranks = d.ranks or {}
     d.known = d.known or {}
     d.excluded = d.excluded or {}
+    d.locked = d.locked or {}
     ProfessionPlanData = d
     ns.data = d
 end)

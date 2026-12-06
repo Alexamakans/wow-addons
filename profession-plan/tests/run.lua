@@ -346,6 +346,26 @@ test("plan: a step counts the reagents it crafts towards skill", function()
     eq(route.total, 180)
 end)
 
+test("plan: a locked route saves recipes as ids and comes back the same", function()
+    local c, bolt, shirt = shirtWorld()
+    local P = load("Core", "Skill", "Plan").Plan
+    local route = P.Route({
+        recipes = { shirt }, from = 10, to = 19, maxRank = 300,
+        price = function(id) return (c:Unit(id)) end,
+        bundle = function(r, s, chance) return c:Bundle(r, s, chance) end,
+        info = function() return { known = true, learn = 1 } end,
+        rankCost = function() return 0 end,
+    })
+    shirt.id, bolt.id = 2001, 2002
+    local saved = P.Freeze(route)
+    eq(saved.steps[1].recipe, shirt.id); eq(saved.steps[1].made[1].recipe, bolt.id)
+    local byID = { [shirt.id] = shirt, [bolt.id] = bolt }
+    local back = P.Thaw(saved, function(id) return byID[id] end)
+    eq(back.steps[1].recipe, shirt); eq(back.steps[1].made[1].recipe, bolt)
+    eq(back.steps[1].crafts, 3); eq(back.total, 180)
+    eq(P.Thaw(saved, function(id) return id == shirt.id and shirt or nil end), nil, "a recipe gone")
+end)
+
 test("prices: buying from the listings walks them, then the rest and the vendor", function()
     local P = load("Prices").Prices
     -- 10 needed, the cheapest 10 cost 150 in all.
