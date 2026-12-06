@@ -58,5 +58,5 @@ OPTIONS
 /prof options, or Esc > Options > AddOns > ProfessionPlan: which recipes
 routes use, which prices to use, whether to craft reagents when cheaper, how
 much routes favour fewer crafts (drag the slider, or Type amount... for an
-exact one such as 1g 50s), how crafted items are sold, and Excluded recipes: untick one to let routes use it
-again, or clear them all.
+exact one such as 1g 50s), how crafted items are sold, and Excluded recipes:
+untick one to let routes use it again, or clear them all.
