@@ -33,8 +33,8 @@ The cheapest route from your current skill to the end of your rank (75, 150,
 - A warning icon means the step makes a lot compared with how many are listed
   on the auction house (over 25% by default), so they may not all sell.
 - Hover a row for its reagents and prices. Right-click a step to stop it using
-  that recipe (for recipes you can't get). The Excluded button lists them:
-  untick one to let routes use it again.
+  that recipe (for recipes you can't get). The Excluded button lists this
+  profession's: untick one to let routes use it again.
 
 Sale prices assume everything sells at today's price.
 

@@ -32,16 +32,25 @@ ns.MIN_PROFITS = {
 
 local function refresh() if ns.Window then ns.Window:QueueRefresh() end end
 
--- The excluded recipes as ticked checkboxes, A-Z: untick one to let routes use it again.
--- The list is taken when the menu opens, so an unticked one stays until it closes. Also
--- opened from the window's Excluded button (owner).
-function ns.PickExcluded(owner)
+-- Excluded recipes, all or (skillLine) one profession's.
+function ns.ExcludedFor(skillLine)
     local list = {}
     for id in pairs(ns.data.excluded) do
         local r = ns.Data.Get(id)
-        if r then
-            list[#list + 1] = { recipe = r, label = ("%s (%s)"):format(r.n, ns.ProfessionName(r.p) or "?") }
-        end
+        if r and (not skillLine or r.p == skillLine) then list[#list + 1] = r end
+    end
+    return list
+end
+
+-- The excluded recipes as ticked checkboxes, A-Z: untick one to let routes use it again.
+-- The list is taken when the menu opens, so an unticked one stays until it closes. The
+-- window's Excluded button (owner) lists only its profession's (skillLine); Options lists
+-- all, with their profession. Clear all clears only what is listed.
+function ns.PickExcluded(owner, skillLine)
+    local list = {}
+    for _, r in ipairs(ns.ExcludedFor(skillLine)) do
+        local label = skillLine and r.n or ("%s (%s)"):format(r.n, ns.ProfessionName(r.p) or "?")
+        list[#list + 1] = { recipe = r, label = label }
     end
     table.sort(list, function(a, b) return a.label:lower() < b.label:lower() end)
     MenuUtil.CreateContextMenu(owner, function(_, root)
@@ -57,7 +66,7 @@ function ns.PickExcluded(owner)
         else
             root:CreateDivider()
             root:CreateButton("Clear all", function()
-                wipe(ns.data.excluded)
+                for _, e in ipairs(list) do ns.data.excluded[e.recipe.id] = nil end
                 refresh()
             end)
         end

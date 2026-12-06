@@ -555,9 +555,7 @@ function Window:Refresh()
     for _, w in ipairs(frame.levelWidgets) do w:SetShown(level) end
     for _, w in ipairs(frame.moneyWidgets) do w:SetShown(not level) end
     itemsCheck:SetChecked(ns.settings.recipeItems)
-    local excluded = 0
-    for _ in pairs(ns.data.excluded) do excluded = excluded + 1 end
-    excludedButton:SetText(("Excluded (%d)"):format(excluded))
+    excludedButton:SetText(("Excluded (%d)"):format(#ns.ExcludedFor(currentProf())))
     knownCheck:SetChecked(ns.settings.onlyKnown)
     aboveCheck:SetChecked(ns.settings.aboveSkill)
     aboveCheck:SetEnabled(not ns.settings.onlyKnown)
@@ -725,7 +723,7 @@ local function create()
     excludedButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     excludedButton:SetSize(100, 20)
     excludedButton:SetPoint("LEFT", itemsCheck.text, "RIGHT", 10, 0)
-    excludedButton:SetScript("OnClick", function(self) ns.PickExcluded(self) end)
+    excludedButton:SetScript("OnClick", function(self) ns.PickExcluded(self, currentProf()) end)
     frame.levelWidgets = { fromLabel, fromBox, arrow, toBox, reset, itemsCheck, excludedButton }
 
     local minLabel = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
