@@ -15,6 +15,7 @@ local GREY, RED, GREEN, YELLOW = "|cff808080", "|cffff4040", "|cff40ff40", "|cff
 local COLORS = { orange = "|cffff8040", yellow = "|cffffff00", green = "|cff40c040", grey = "|cff808080" }
 
 local frame, scrollBox, profDropdown, fromBox, toBox, itemsCheck, minDropdown, knownCheck, aboveCheck
+local excludedButton
 local tabs = {}
 -- Session state: the open tab and profession, and skill boxes the user typed into.
 local state = { tab = "level", prof = nil, from = nil, to = nil, open = {} }
@@ -554,6 +555,9 @@ function Window:Refresh()
     for _, w in ipairs(frame.levelWidgets) do w:SetShown(level) end
     for _, w in ipairs(frame.moneyWidgets) do w:SetShown(not level) end
     itemsCheck:SetChecked(ns.settings.recipeItems)
+    local excluded = 0
+    for _ in pairs(ns.data.excluded) do excluded = excluded + 1 end
+    excludedButton:SetText(("Excluded (%d)"):format(excluded))
     knownCheck:SetChecked(ns.settings.onlyKnown)
     aboveCheck:SetChecked(ns.settings.aboveSkill)
     aboveCheck:SetEnabled(not ns.settings.onlyKnown)
@@ -668,7 +672,7 @@ local function create()
 
     -- First line: profession and tabs.
     profDropdown = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
-    profDropdown:SetWidth(160)
+    profDropdown:SetWidth(200)
     profDropdown:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -30)
     profDropdown:SetupMenu(function(_, root)
         for _, id in ipairs(offered()) do
@@ -717,7 +721,12 @@ local function create()
         "Let the route use recipes taught by a recipe item that a vendor or the auction house has been seen selling. Its price is added to the route.",
         function(v) ns.settings.recipeItems = v end)
     itemsCheck:SetPoint("LEFT", reset, "RIGHT", 8, 0)
-    frame.levelWidgets = { fromLabel, fromBox, arrow, toBox, reset, itemsCheck }
+    -- The recipes taken out of routes (right-click a step): untick to let one back in.
+    excludedButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    excludedButton:SetSize(100, 20)
+    excludedButton:SetPoint("LEFT", itemsCheck.text, "RIGHT", 10, 0)
+    excludedButton:SetScript("OnClick", function(self) ns.PickExcluded(self) end)
+    frame.levelWidgets = { fromLabel, fromBox, arrow, toBox, reset, itemsCheck, excludedButton }
 
     local minLabel = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
     minLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", 18, -66)
