@@ -66,7 +66,7 @@ function ns.PickExcluded(owner, skillLine)
         else
             root:CreateDivider()
             root:CreateButton("Clear all", function()
-                for _, e in ipairs(list) do ns.data.excluded[e.recipe.id] = nil end
+                for _, e in ipairs(list) do ns.Knowledge.SetExcluded(e.recipe, false) end
                 refresh()
             end)
         end

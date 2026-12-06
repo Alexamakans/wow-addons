@@ -17,6 +17,7 @@ local COLORS = { orange = "|cffff8040", yellow = "|cffffff00", green = "|cff40c0
 local frame, scrollBox, profDropdown, fromBox, toBox, itemsCheck, minDropdown, knownCheck, aboveCheck
 local excludedButton, lockCheck, reset
 local lastRoute -- the route last planned live, with its from and to, for Lock
+local lockedPlan, usable
 local tabs = {}
 -- Session state: the open tab and profession, and skill boxes the user typed into.
 local state = { tab = "level", prof = nil, from = nil, to = nil, open = {} }
@@ -218,9 +219,14 @@ local function onRowClick(row, button)
     if button == "RightButton" and d.recipe and (d.kind == "craft" or d.kind == "learn") then
         MenuUtil.CreateContextMenu(row, function(_, root)
             root:CreateTitle(d.recipe.n)
-            root:CreateButton("Exclude this recipe from routes", function()
+            local exclude = root:CreateButton("Exclude this recipe from routes", function()
                 ns.Knowledge.SetExcluded(d.recipe, true)
             end)
+            -- A locked route doesn't re-plan, so excluding would seem to do nothing.
+            if lockedPlan(currentProf()) then
+                exclude:SetEnabled(false)
+                root:CreateTitle("Untick Lock to change the route")
+            end
         end)
         return
     end
@@ -441,7 +447,7 @@ local function plan(opts)
 end
 
 -- This character's locked plan for a profession, if any.
-local function lockedPlan(prof)
+function lockedPlan(prof)
     local mine = ns.data.locked[UnitGUID("player")]
     return mine and mine[prof]
 end
@@ -586,17 +592,18 @@ function Window:Refresh()
     excludedButton:SetText(("Excluded (%d)"):format(#ns.ExcludedFor(currentProf())))
     local locked = lockedPlan(currentProf()) ~= nil
     lockCheck:SetChecked(locked)
-    fromBox:SetEnabled(not locked); toBox:SetEnabled(not locked); reset:SetEnabled(not locked)
-    itemsCheck:SetEnabled(not locked)
+    for _, w in ipairs({ fromBox, toBox, reset, itemsCheck, excludedButton }) do usable(w, not locked) end
     knownCheck:SetChecked(ns.settings.onlyKnown)
     aboveCheck:SetChecked(ns.settings.aboveSkill)
-    aboveCheck:SetEnabled(not ns.settings.onlyKnown)
+    usable(aboveCheck, not ns.settings.onlyKnown)
     profDropdown:GenerateMenu()
 
     frame.Summary:SetText("")
     cost = newCost()
     local rows, message
     if level then rows, message = levelRows() else rows, message = moneyRows() end
+    -- Lock needs a route to keep: one is planned (or already locked) for this profession.
+    usable(lockCheck, locked or (lastRoute ~= nil and lastRoute.prof == currentProf()))
     scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
     frame.Empty:SetText(message or "")
     frame.Empty:SetShown(#rows == 0 and message ~= nil)
@@ -655,6 +662,16 @@ local function skillBox(onChange)
     end)
     box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     return box
+end
+
+-- Enables or disables a control and greys its text: edit boxes and our checkbox labels
+-- don't grey themselves.
+function usable(w, on)
+    w:SetEnabled(on)
+    local fs = w.text or (w.SetTextColor and w)
+    if not fs then return end
+    fs.enabledColor = fs.enabledColor or { fs:GetTextColor() }
+    if on then fs:SetTextColor(unpack(fs.enabledColor)) else fs:SetTextColor(0.5, 0.5, 0.5) end
 end
 
 local function checkbox(text, tooltip, set)
