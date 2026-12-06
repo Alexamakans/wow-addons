@@ -77,7 +77,7 @@ function Plan.Route(opts)
             end
         end
     end
-    local perCraft = opts.perCraft or 1
+    local perCraft = math.max(1, opts.perCraft or 1) -- at least 1c, to break ties
 
     -- One craft of u at skill s: what it costs, its expected points and the reagents
     -- crafted for it. With them comes the cost of a point, for choosing: a craft that

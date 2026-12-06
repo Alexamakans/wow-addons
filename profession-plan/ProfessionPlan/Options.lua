@@ -34,7 +34,44 @@ function ns.RecipesLabel()
     return "Known recipes only"
 end
 
-ns.PER_CRAFT = { { 1, "Off" }, { 10, "10c a craft" }, { 50, "50c a craft" }, { 100, "1s a craft" }, { 500, "5s a craft" } }
+ns.PER_CRAFT_MAX = 100000 -- 10g
+
+local function perCraftLabel(v)
+    return v == 0 and "Off" or GetMoneyString(v, true)
+end
+
+-- Typing the fewer-crafts amount, besides dragging its slider.
+local perCraftSetting
+local function setPerCraft(box)
+    local copper = ns.Money.Parse(box:GetText())
+    if copper and perCraftSetting then
+        perCraftSetting:SetValue(math.max(0, math.min(copper, ns.PER_CRAFT_MAX)))
+    end
+end
+
+local function registerPerCraftPopup()
+    StaticPopupDialogs["PROFESSIONPLAN_PERCRAFT"] = {
+        text = "Count each craft as costing (for example 1g 50s, 75s or 20c; a number alone is silver; up to 10g):",
+        button1 = ACCEPT,
+        button2 = CANCEL,
+        hasEditBox = 1,
+        maxLetters = 16,
+        OnShow = function(dialog)
+            local box = dialog.GetEditBox and dialog:GetEditBox() or dialog.editBox
+            box:SetText(ns.Money.Text(ns.settings.perCraft))
+            box:HighlightText()
+        end,
+        OnAccept = function(dialog) setPerCraft(dialog.GetEditBox and dialog:GetEditBox() or dialog.editBox) end,
+        EditBoxOnEnterPressed = function(box)
+            setPerCraft(box)
+            box:GetParent():Hide()
+        end,
+        EditBoxOnEscapePressed = function(box) box:GetParent():Hide() end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+    }
+end
 
 -- Copper values for the minimum profit.
 ns.MIN_PROFITS = {
@@ -102,8 +139,11 @@ ns.OnLoaded(function()
         "Which auction price crafted items sell at. High is the price three quarters of the listed quantity sells at or below.", refresh)
     o:Checkbox("craftReagents", "Craft reagents when cheaper",
         "A reagent this character can craft (a bolt of cloth, say) costs the cheaper of buying it and crafting it from its own reagents, any number of levels down.", refresh)
-    o:Dropdown("perCraft", "Routes: fewer crafts", ns.PER_CRAFT,
-        "Count each craft as costing this much more when choosing recipes, so a route with fewer crafts wins over a slightly cheaper one with many. Totals still show real costs.", refresh)
+    local tip = "Count each craft as costing this much more when choosing recipes, so a route with fewer crafts wins over a slightly cheaper one with many. Totals still show real costs."
+    perCraftSetting = o:Slider("perCraft", "Routes: fewer crafts", tip, 0, ns.PER_CRAFT_MAX, 10, perCraftLabel, refresh)
+    registerPerCraftPopup()
+    o:Button("Routes: fewer crafts, exact amount", "Type amount...",
+        function() StaticPopup_Show("PROFESSIONPLAN_PERCRAFT") end, "Type the fewer-crafts amount instead of dragging the slider.")
     o:Dropdown("sellCrafted", "Routes: crafted items are sold", ns.SELL_CHOICES,
         "Take what the crafted items fetch off a route's cost, so it picks recipes that sell well. The auction price is after the 5% cut; the vendor price is what a merchant pays. Make money uses the same choice (Best of both when this is Not counted).", refresh)
     o:Dropdown("floodWarn", "Routes: warn when selling more than", ns.FLOOD_WARN,

@@ -36,6 +36,7 @@ Only checked offline. To check in game:
 8. Money columns fit large amounts without cutting them off.
 9. The scroll button right of the chat-link button in the profession window (`ProfessionsFrame.CraftingPage.LinkButton`) looks like it (frame in BACKGROUND, `INV_Scroll_03` icon above it, hover and pressed atlases swapped by hand), doesn't overlap the search box or the close button, hides with the rank bar and for gathering professions (Mining, Herbalism, Skinning, Fishing), and opens the window on the open profession (`C_TradeSkillUI.GetBaseProfessionInfo`); a second click closes it.
 10. The recipes dropdown's menu stays open while ticking Trainer recipes / Recipe items, and the button text (set with `SetSelectionText`, not used elsewhere in the repo yet) follows the ticks. Settings from the three-choice dropdown carry over (migration 3).
+11. Options → Routes: fewer crafts: the slider label shows coin icons (`GetMoneyString`), dragging and the steppers work, and Type amount... opens the popup, sets the slider and survives `/reload`. The window is now 768 wide with 20 rows: check it fits on small screens.
 
 ## Detailed behaviour
 
@@ -68,7 +69,7 @@ The cheapest route from **Skill** to **to**. Skill starts at your current skill 
 - **Lock** keeps the shown route as it is (saved per character and profession in `ProfessionPlanData.locked`, recipes stored by id through `Plan.Freeze`/`Plan.Thaw`). Prices, skill-ups, newly known recipes and exclusions no longer re-plan it; the current-skill highlight, flood warnings and "to buy" still follow the live game. If a later data update drops one of its recipes, the window asks to untick it.
 - Hover a row for the item, its skill colours and the reagents with their prices. Right-click a step to keep that recipe out of routes (the **Excluded (N)** button next to the recipes dropdown, or Options → Excluded recipes, lets them back in one at a time or all). Use it for recipes you can't get, such as a specialization's.
 
-The planner looks at the whole route: it charges a recipe's learn cost once, and switches recipes where that is cheaper overall. Every craft counts as costing 1 copper more, so among equally cheap routes the one with fewer crafts wins; **Routes: fewer crafts** in the options raises that.
+The planner looks at the whole route: it charges a recipe's learn cost once, and switches recipes where that is cheaper overall. Every craft counts as costing 1 copper more, so among equally cheap routes the one with fewer crafts wins; **Routes: fewer crafts** in the options raises that: a slider from Off to 10g (10c steps), and **Type amount...** next to it takes an exact amount (`1g 50s`, `75s`, `20c`; a number alone is silver; capped at 10g; unreadable text changes nothing). The old dropdown's values carry over; Off moved from 1 to 0 (migration 4), and the planner still counts at least 1c a craft.
 
 ### Make money
 

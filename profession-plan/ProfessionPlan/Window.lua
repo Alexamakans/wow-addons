@@ -6,7 +6,7 @@ local _, ns = ...
 local Window = {}
 ns.Window = Window
 
-local WIDTH, VISIBLE_ROWS = 640, 16
+local WIDTH, VISIBLE_ROWS = 768, 20
 local ROW_HEIGHT, ICON_SIZE = 22, 18
 local TOP = 92 -- the inset starts this far below the frame's top
 local HEIGHT = TOP + VISIBLE_ROWS * ROW_HEIGHT + 8 + 30
@@ -769,7 +769,7 @@ local function create()
         Window:Refresh()
     end)
     sourcesDropdown = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
-    sourcesDropdown:SetWidth(190)
+    sourcesDropdown:SetWidth(230)
     sourcesDropdown:SetPoint("LEFT", reset, "RIGHT", 8, 0)
     -- Known recipes are always used; the two ticks add trainer and recipe-item ones.
     sourcesDropdown:SetSelectionText(function() return ns.RecipesLabel() end)

@@ -57,6 +57,16 @@ test("data: PlannerInfo turns a recipe into CraftPlanner's form", function()
     eq(ns.Data.PlannerInfo({ p = 333, r = {} }), nil) -- an enchant makes no item
 end)
 
+test("money: typed amounts read as copper, and back", function()
+    local ns = load("Money")
+    local P, T = ns.Money.Parse, ns.Money.Text
+    eq(P("1g 50s"), 15000); eq(P("75s"), 7500); eq(P("20c"), 20); eq(P("2g5s"), 20500)
+    eq(P("75"), 7500); eq(P("0"), 0); eq(P(" 1G 2S 3C "), 10203)
+    eq(P(""), nil); eq(P("abc"), nil); eq(P("5x"), nil)
+    eq(T(15000), "1g 50s"); eq(T(20), "20c"); eq(T(0), "0c")
+    for _, v in ipairs({ 0, 7, 150, 10203, 100000 }) do eq(P(T(v)), v) end
+end)
+
 test("skill: chance and colour", function()
     local S = load("Skill").Skill
     local r = { y = 100, g = 140 }

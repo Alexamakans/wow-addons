@@ -608,11 +608,14 @@ function Options:Checkbox(key, label, tooltip, onChange)
     Settings.CreateCheckbox(self.category, register(key, label, onChange), tooltip)
 end
 
--- format(value) -> the label shown right of the slider.
+-- format(value) -> the label shown right of the slider. Returns the setting, whose
+-- SetValue also moves the slider (for typing an exact value, say).
 function Options:Slider(key, label, tooltip, min, max, step, format, onChange)
     local options = Settings.CreateSliderOptions(min, max, step)
     options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, format)
-    Settings.CreateSlider(self.category, register(key, label, onChange), options, tooltip)
+    local setting = register(key, label, onChange)
+    Settings.CreateSlider(self.category, setting, options, tooltip)
+    return setting
 end
 
 -- choices: list of { value, label }, or a function returning one (read each time

@@ -13,11 +13,12 @@ ns.DEFAULTS = {
     aboveSkill = false,       -- Make money: also recipes this character's skill is too low to learn
     reagentSource = "listings", -- reagents: "listings" (what buying them costs now) or an AuctionValue source
     craftReagents = true,     -- a reagent this character can craft costs the cheaper of buying and crafting
-    perCraft = 1,             -- routes: copper each craft counts as costing (more = fewer crafts)
+    perCraft = 0,             -- routes: copper each craft counts as costing (more = fewer crafts)
     sellCrafted = "best",     -- routes count crafted items as sold: "best" of AH and vendor, "ah", "vendor", "none"
     saleSource = "curLow",    -- and for crafted items
     floodWarn = 25,           -- routes: warn when a step sells more than this % of what's listed (0 = off)
-    migrated = 0,             -- settings migrations run (1: reagentSource curHigh -> listings, 2: recipeItems -> recipeSources, 3: recipeSources -> useTrainer/useItems)
+    migrated = 0,             -- settings migrations run (1: reagentSource curHigh -> listings, 2: recipeItems -> recipeSources, 3: recipeSources -> useTrainer/useItems,
+                              -- 4: perCraft Off was 1, is 0)
     windowPoint = "CENTER",
     windowX = 0,
     windowY = 0,
@@ -79,5 +80,9 @@ ns.OnLoaded(function()
         if s == "known" then ns.settings.useTrainer, ns.settings.useItems = false, false end
         if s == "trainer" then ns.settings.useItems = false end
         ns.settings.migrated = 3
+    end
+    if ns.settings.migrated < 4 then
+        if ns.settings.perCraft == 1 then ns.settings.perCraft = 0 end
+        ns.settings.migrated = 4
     end
 end)
