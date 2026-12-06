@@ -481,7 +481,7 @@ local function levelRows()
             value = function(r) return cost:Value(r) end,
             bundle = function(r, s, chance) return cost:Bundle(r, s, chance) end,
             perCraft = ns.settings.perCraft,
-            info = function(r) return ns.Knowledge.Info(r, ns.settings.recipeSources) end,
+            info = function(r) return ns.Knowledge.Info(r, ns.settings.useTrainer, ns.settings.useItems) end,
             rankCost = function(cap) return ns.Knowledge.RankCost(prof, cap) end,
         } end)
         lastRoute = route and { prof = prof, from = from, to = to, route = route } or nil
@@ -532,7 +532,7 @@ local function levelRows()
         message = ("This character hasn't learned %s, so no recipe is usable yet."):format(ns.ProfessionName(prof) or "this profession")
     elseif route.stuck then
         message = ("No usable recipe at skill %d: reagents unpriced, or nothing to learn there."):format(route.stuck)
-        if ns.settings.recipeSources ~= "items" then
+        if not (ns.settings.useTrainer and ns.settings.useItems) then
             message = message .. " The recipes dropdown can let the route use more."
         end
     elseif #rows == 0 then
@@ -771,17 +771,20 @@ local function create()
     sourcesDropdown = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
     sourcesDropdown:SetWidth(190)
     sourcesDropdown:SetPoint("LEFT", reset, "RIGHT", 8, 0)
+    -- Known recipes are always used; the two ticks add trainer and recipe-item ones.
+    sourcesDropdown:SetSelectionText(function() return ns.RecipesLabel() end)
     sourcesDropdown:SetupMenu(function(_, root)
-        for _, c in ipairs(ns.RECIPE_SOURCES) do
-            root:CreateRadio(c[2], function() return ns.settings.recipeSources == c[1] end, function()
-                ns.settings.recipeSources = c[1]
+        root:CreateTitle("Known recipes, plus:")
+        for _, c in ipairs({ { "useTrainer", "Trainer recipes" }, { "useItems", "Recipe items" } }) do
+            root:CreateCheckbox(c[2], function() return ns.settings[c[1]] end, function()
+                ns.settings[c[1]] = not ns.settings[c[1]]
                 Window:Refresh()
             end)
         end
     end)
     sourcesDropdown:SetTooltip(function(tooltip)
         tooltip:SetText("Recipes routes use")
-        tooltip:AddLine(ns.RECIPE_SOURCES_TIP, 1, 1, 1, true)
+        tooltip:AddLine(ns.RECIPES_TIP, 1, 1, 1, true)
     end)
     -- The recipes taken out of routes (right-click a step): untick to let one back in.
     excludedButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")

@@ -376,9 +376,10 @@ test("knowledge: the Recipes setting decides which unknown recipes routes may us
     local trainer = { id = 2, p = 1, y = 50, g = 60 }
     local item = { id = 3, p = 1, y = 50, g = 60, i = 99 }
     local K = ns.Knowledge
-    assert(K.Info(known, "known") and not K.Info(trainer, "known") and not K.Info(item, "known"), "known")
-    assert(K.Info(trainer, "trainer") and not K.Info(item, "trainer"), "trainer")
-    assert(K.Info(trainer, "items") and K.Info(item, "items").how == "item", "items")
+    assert(K.Info(known, false, false) and not K.Info(trainer, false, false) and not K.Info(item, false, false), "known")
+    assert(K.Info(trainer, true, false) and not K.Info(item, true, false), "trainer")
+    assert(not K.Info(trainer, false, true) and K.Info(item, false, true).how == "item", "items, no trainer")
+    assert(K.Info(trainer, true, true) and K.Info(item, true, true), "both")
 end)
 
 test("prices: buying from the listings walks them, then the rest and the vendor", function()

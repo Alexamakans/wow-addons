@@ -4,8 +4,10 @@ local _, ns = ...
 ns.COLOR = "80c0ff"
 
 ns.DEFAULTS = {
-    recipeItems = true,       -- old setting, only read by migration 2 (unknown keys are dropped on load)
-    recipeSources = "items",  -- routes may use: "known" recipes, + "trainer" ones, + recipe "items" with a known price
+    useTrainer = true,        -- routes may use recipes a trainer teaches (known ones always)
+    useItems = true,          -- and recipes taught by a recipe item with a known price
+    recipeItems = true,       -- old settings, only read by migrations 2 and 3 (unknown keys are dropped on load)
+    recipeSources = "items",
     minProfit = 0,            -- Make money: hide rows below this profit per craft (copper)
     onlyKnown = false,        -- Make money: only recipes this character knows
     aboveSkill = false,       -- Make money: also recipes this character's skill is too low to learn
@@ -15,7 +17,7 @@ ns.DEFAULTS = {
     sellCrafted = "best",     -- routes count crafted items as sold: "best" of AH and vendor, "ah", "vendor", "none"
     saleSource = "curLow",    -- and for crafted items
     floodWarn = 25,           -- routes: warn when a step sells more than this % of what's listed (0 = off)
-    migrated = 0,             -- settings migrations run (1: reagentSource curHigh -> listings, 2: recipeItems -> recipeSources)
+    migrated = 0,             -- settings migrations run (1: reagentSource curHigh -> listings, 2: recipeItems -> recipeSources, 3: recipeSources -> useTrainer/useItems)
     windowPoint = "CENTER",
     windowX = 0,
     windowY = 0,
@@ -71,5 +73,11 @@ ns.OnLoaded(function()
     if ns.settings.migrated < 2 then
         if ns.settings.recipeItems == false then ns.settings.recipeSources = "trainer" end
         ns.settings.migrated = 2
+    end
+    if ns.settings.migrated < 3 then
+        local s = ns.settings.recipeSources
+        if s == "known" then ns.settings.useTrainer, ns.settings.useItems = false, false end
+        if s == "trainer" then ns.settings.useItems = false end
+        ns.settings.migrated = 3
     end
 end)

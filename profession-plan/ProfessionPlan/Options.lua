@@ -22,13 +22,17 @@ ns.SELL_CHOICES = {
     { "none", "Not counted" },
 }
 
--- Which recipes leveling routes may use.
-ns.RECIPE_SOURCES = {
-    { "known", "Known recipes only" },
-    { "trainer", "Known + trainer" },
-    { "items", "Known + trainer + recipe items" },
-}
-ns.RECIPE_SOURCES_TIP = "Which recipes leveling routes may use: only those this character knows; also those a trainer teaches (with the training cost); or also those taught by a recipe item (a pattern, plans, ...) a vendor or the auction house has been seen selling, with its price."
+-- Which recipes leveling routes may use, besides known ones.
+ns.RECIPES_TIP = "Leveling routes always use the recipes this character knows. Trainer recipes adds those a trainer teaches (with the training cost); Recipe items adds those taught by a recipe item (a pattern, plans, ...) a vendor or the auction house has been seen selling, with its price."
+
+-- The recipes dropdown's text for the current choice.
+function ns.RecipesLabel()
+    local s = ns.settings
+    if s.useTrainer and s.useItems then return "Known + trainer + recipe items" end
+    if s.useTrainer then return "Known + trainer" end
+    if s.useItems then return "Known + recipe items" end
+    return "Known recipes only"
+end
 
 ns.PER_CRAFT = { { 1, "Off" }, { 10, "10c a craft" }, { 50, "50c a craft" }, { 100, "1s a craft" }, { 500, "5s a craft" } }
 
@@ -84,7 +88,8 @@ end
 ns.OnLoaded(function()
     local o = ns.Options
     o:Begin()
-    o:Dropdown("recipeSources", "Routes: recipes to use", ns.RECIPE_SOURCES, ns.RECIPE_SOURCES_TIP, refresh)
+    o:Checkbox("useTrainer", "Routes: use trainer recipes", ns.RECIPES_TIP, refresh)
+    o:Checkbox("useItems", "Routes: use recipe items", ns.RECIPES_TIP, refresh)
     o:Dropdown("minProfit", "Make money: minimum profit", ns.MIN_PROFITS,
         "Hide recipes that make less than this per craft.", refresh)
     o:Checkbox("onlyKnown", "Make money: only recipes I know",

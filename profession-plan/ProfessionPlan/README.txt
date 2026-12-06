@@ -27,8 +27,8 @@ The cheapest route from your current skill to the end of your rank (75, 150,
   and green recipes not always giving a point.
 - Rows also tell you when to learn a recipe (from a trainer or a recipe item)
   and when to train the next rank.
-- The recipes dropdown picks what the route may use: Known recipes only,
-  Known + trainer, or Known + trainer + recipe items.
+- The recipes dropdown picks what the route may use: your known recipes
+  always, plus Trainer recipes and Recipe items when ticked.
 - The cost counts what you can sell the crafted items for (auction or vendor,
   whichever pays more). A green + means that step makes a profit.
 - The bottom right shows the total cost and what you still need to buy.
