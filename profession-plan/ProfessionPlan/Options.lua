@@ -22,6 +22,14 @@ ns.SELL_CHOICES = {
     { "none", "Not counted" },
 }
 
+-- Which recipes leveling routes may use.
+ns.RECIPE_SOURCES = {
+    { "known", "Known recipes only" },
+    { "trainer", "Known + trainer" },
+    { "items", "Known + trainer + recipe items" },
+}
+ns.RECIPE_SOURCES_TIP = "Which recipes leveling routes may use: only those this character knows; also those a trainer teaches (with the training cost); or also those taught by a recipe item (a pattern, plans, ...) a vendor or the auction house has been seen selling, with its price."
+
 ns.PER_CRAFT = { { 1, "Off" }, { 10, "10c a craft" }, { 50, "50c a craft" }, { 100, "1s a craft" }, { 500, "5s a craft" } }
 
 -- Copper values for the minimum profit.
@@ -76,8 +84,7 @@ end
 ns.OnLoaded(function()
     local o = ns.Options
     o:Begin()
-    o:Checkbox("recipeItems", "Routes may use recipe items",
-        "Let leveling routes use recipes taught by a recipe item (a pattern, plans, ...) when a vendor or the auction house has been seen selling it. Its price is added to the route.", refresh)
+    o:Dropdown("recipeSources", "Routes: recipes to use", ns.RECIPE_SOURCES, ns.RECIPE_SOURCES_TIP, refresh)
     o:Dropdown("minProfit", "Make money: minimum profit", ns.MIN_PROFITS,
         "Hide recipes that make less than this per craft.", refresh)
     o:Checkbox("onlyKnown", "Make money: only recipes I know",

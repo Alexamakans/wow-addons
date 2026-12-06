@@ -27,6 +27,8 @@ The cheapest route from your current skill to the end of your rank (75, 150,
   and green recipes not always giving a point.
 - Rows also tell you when to learn a recipe (from a trainer or a recipe item)
   and when to train the next rank.
+- The recipes dropdown picks what the route may use: Known recipes only,
+  Known + trainer, or Known + trainer + recipe items.
 - The cost counts what you can sell the crafted items for (auction or vendor,
   whichever pays more). A green + means that step makes a profit.
 - The bottom right shows the total cost and what you still need to buy.
@@ -53,7 +55,7 @@ at what skill and for how much, and drops recipes that Forever doesn't teach.
 
 OPTIONS
 
-/prof options, or Esc > Options > AddOns > ProfessionPlan: whether to use
-recipe items, which prices to use, whether to craft reagents when cheaper, how
+/prof options, or Esc > Options > AddOns > ProfessionPlan: which recipes
+routes use, which prices to use, whether to craft reagents when cheaper, how
 crafted items are sold, and Excluded recipes: untick one to let routes use it
 again, or clear them all.

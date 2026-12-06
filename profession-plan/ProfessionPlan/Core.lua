@@ -4,7 +4,8 @@ local _, ns = ...
 ns.COLOR = "80c0ff"
 
 ns.DEFAULTS = {
-    recipeItems = true,       -- routes may use recipes taught by a recipe item with a known price
+    recipeItems = true,       -- old setting, only read by migration 2 (unknown keys are dropped on load)
+    recipeSources = "items",  -- routes may use: "known" recipes, + "trainer" ones, + recipe "items" with a known price
     minProfit = 0,            -- Make money: hide rows below this profit per craft (copper)
     onlyKnown = false,        -- Make money: only recipes this character knows
     aboveSkill = false,       -- Make money: also recipes this character's skill is too low to learn
@@ -14,7 +15,7 @@ ns.DEFAULTS = {
     sellCrafted = "best",     -- routes count crafted items as sold: "best" of AH and vendor, "ah", "vendor", "none"
     saleSource = "curLow",    -- and for crafted items
     floodWarn = 25,           -- routes: warn when a step sells more than this % of what's listed (0 = off)
-    migrated = 0,             -- settings migrations run (1: reagentSource curHigh -> listings)
+    migrated = 0,             -- settings migrations run (1: reagentSource curHigh -> listings, 2: recipeItems -> recipeSources)
     windowPoint = "CENTER",
     windowX = 0,
     windowY = 0,
@@ -66,5 +67,9 @@ ns.OnLoaded(function()
     if ns.settings.migrated < 1 then
         if ns.settings.reagentSource == "curHigh" then ns.settings.reagentSource = "listings" end
         ns.settings.migrated = 1
+    end
+    if ns.settings.migrated < 2 then
+        if ns.settings.recipeItems == false then ns.settings.recipeSources = "trainer" end
+        ns.settings.migrated = 2
     end
 end)

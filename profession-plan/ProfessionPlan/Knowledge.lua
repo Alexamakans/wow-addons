@@ -186,11 +186,14 @@ function Knowledge.Learn(recipe, allowItems)
     return nil, "train", learn, est, offered
 end
 
--- The planner's info(recipe): nil when the route may not use it.
-function Knowledge.Info(recipe, allowItems)
+-- The planner's info(recipe): nil when the route may not use it. sources: the Recipes
+-- setting, "known", "trainer" (also recipes to learn from a trainer) or "items" (also
+-- recipe items).
+function Knowledge.Info(recipe, sources)
     if Knowledge.Excluded(recipe) then return nil end
     if Knowledge.Known(recipe) then return { known = true, learn = 1 } end
-    local cost, how, learn, est, usable, where = Knowledge.Learn(recipe, allowItems)
+    if sources == "known" then return nil end
+    local cost, how, learn, est, usable, where = Knowledge.Learn(recipe, sources == "items")
     if not usable then return nil end
     return { known = false, cost = cost, how = how, learn = learn, estimated = est, where = where }
 end

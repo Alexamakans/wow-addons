@@ -366,6 +366,21 @@ test("plan: a locked route saves recipes as ids and comes back the same", functi
     eq(P.Thaw(saved, function(id) return id == shirt.id and shirt or nil end), nil, "a recipe gone")
 end)
 
+test("knowledge: the Recipes setting decides which unknown recipes routes may use", function()
+    UnitGUID = function() return "me" end
+    local ns = load("Core", "Skill", "Prices", "Knowledge")
+    ns.data = { known = { me = { [1] = true } }, trainer = { [2] = { s = 50, c = 100 } },
+        trainerMax = {}, excluded = {} }
+    ns.Prices.RecipeItem = function() return 500, "vendor" end
+    local known = { id = 1, p = 1, y = 1, g = 10 }
+    local trainer = { id = 2, p = 1, y = 50, g = 60 }
+    local item = { id = 3, p = 1, y = 50, g = 60, i = 99 }
+    local K = ns.Knowledge
+    assert(K.Info(known, "known") and not K.Info(trainer, "known") and not K.Info(item, "known"), "known")
+    assert(K.Info(trainer, "trainer") and not K.Info(item, "trainer"), "trainer")
+    assert(K.Info(trainer, "items") and K.Info(item, "items").how == "item", "items")
+end)
+
 test("prices: buying from the listings walks them, then the rest and the vendor", function()
     local P = load("Prices").Prices
     -- 10 needed, the cheapest 10 cost 150 in all.

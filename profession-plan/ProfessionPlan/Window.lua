@@ -14,7 +14,7 @@ local RANGE_W, MONEY_W, LISTED_W, QUEUE_W = 84, 110, 76, 52
 local GREY, RED, GREEN, YELLOW = "|cff808080", "|cffff4040", "|cff40ff40", "|cffffd100"
 local COLORS = { orange = "|cffff8040", yellow = "|cffffff00", green = "|cff40c040", grey = "|cff808080" }
 
-local frame, scrollBox, profDropdown, fromBox, toBox, itemsCheck, minDropdown, knownCheck, aboveCheck
+local frame, scrollBox, profDropdown, fromBox, toBox, sourcesDropdown, minDropdown, knownCheck, aboveCheck
 local excludedButton, lockCheck, reset
 local lastRoute -- the route last planned live, with its from and to, for Lock
 local lockedPlan, usable
@@ -481,7 +481,7 @@ local function levelRows()
             value = function(r) return cost:Value(r) end,
             bundle = function(r, s, chance) return cost:Bundle(r, s, chance) end,
             perCraft = ns.settings.perCraft,
-            info = function(r) return ns.Knowledge.Info(r, ns.settings.recipeItems) end,
+            info = function(r) return ns.Knowledge.Info(r, ns.settings.recipeSources) end,
             rankCost = function(cap) return ns.Knowledge.RankCost(prof, cap) end,
         } end)
         lastRoute = route and { prof = prof, from = from, to = to, route = route } or nil
@@ -532,6 +532,9 @@ local function levelRows()
         message = ("This character hasn't learned %s, so no recipe is usable yet."):format(ns.ProfessionName(prof) or "this profession")
     elseif route.stuck then
         message = ("No usable recipe at skill %d: reagents unpriced, or nothing to learn there."):format(route.stuck)
+        if ns.settings.recipeSources ~= "items" then
+            message = message .. " The recipes dropdown can let the route use more."
+        end
     elseif #rows == 0 then
         message = "Nothing to do: the target is not above the current skill."
     end
@@ -588,11 +591,11 @@ function Window:Refresh()
     for name, tab in pairs(tabs) do tab:SetEnabled(name ~= state.tab) end
     for _, w in ipairs(frame.levelWidgets) do w:SetShown(level) end
     for _, w in ipairs(frame.moneyWidgets) do w:SetShown(not level) end
-    itemsCheck:SetChecked(ns.settings.recipeItems)
+    sourcesDropdown:GenerateMenu()
     excludedButton:SetText(("Excluded (%d)"):format(#ns.ExcludedFor(currentProf())))
     local locked = lockedPlan(currentProf()) ~= nil
     lockCheck:SetChecked(locked)
-    for _, w in ipairs({ fromBox, toBox, reset, itemsCheck, excludedButton }) do usable(w, not locked) end
+    for _, w in ipairs({ fromBox, toBox, reset, sourcesDropdown, excludedButton }) do usable(w, not locked) end
     knownCheck:SetChecked(ns.settings.onlyKnown)
     aboveCheck:SetChecked(ns.settings.aboveSkill)
     usable(aboveCheck, not ns.settings.onlyKnown)
@@ -764,20 +767,31 @@ local function create()
         state.from, state.to = nil, nil
         Window:Refresh()
     end)
-    itemsCheck = checkbox("Recipe items",
-        "Let the route use recipes taught by a recipe item that a vendor or the auction house has been seen selling. Its price is added to the route.",
-        function(v) ns.settings.recipeItems = v end)
-    itemsCheck:SetPoint("LEFT", reset, "RIGHT", 8, 0)
+    sourcesDropdown = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
+    sourcesDropdown:SetWidth(190)
+    sourcesDropdown:SetPoint("LEFT", reset, "RIGHT", 8, 0)
+    sourcesDropdown:SetupMenu(function(_, root)
+        for _, c in ipairs(ns.RECIPE_SOURCES) do
+            root:CreateRadio(c[2], function() return ns.settings.recipeSources == c[1] end, function()
+                ns.settings.recipeSources = c[1]
+                Window:Refresh()
+            end)
+        end
+    end)
+    sourcesDropdown:SetTooltip(function(tooltip)
+        tooltip:SetText("Recipes routes use")
+        tooltip:AddLine(ns.RECIPE_SOURCES_TIP, 1, 1, 1, true)
+    end)
     -- The recipes taken out of routes (right-click a step): untick to let one back in.
     excludedButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     excludedButton:SetSize(100, 20)
-    excludedButton:SetPoint("LEFT", itemsCheck.text, "RIGHT", 10, 0)
+    excludedButton:SetPoint("LEFT", sourcesDropdown, "RIGHT", 8, 0)
     excludedButton:SetScript("OnClick", function(self) ns.PickExcluded(self, currentProf()) end)
     lockCheck = checkbox("Lock",
         "Keep this route as it is now: changes to prices, recipes or your skill no longer re-plan it. Untick to plan again.",
         function(v) setLocked(currentProf(), v) end)
     lockCheck:SetPoint("LEFT", excludedButton, "RIGHT", 8, 0)
-    frame.levelWidgets = { fromLabel, fromBox, arrow, toBox, reset, itemsCheck, excludedButton, lockCheck }
+    frame.levelWidgets = { fromLabel, fromBox, arrow, toBox, reset, sourcesDropdown, excludedButton, lockCheck }
 
     local minLabel = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
     minLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", 18, -66)
