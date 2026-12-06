@@ -31,7 +31,7 @@ Only checked offline. To check in game:
 3. Opening a profession trainer records costs and skill requirements: Learn rows show `Train (cost)`, and rank rows show their cost. Check that `GetTrainerServiceSkillReq` gives the profession's name and that rank services ("Journeyman" etc.) are recognised.
 4. [Queue] adds the crafts to CraftPlanner's tracker, unlearned recipes too: the tracker names one by its item and lists its reagents to buy; once learned, crafting it counts down the entry.
 5. The current-skill row highlight follows skill-ups.
-6. Right-click → Exclude takes a recipe out of the route; Options → Clear brings it back.
+6. Right-click → Exclude takes a recipe out of the route; Options → Excluded recipes → Choose... lists the excluded ones A–Z as ticked checkboxes (`Name (Profession)`); unticking one lets routes use it again without closing the menu, and Clear all empties the list.
 7. Money columns fit large amounts without cutting them off.
 8. The scroll button right of the chat-link button in the profession window (`ProfessionsFrame.CraftingPage.LinkButton`) looks like it (frame in BACKGROUND, `INV_Scroll_03` icon above it, hover and pressed atlases swapped by hand), doesn't overlap the search box or the close button, hides with the rank bar and for gathering professions (Mining, Herbalism, Skinning, Fishing), and opens the window on the open profession (`C_TradeSkillUI.GetBaseProfessionInfo`); a second click closes it.
 
@@ -63,7 +63,7 @@ The cheapest route from **Skill** to **to**. Skill starts at your current skill 
 - Each step shows the colours it goes through (`orange-green`).
 - The summary (bottom right) shows the route's cost (or profit), what you spend and what the crafts sell for, and what you still have to buy after your bags, with crafted reagents broken down into what they're made of.
 - **Recipe items**: whether the route may use recipes taught by a recipe item. Only items a vendor or the auction house has been seen selling (by AuctionValue) are used.
-- Hover a row for the item, its skill colours and the reagents with their prices. Right-click a step to keep that recipe out of routes (Options has a button to let them back in). Use it for recipes you can't get, such as a specialization's.
+- Hover a row for the item, its skill colours and the reagents with their prices. Right-click a step to keep that recipe out of routes (Options → Excluded recipes lets them back in, one at a time or all). Use it for recipes you can't get, such as a specialization's.
 
 The planner looks at the whole route: it charges a recipe's learn cost once, and switches recipes where that is cheaper overall. Every craft counts as costing 1 copper more, so among equally cheap routes the one with fewer crafts wins; **Routes: fewer crafts** in the options raises that.
 

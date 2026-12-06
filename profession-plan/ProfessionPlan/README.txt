@@ -52,4 +52,5 @@ OPTIONS
 
 /prof options, or Esc > Options > AddOns > ProfessionPlan: whether to use
 recipe items, which prices to use, whether to craft reagents when cheaper, how
-crafted items are sold, and a button to undo excluded recipes.
+crafted items are sold, and Excluded recipes: untick one to let routes use it
+again, or clear them all.

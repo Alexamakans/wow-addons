@@ -32,12 +32,35 @@ ns.MIN_PROFITS = {
 
 local function refresh() if ns.Window then ns.Window:QueueRefresh() end end
 
-local function clearExcluded()
-    local n = 0
-    for _ in pairs(ns.data.excluded) do n = n + 1 end
-    wipe(ns.data.excluded)
-    refresh()
-    return n
+-- The excluded recipes as ticked checkboxes, A-Z: untick one to let routes use it again.
+-- The list is taken when the menu opens, so an unticked one stays until it closes.
+local function pickExcluded()
+    local list = {}
+    for id in pairs(ns.data.excluded) do
+        local r = ns.Data.Get(id)
+        if r then
+            list[#list + 1] = { recipe = r, label = ("%s (%s)"):format(r.n, ns.ProfessionName(r.p) or "?") }
+        end
+    end
+    table.sort(list, function(a, b) return a.label:lower() < b.label:lower() end)
+    MenuUtil.CreateContextMenu(nil, function(_, root)
+        root:CreateTitle("Excluded from routes")
+        for _, e in ipairs(list) do
+            root:CreateCheckbox(e.label, function() return ns.Knowledge.Excluded(e.recipe) end, function()
+                ns.Knowledge.SetExcluded(e.recipe, not ns.Knowledge.Excluded(e.recipe))
+                refresh()
+            end)
+        end
+        if #list == 0 then
+            root:CreateTitle("None")
+        else
+            root:CreateDivider()
+            root:CreateButton("Clear all", function()
+                wipe(ns.data.excluded)
+                refresh()
+            end)
+        end
+    end)
 end
 
 ns.OnLoaded(function()
@@ -63,7 +86,7 @@ ns.OnLoaded(function()
         "Take what the crafted items fetch off a route's cost, so it picks recipes that sell well. The auction price is after the 5% cut; the vendor price is what a merchant pays. Make money uses the same choice (Best of both when this is Not counted).", refresh)
     o:Dropdown("floodWarn", "Routes: warn when selling more than", ns.FLOOD_WARN,
         "Mark a route step whose crafted items, counted as sold on the auction house, are more than this share of how many the latest scan listed. Selling that many would push the price down, so the step's sales are unlikely.", refresh)
-    o:Button("Excluded recipes", "Clear", clearExcluded,
-        "Let routes use every recipe you excluded again (right-click a route step to exclude one).")
+    o:Button("Excluded recipes", "Choose...", pickExcluded,
+        "Untick a recipe you excluded to let routes use it again, or clear them all (right-click a route step to exclude one).")
     o:End()
 end)
