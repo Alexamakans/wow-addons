@@ -9,16 +9,25 @@ ns.Window = Window
 local WIDTH, VISIBLE_ROWS = 768, 20
 local ROW_HEIGHT, ICON_SIZE = 22, 18
 local TOP = 92 -- the inset starts this far below the frame's top
-local HEIGHT = TOP + VISIBLE_ROWS * ROW_HEIGHT + 8 + 30
+local HEADER = 20 -- the column headings at the top of the inset
+local LEFT = 62 -- controls start right of the portrait
+local HEIGHT = TOP + HEADER + VISIBLE_ROWS * ROW_HEIGHT + 8 + 30
 local RANGE_W, MONEY_W, LISTED_W, QUEUE_W = 84, 110, 76, 52
 local GREY, RED, GREEN, YELLOW = "|cff808080", "|cffff4040", "|cff40ff40", "|cffffd100"
 local COLORS = { orange = "|cffff8040", yellow = "|cffffff00", green = "|cff40c040", grey = "|cff808080" }
 
 local frame, scrollBox, profDropdown, fromBox, toBox, sourcesDropdown, minDropdown, knownCheck, aboveCheck
-local excludedButton, lockCheck, reset
+local excludedButton, lockCheck, reset, headings
 local lastRoute -- the route last planned live, with its from and to, for Lock
-local lockedPlan, usable
-local tabs = {}
+local lockedPlan, usable, profIcon
+local TABS = { { key = "level", label = "Level up" }, { key = "money", label = "Make money" } }
+-- Portraits for professions this character hasn't learned (GetProfessionInfo has the rest).
+local ICONS = {
+    [171] = "Interface\\Icons\\Trade_Alchemy", [164] = "Interface\\Icons\\Trade_BlackSmithing",
+    [185] = "Interface\\Icons\\INV_Misc_Food_15", [333] = "Interface\\Icons\\Trade_Engraving",
+    [202] = "Interface\\Icons\\Trade_Engineering", [129] = "Interface\\Icons\\Spell_Holy_SealOfSacrifice",
+    [165] = "Interface\\Icons\\Trade_LeatherWorking", [197] = "Interface\\Icons\\Trade_Tailoring",
+}
 -- Session state: the open tab and profession, and skill boxes the user typed into.
 local state = { tab = "level", prof = nil, from = nil, to = nil, open = {} }
 local WARN_ICON = "|TInterface\\DialogFrame\\UI-Dialog-Icon-AlertNew:14:14|t "
@@ -258,6 +267,9 @@ local function buildRow(row)
     row.Current = row:CreateTexture(nil, "BACKGROUND")
     row.Current:SetAllPoints()
     row.Current:SetColorTexture(1, 0.82, 0, 0.12)
+    row.Stripe = row:CreateTexture(nil, "BACKGROUND", nil, -1)
+    row.Stripe:SetAllPoints()
+    row.Stripe:SetColorTexture(1, 1, 1, 0.03)
 
     row.Left = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     row.Left:SetSize(RANGE_W, ROW_HEIGHT)
@@ -328,6 +340,7 @@ local function initRow(row, d)
     if not row.Left then buildRow(row) end
     row.data = d
     row.Current:SetShown(d.current == true)
+    row.Stripe:SetShown(d.stripe == true)
     row.Name:SetTextColor(1, 1, 1)
     row.Extra:SetText("")
     row.Queue:Hide()
@@ -377,13 +390,13 @@ local function initRow(row, d)
         end
         row.Name:SetText(name)
         if m.listed == "none" then
-            row.Extra:SetText(GREY .. "none listed|r")
+            row.Extra:SetText(GREY .. "none|r")
         elseif m.listed then
-            row.Extra:SetText(m.listed .. " listed")
+            row.Extra:SetText(tostring(m.listed))
         else
             row.Extra:SetText(GREY .. "?|r")
         end
-        row.Money:SetText(GREY .. "cost|r " .. money(m.cost))
+        row.Money:SetText(money(m.cost))
         row.Queue:SetShown(canQueue(d.recipe))
     end
     if d.kind ~= "money" then row.Left:SetJustifyH("LEFT") end
@@ -535,8 +548,10 @@ local function levelRows()
         if not (ns.settings.useTrainer and ns.settings.useItems) then
             message = message .. " The recipes dropdown can let the route use more."
         end
+    elseif #rows == 0 and rank and rank >= ns.MAX_SKILL then
+        message = ("Your %s is at %d, as high as it goes. See Make money for what pays."):format(ns.ProfessionName(prof) or "profession", rank)
     elseif #rows == 0 then
-        message = "Nothing to do: the target is not above the current skill."
+        message = ("Set the target skill above %d to plan a route."):format(from)
     end
     return rows, message
 end
@@ -588,7 +603,12 @@ end
 function Window:Refresh()
     if not (frame and frame:IsShown()) then return end
     local level = state.tab == "level"
-    for name, tab in pairs(tabs) do tab:SetEnabled(name ~= state.tab) end
+    for i, t in ipairs(TABS) do
+        if t.key == state.tab then PanelTemplates_SetTab(frame, i) end
+    end
+    frame:SetPortraitToAsset(profIcon(currentProf()))
+    for _, h in ipairs(headings.level) do h:SetShown(level) end
+    for _, h in ipairs(headings.money) do h:SetShown(not level) end
     for _, w in ipairs(frame.levelWidgets) do w:SetShown(level) end
     for _, w in ipairs(frame.moneyWidgets) do w:SetShown(not level) end
     sourcesDropdown:GenerateMenu()
@@ -607,6 +627,7 @@ function Window:Refresh()
     if level then rows, message = levelRows() else rows, message = moneyRows() end
     -- Lock needs a route to keep: one is planned (or already locked) for this profession.
     usable(lockCheck, locked or (lastRoute ~= nil and lastRoute.prof == currentProf()))
+    for i, d in ipairs(rows) do d.stripe = i % 2 == 0 end
     scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
     frame.Empty:SetText(message or "")
     frame.Empty:SetShown(#rows == 0 and message ~= nil)
@@ -678,6 +699,44 @@ function usable(w, on)
     if on then fs:SetTextColor(unpack(fs.enabledColor)) else fs:SetTextColor(0.5, 0.5, 0.5) end
 end
 
+-- The profession's icon: from its spellbook entry when learned, else ours.
+function profIcon(id)
+    if GetProfessions then
+        for _, index in pairs({ GetProfessions() }) do
+            local _, icon, _, _, _, _, line = GetProfessionInfo(index)
+            if line == id and icon then return icon end
+        end
+    end
+    return ICONS[id] or 134400
+end
+
+-- A hover tooltip: a title and a line (or a function giving one). Shown on disabled
+-- controls too, where it says why they can't be used.
+local function tip(w, title, body)
+    if w.SetMotionScriptsWhileDisabled then w:SetMotionScriptsWhileDisabled(true) end
+    w:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(title)
+        local text = type(body) == "function" and body() or body
+        if text then GameTooltip:AddLine(text, 1, 1, 1, true) end
+        if self.IsEnabled and not self:IsEnabled() and lockedPlan(currentProf()) then
+            GameTooltip:AddLine("Untick Lock to change the route.", 1, 0.4, 0.4, true)
+        end
+        GameTooltip:Show()
+    end)
+    w:HookScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+-- A heading over a column of the list.
+local function heading(text, point, x, width, justify)
+    local h = frame.Inset:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    h:SetPoint(point, frame.Inset, point, x, -4)
+    h:SetSize(width, HEADER - 6)
+    h:SetJustifyH(justify or "LEFT")
+    h:SetText(text)
+    return h
+end
+
 local function checkbox(text, tooltip, set)
     local cb = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
     cb:SetSize(24, 24)
@@ -689,10 +748,15 @@ local function checkbox(text, tooltip, set)
         set(self:GetChecked() and true or false)
         Window:Refresh()
     end)
+    cb:SetMotionScriptsWhileDisabled(true)
     cb:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(text)
         GameTooltip:AddLine(tooltip, 1, 1, 1, true)
+        if not self:IsEnabled() then
+            GameTooltip:AddLine(self == aboveCheck and "Untick Only recipes I know to use this."
+                or "Nothing to lock yet: a route needs prices first.", 1, 0.4, 0.4, true)
+        end
         GameTooltip:Show()
     end)
     cb:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -701,7 +765,6 @@ end
 
 local function create()
     frame = CreateFrame("Frame", "ProfessionPlanFrame", UIParent, "ButtonFrameTemplate")
-    ButtonFrameTemplate_HidePortrait(frame)
     ButtonFrameTemplate_HideButtonBar(frame)
     frame:SetTitle("ProfessionPlan")
     frame:SetSize(WIDTH, HEIGHT)
@@ -721,10 +784,25 @@ local function create()
     frame:Hide()
     table.insert(UISpecialFrames, "ProfessionPlanFrame") -- Esc closes it
 
-    -- First line: profession and tabs.
+    -- Tabs under the window, like Blizzard's.
+    for i, t in ipairs(TABS) do
+        local tab = CreateFrame("Button", "ProfessionPlanFrameTab" .. i, frame, "PanelTabButtonTemplate")
+        tab:SetID(i)
+        tab:SetText(t.label)
+        tab:SetScript("OnClick", function()
+            state.tab = t.key
+            Window:Refresh()
+        end)
+        tip(tab, t.label, t.key == "level" and "The cheapest way from one skill to another, step by step."
+            or "What each recipe earns per craft at today's auction prices.")
+        if i == 1 then tab:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 12, 2) end
+    end
+    PanelTemplates_SetNumTabs(frame, #TABS)
+
+    -- First line: the profession, the skill range and Lock.
     profDropdown = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
     profDropdown:SetWidth(200)
-    profDropdown:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -30)
+    profDropdown:SetPoint("TOPLEFT", frame, "TOPLEFT", LEFT, -30)
     profDropdown:SetupMenu(function(_, root)
         for _, id in ipairs(offered()) do
             local name = ns.ProfessionName(id)
@@ -736,30 +814,19 @@ local function create()
             end)
         end
     end)
+    profDropdown:SetTooltip(function(tooltip)
+        tooltip:SetText("Profession")
+        tooltip:AddLine("The profession to plan. Lists the ones this character has learned.", 1, 1, 1, true)
+    end)
 
-    local prev
-    for _, t in ipairs({ { "money", "Make money" }, { "level", "Level" } }) do
-        local b = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-        b:SetSize(110, 22)
-        if prev then b:SetPoint("RIGHT", prev, "LEFT", -4, 0) else b:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -14, -30) end
-        b:SetText(t[2])
-        b:SetScript("OnClick", function()
-            state.tab = t[1]
-            Window:Refresh()
-        end)
-        tabs[t[1]] = b
-        prev = b
-    end
-
-    -- Second line: the tab's own controls, and a summary on the right.
-    local fromLabel = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    fromLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", 18, -66)
-    fromLabel:SetText("Skill")
+    local fromLabel = label(frame, "Skill", profDropdown, 16)
     fromBox = skillBox(function(n) state.from = n end)
     fromBox:SetPoint("LEFT", fromLabel, "RIGHT", 10, 0)
+    tip(fromBox, "Start at skill", "The skill the route starts from: your current skill unless you type another (1-300). Enter applies it.")
     local arrow = label(frame, "to", fromBox, 6)
     toBox = skillBox(function(n) state.to = n end)
     toBox:SetPoint("LEFT", arrow, "RIGHT", 10, 0)
+    tip(toBox, "Target skill", "The skill the route ends at (up to 300). Enter applies it.")
     reset = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     reset:SetSize(60, 20)
     reset:SetPoint("LEFT", toBox, "RIGHT", 6, 0)
@@ -768,9 +835,19 @@ local function create()
         state.from, state.to = nil, nil
         Window:Refresh()
     end)
+    tip(reset, "Reset", "Back to your current skill and its current cap.")
+    lockCheck = checkbox("Lock",
+        "Keep this route as it is now: changes to prices, recipes or your skill no longer re-plan it. Untick to plan again.",
+        function(v) setLocked(currentProf(), v) end)
+    lockCheck:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -48, -28)
+
+    -- Second line: what routes may use (Level), or the list's filters (Make money).
+    local recipesLabel = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    recipesLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", LEFT + 4, -66)
+    recipesLabel:SetText("Recipes")
     sourcesDropdown = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
     sourcesDropdown:SetWidth(230)
-    sourcesDropdown:SetPoint("LEFT", reset, "RIGHT", 8, 0)
+    sourcesDropdown:SetPoint("LEFT", recipesLabel, "RIGHT", 8, 0)
     -- Known recipes are always used; the two ticks add trainer and recipe-item ones.
     sourcesDropdown:SetSelectionText(function() return ns.RecipesLabel() end)
     sourcesDropdown:SetupMenu(function(_, root)
@@ -785,20 +862,18 @@ local function create()
     sourcesDropdown:SetTooltip(function(tooltip)
         tooltip:SetText("Recipes routes use")
         tooltip:AddLine(ns.RECIPES_TIP, 1, 1, 1, true)
+        if lockedPlan(currentProf()) then tooltip:AddLine("Untick Lock to change the route.", 1, 0.4, 0.4, true) end
     end)
     -- The recipes taken out of routes (right-click a step): untick to let one back in.
     excludedButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    excludedButton:SetSize(100, 20)
+    excludedButton:SetSize(110, 22)
     excludedButton:SetPoint("LEFT", sourcesDropdown, "RIGHT", 8, 0)
     excludedButton:SetScript("OnClick", function(self) ns.PickExcluded(self, currentProf()) end)
-    lockCheck = checkbox("Lock",
-        "Keep this route as it is now: changes to prices, recipes or your skill no longer re-plan it. Untick to plan again.",
-        function(v) setLocked(currentProf(), v) end)
-    lockCheck:SetPoint("LEFT", excludedButton, "RIGHT", 8, 0)
-    frame.levelWidgets = { fromLabel, fromBox, arrow, toBox, reset, sourcesDropdown, excludedButton, lockCheck }
+    tip(excludedButton, "Excluded recipes", "Recipes kept out of routes. Right-click a step to add one; click here to let them back in.")
+    frame.levelWidgets = { fromLabel, fromBox, arrow, toBox, reset, lockCheck, recipesLabel, sourcesDropdown, excludedButton }
 
     local minLabel = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    minLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", 18, -66)
+    minLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", LEFT + 4, -66)
     minLabel:SetText("Minimum profit")
     minDropdown = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
     minDropdown:SetWidth(90)
@@ -811,22 +886,47 @@ local function create()
             end)
         end
     end)
+    minDropdown:SetTooltip(function(tooltip)
+        tooltip:SetText("Minimum profit")
+        tooltip:AddLine("Hide recipes that earn less than this per craft.", 1, 1, 1, true)
+    end)
     knownCheck = checkbox("Only recipes I know", "List only recipes this character knows.",
         function(v) ns.settings.onlyKnown = v end)
-    knownCheck:SetPoint("LEFT", minDropdown, "RIGHT", 10, 0)
+    knownCheck:SetPoint("LEFT", minDropdown, "RIGHT", 12, 0)
     aboveCheck = checkbox("Above my skill",
         "Also list recipes you don't know and can't learn yet at your current skill.",
         function(v) ns.settings.aboveSkill = v end)
-    aboveCheck:SetPoint("LEFT", knownCheck.text, "RIGHT", 10, 0)
+    aboveCheck:SetPoint("LEFT", knownCheck.text, "RIGHT", 12, 0)
     frame.moneyWidgets = { minLabel, minDropdown, knownCheck, aboveCheck }
-
 
     frame.Inset:ClearAllPoints()
     frame.Inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -TOP + 8)
     frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 28)
 
+    -- Column headings, lined up with the rows (see buildRow).
+    local name = 4 + RANGE_W + 2 + ICON_SIZE + 6 + 4
+    local moneyRight = -(22 + QUEUE_W + 6)
+    headings = {
+        level = {
+            heading("Skill", "TOPLEFT", 8, RANGE_W),
+            heading("Step", "TOPLEFT", name, 200),
+            heading("Cost", "TOPRIGHT", moneyRight, MONEY_W, "RIGHT"),
+        },
+        money = {
+            heading("Profit", "TOPLEFT", 8, RANGE_W, "RIGHT"),
+            heading("Recipe", "TOPLEFT", name, 200),
+            heading("Listed", "TOPRIGHT", moneyRight - MONEY_W - 4, LISTED_W, "RIGHT"),
+            heading("Cost per craft", "TOPRIGHT", moneyRight, MONEY_W, "RIGHT"),
+        },
+    }
+    local rule = frame.Inset:CreateTexture(nil, "ARTWORK")
+    rule:SetColorTexture(1, 0.82, 0, 0.25)
+    rule:SetHeight(1)
+    rule:SetPoint("TOPLEFT", 6, -HEADER)
+    rule:SetPoint("TOPRIGHT", -6, -HEADER)
+
     scrollBox = CreateFrame("Frame", nil, frame.Inset, "WowScrollBoxList")
-    scrollBox:SetPoint("TOPLEFT", 4, -4)
+    scrollBox:SetPoint("TOPLEFT", 4, -HEADER - 2)
     scrollBox:SetPoint("BOTTOMRIGHT", -22, 4)
     local scrollBar = CreateFrame("EventFrame", nil, frame.Inset, "MinimalScrollBar")
     scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 6, 0)
