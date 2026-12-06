@@ -33,10 +33,16 @@ AddOns).
   soulbound items.
 - Shift-click an item to link it, Ctrl-click to preview it.
 
+GOLD IN YOUR BAGS
+
+Left of your own gold, your bags show "All:" and the gold of every character
+on this realm and faction. Hover either for each character's gold. Both can
+be turned off in the options.
+
 OPTIONS
 
-Esc > Options > AddOns > GlobalInventory: minimap button, tooltip counts, and
-Forget a character to delete one character's saved data.
+Esc > Options > AddOns > GlobalInventory: minimap button, tooltip counts, gold
+in bags, and Forget a character to delete one character's saved data.
 
 COMMANDS
 

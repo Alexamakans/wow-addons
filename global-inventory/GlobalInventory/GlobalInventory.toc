@@ -15,6 +15,7 @@ Scanner.lua
 Mail.lua
 Purchases.lua
 Tooltip.lua
+BagGold.lua
 Window.lua
 Minimap.lua
 Options.lua

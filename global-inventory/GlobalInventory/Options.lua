@@ -44,6 +44,10 @@ ns.OnLoaded(function()
         "Add a line to item tooltips with how many you own across your characters.")
     o:Dropdown("tooltipModifier", "Show counts", ns.MODIFIER_CHOICES,
         "Show the counts always, or only while a key is held. Without the key, tooltips of items you own say \"Hold Alt for details\".")
+    o:Checkbox("bagGoldTotal", "Show total gold in bags",
+        "Show the gold of all your characters on this realm and faction in your bags, left of your own gold.", ns.RefreshBagGold)
+    o:Checkbox("bagGoldTooltip", "Gold per character on hover",
+        "Hovering the gold in your bags lists how much each of your characters on this realm and faction has.")
     o:Button("Forget a character", "Forget...", pickCharacter,
         "Delete everything saved about one of your other characters.")
     o:End()

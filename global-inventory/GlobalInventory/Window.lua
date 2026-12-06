@@ -80,16 +80,6 @@ local function initRow(row, data)
     end
 end
 
-local function showGoldTooltip(self)
-    local _, list = ns.store:Gold(ns.group)
-    GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:AddLine("Gold")
-    for _, entry in ipairs(list) do
-        GameTooltip:AddDoubleLine(entry.name, GetMoneyString(entry.gold), 0.8, 0.8, 0.8, 1, 1, 1)
-    end
-    GameTooltip:Show()
-end
-
 local function savePosition()
     local point, _, _, x, y = frame:GetPoint()
     ns.settings.windowPoint, ns.settings.windowX, ns.settings.windowY = point, x, y
@@ -149,7 +139,7 @@ local function create()
     goldButton = CreateFrame("Button", nil, frame)
     goldButton:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 8, 4)
     goldButton:SetHeight(20)
-    goldButton:SetScript("OnEnter", showGoldTooltip)
+    goldButton:SetScript("OnEnter", function(self) ns.ShowGoldTooltip(self) end)
     goldButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
     frame.Footer = goldButton:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     frame.Footer:SetPoint("LEFT", 4, 0)
@@ -200,7 +190,7 @@ function Window:Refresh()
         frame.Empty:SetText(query == "" and "No items recorded yet." or "Nothing matches.")
     end
     frame.Empty:SetShown(#rows == 0)
-    frame.Footer:SetText("Gold: " .. GetMoneyString((ns.store:Gold(ns.group))))
+    frame.Footer:SetText("Gold: " .. GetMoneyString((ns.GroupGold()), true))
 end
 
 -- Store changes arrive in bursts, often with nothing new; redraw once per frame.
