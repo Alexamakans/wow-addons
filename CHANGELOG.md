@@ -4,6 +4,12 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
+## Version 13 (2026-12-06)
+
+- **ProfessionPlan**: a scroll button next to the chat-link button in the profession window opens the plan on that profession. The profession list shows only your character's professions, and is wider. [Queue] also works on recipes you haven't learned yet, so CraftPlanner can buy the reagents first. An **Excluded** button lists the open profession's excluded recipes: untick one to let routes use it again (Options has every profession's). Fixed errors when the skill is maxed or no recipe can be used.
+- **MailStash**: the default "To:" is saved per character instead of being shared, so each character keeps its own.
+- **CraftPlanner**, **GlobalInventory**, **MailStash**, **Notes**: character lists are sorted A to Z everywhere. MailStash now sends to its destinations in that order.
+
 ## Version 12 (2026-12-02)
 
 - **EnemyCursor** (new): while the mouse is over a player of the other faction (in the world or on their portrait), the cursor changes to one you pick, crosshairs by default, or another such as the sword, the magnifying glass or your own image. Out of range it shows the "can't" version, as the game does. A "No flicker" option lets the game draw the cursor itself (`/enemycursor`).
