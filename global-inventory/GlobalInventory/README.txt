@@ -35,9 +35,9 @@ AddOns).
 
 GOLD IN YOUR BAGS
 
-Left of your own gold, your bags show "All:" and the gold of every character
-on this realm and faction. Hover either for each character's gold. Both can
-be turned off in the options.
+Hover the gold in your bags to see how much each of your characters on this
+realm and faction has, and their total. This can be turned off in the
+options.
 
 OPTIONS
 

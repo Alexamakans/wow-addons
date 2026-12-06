@@ -8,7 +8,6 @@ ns.DEFAULTS = {
     tooltipModifier = "none", -- ns.MODIFIER_CHOICES: show the counts only while this key is held
     showAltBound = false, -- the window lists other characters' soulbound items
     showMinimap = true,
-    bagGoldTotal = true, -- the trade group's total gold in the bags' money box
     bagGoldTooltip = true, -- hovering the bags' money lists every character's gold
     minimapAngle = 225,
     windowPoint = "CENTER",
