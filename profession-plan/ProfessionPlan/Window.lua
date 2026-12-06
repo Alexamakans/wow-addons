@@ -671,8 +671,9 @@ end
 -- don't grey themselves.
 function usable(w, on)
     w:SetEnabled(on)
-    local fs = w.text or (w.SetTextColor and w)
-    if not fs then return end
+    -- A dropdown's .text is its label string, not a font string; it greys itself.
+    local fs = type(w.text) == "table" and w.text or (w.SetTextColor and w)
+    if not (fs and fs.SetTextColor) then return end
     fs.enabledColor = fs.enabledColor or { fs:GetTextColor() }
     if on then fs:SetTextColor(unpack(fs.enabledColor)) else fs:SetTextColor(0.5, 0.5, 0.5) end
 end
