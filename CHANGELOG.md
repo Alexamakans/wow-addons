@@ -6,7 +6,16 @@ version from the first one.
 
 ## Version 13 (2026-12-06)
 
-- **ProfessionPlan**: a scroll button next to the chat-link button in the profession window opens the plan on that profession. The profession list shows only your character's professions, and is wider. [Queue] also works on recipes you haven't learned yet, so CraftPlanner can buy the reagents first. An **Excluded** button lists the open profession's excluded recipes: untick one to let routes use it again (Options has every profession's). A **Lock** tick keeps the shown route as it is, so new prices, skill-ups and exclusions don't re-plan it. Two ticks choose which recipes routes may use besides the ones you know: trainer recipes and recipe items. The "fewer crafts" setting is a slider from Off to 10g, and you can also type an amount. The window is larger and redone: profession icon, Level up / Make money tabs, column headings, striped rows, clearer messages, and a tooltip on every control. Fixed errors when the skill is maxed or no recipe can be used.
+- **ProfessionPlan**:
+  - A scroll button next to the chat-link button in the profession window opens the plan on that profession.
+  - The profession list shows only your character's professions, and is wider.
+  - [Queue] also works on recipes you haven't learned yet, so CraftPlanner can buy the reagents first.
+  - An **Excluded** button lists the open profession's excluded recipes: untick one to let routes use it again (Options has every profession's).
+  - A **Lock** tick keeps the shown route as it is, so new prices, skill-ups and exclusions don't re-plan it.
+  - Two ticks choose which recipes routes may use besides the ones you know: trainer recipes and recipe items.
+  - The "fewer crafts" setting is a slider from Off to 10g, and you can also type an amount.
+  - The window is larger and redone: profession icon, Level up / Make money tabs, column headings, striped rows, clearer messages, and a tooltip on every control.
+  - Fixed errors when the skill is maxed or no recipe can be used.
 - **GlobalInventory**: hovering the gold in your bags lists each character's gold (same realm and faction) with the total; the search window's gold total counts the same characters. Can be turned off in Options.
 - **MailStash**: the default "To:" is saved per character instead of being shared, so each character keeps its own.
 - **CraftPlanner**, **GlobalInventory**, **MailStash**, **Notes**: character lists are sorted A to Z everywhere. MailStash now sends to its destinations in that order.
