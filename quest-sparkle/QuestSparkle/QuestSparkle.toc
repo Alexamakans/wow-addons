@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: QuestSparkle
+## Notes: Sparkles around the quest object you're facing.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: QuestSparkleSettings, QuestSparkleState
+
+Common.lua
+Core.lua
+Detect.lua
+CVars.lua
+Sparkle.lua
+Main.lua
+Options.lua
+Commands.lua
