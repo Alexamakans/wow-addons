@@ -37,7 +37,10 @@ local function pickCharacter()
     end)
 end
 
--- Which characters' items the queues may use: a checkbox per character, this one too.
+-- "Draw from": which characters' items and recipes the queues may use. Each checkbox is
+-- the account-wide value; its submenu overrides it for the logged-in character.
+local OVERRIDE_TAG = { [true] = " (always)", [false] = " (never)" }
+
 local function pickUsable()
     local list = {}
     if GlobalInventoryAPI and GlobalInventoryAPI.Characters then
@@ -47,13 +50,28 @@ local function pickUsable()
     local found = false
     for _, c in ipairs(list) do if c.guid == me then found = true end end
     if not found then list[#list + 1] = { guid = me, name = ns.PlayerFullName() or "?" } end
+    local q = ns.queue
     MenuUtil.CreateContextMenu(nil, function(_, root)
-        root:CreateTitle("Characters whose items are used")
+        root:CreateTitle("Draw from")
         for _, c in ipairs(list) do
-            root:CreateCheckbox(c.name or "?", function() return ns.queue:IsUsable(c.guid) end, function()
-                ns.queue:SetUsable(c.guid, not ns.queue:IsUsable(c.guid))
+            local guid = c.guid
+            local o = q:Override(me, guid)
+            local label = (c.name or "?") .. (o == nil and "" or OVERRIDE_TAG[o])
+            local box = root:CreateCheckbox(label, function() return q:IsUsable(guid) end, function()
+                q:SetUsable(guid, not q:IsUsable(guid))
                 ns.Refresh()
             end)
+            -- Closing the whole menu shows the new label on reopening.
+            local function radio(text, value)
+                box:CreateRadio(text, function() return q:Override(me, guid) == value end, function()
+                    q:SetOverride(me, guid, value)
+                    ns.Refresh()
+                    return MenuResponse and MenuResponse.CloseAll
+                end)
+            end
+            radio(q:IsUsable(guid) and "Account (on)" or "Account (off)", nil)
+            radio("Always", true)
+            radio("Never", false)
         end
     end)
 end
@@ -87,8 +105,8 @@ ns.OnLoaded(function()
         "Tree shows each crafted reagent's own reagents under it, folded until opened. Flat list shows only what you still need to buy, merged across every level.", ns.Refresh)
     o:Checkbox("tracker", "Show the craft queue tracker",
         "Show the craft queue's tracker on screen.", ns.Refresh)
-    o:Button("Characters whose items are used", "Choose...", pickUsable,
-        "Choose which characters' bags, bank and mail the craft queues may use.")
+    o:Button("Draw from", "Choose...", pickUsable,
+        "Choose which characters' bags, bank and mail the craft queues may use, and which of them may be picked to craft reagents. Hover a name for a choice that applies only to the character you're logged in as: Always or Never instead of the account setting.")
     o:Button("Forget a character", "Forget...", pickCharacter,
         "Delete the recipes saved for one of your other characters, e.g. one you deleted.")
     o:End()

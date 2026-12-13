@@ -51,7 +51,7 @@ local function onAlts(itemID, me)
     if not (GlobalInventoryAPI and GlobalInventoryAPI.Holdings) then return "" end
     local n = 0
     for _, h in ipairs(GlobalInventoryAPI.Holdings(itemID) or {}) do
-        if h.guid ~= me and ns.queue:IsUsable(h.guid) then n = n + (h.bags or 0) + (h.bank or 0) + (h.mail or 0) end
+        if h.guid ~= me and ns.queue:IsUsable(h.guid, me) then n = n + (h.bags or 0) + (h.bank or 0) + (h.mail or 0) end
     end
     return n > 0 and (" |cff7fd47f(+" .. n .. " on alts)|r") or ""
 end

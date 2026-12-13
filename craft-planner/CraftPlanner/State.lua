@@ -44,7 +44,7 @@ local function ctxFor(owner)
             return 0
         end,
         recipeFor = function(id)
-            return ns.recipes:For(id, ns.Group(), owner, function(g) return ns.queue:IsUsable(g) end)
+            return ns.recipes:For(id, ns.Group(), owner, function(g) return ns.queue:IsUsable(g, UnitGUID("player")) end)
         end,
         isCraft = function(id) return ns.recipes:IsCraft(id) end,
     }
@@ -68,7 +68,7 @@ local function compute()
         recipe = function(recipeID) return ns.recipes.data.recipes[recipeID] end,
         ctxFor = ctxFor,
         holdings = holdings,
-        usable = function(guid) return ns.queue:IsUsable(guid) end,
+        usable = function(guid) return ns.queue:IsUsable(guid, UnitGUID("player")) end,
         unit = unit,
         costFor = costFor,
         nameOf = nameOf,

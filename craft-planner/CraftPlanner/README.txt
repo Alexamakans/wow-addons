@@ -47,5 +47,6 @@ GOOD TO KNOW
 OPTIONS
 
 /cp, or Esc > Options > AddOns > CraftPlanner: prices and tree on or off, the
-(+x) counts, tree or flat list, the queue tracker, which characters' items
-count, and which prices to use for reagents and crafted items.
+(+x) counts, tree or flat list, the queue tracker, which characters to draw
+items and crafters from (hover a name to choose differently for just the
+character you're on), and which prices to use for reagents and crafted items.
