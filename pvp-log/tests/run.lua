@@ -29,7 +29,7 @@ local function setup(saved)
             SetScript = function(_, name, fn) if name == "OnEvent" then onEvent = fn end end }
     end
     ns = {}
-    for _, file in ipairs({ "Common", "Core", "Summary", "Log", "Record" }) do
+    for _, file in ipairs({ "Common", "Core", "Summary", "Log", "Record", "Tooltip" }) do
         assert(loadfile("PvPLog/" .. file .. ".lua"))("PvPLog", ns)
     end
     -- The settings UI is the game's; the options window is covered by shared/tests.
@@ -328,6 +328,20 @@ test("a player seen again updates the seen cache, not nests in it", function()
     local p = ns.Log:Open().participants["Player-1-A"]
     eq(p.side, "ally"); eq(p.inCombat, true)
     for k, v in pairs(p) do eq(type(v) ~= "table", true, "table field " .. tostring(k)) end
+end)
+
+test("tooltip text", function()
+    setup()
+    local t = { kills = 3, deaths = 5, assists = 1, lastFought = 0, lastZone = "Feralas" }
+    local a, b = ns.Tooltip.Lines(t, 2 * 86400)
+    eq(a, "K/D/A: 3/5/1")
+    eq(b, "Last fought 2 days ago, Feralas")
+    t.lastZone = "<secret>"
+    local _, b2 = ns.Tooltip.Lines(t, 2 * 86400)
+    eq(b2, "Last fought 2 days ago")
+    t.lastZone = nil
+    local _, b3 = ns.Tooltip.Lines(t, 2 * 86400)
+    eq(b3, "Last fought 2 days ago")
 end)
 
 realPrint(("%d passed, %d failed"):format(passed, failed))
