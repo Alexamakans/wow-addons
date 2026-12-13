@@ -78,13 +78,7 @@ local FIELDS = { "name", "class", "race", "level", "sex", "guild", "faction" }
 
 -- Adds or updates a participant. Side only upgrades (unknown to anything, bystander
 -- to ally); inCombat only goes true; other fields: the last readable value wins.
-local function merge(list, guid, p, server)
-    local old = list[guid]
-    if not old then
-        p.first, p.last = p.first or server, server
-        list[guid] = p
-        return
-    end
+local function update(old, p, server)
     for _, k in ipairs(FIELDS) do
         if p[k] ~= nil then old[k] = p[k] end
     end
@@ -97,18 +91,29 @@ local function merge(list, guid, p, server)
     old.last = server
 end
 
+local function merge(list, guid, p, server)
+    local old = list[guid]
+    if not old then
+        p.first, p.last = p.first or server, server
+        list[guid] = p
+        return
+    end
+    update(old, p, server)
+end
+
 local function copy(t)
     local c = {}
     for k, v in pairs(t) do c[k] = v end
     return c
 end
 
+-- Participants are flat (no nested tables), so a one-level copy shares nothing.
 -- A player unit seen: into the recently-seen cache, and the open encounter.
 local function see(unit)
     local guid, p = Record.Participant(unit)
     if not guid then return nil end
     local old = seen[guid]
-    if old then merge(old.p, guid, copy(p), nil) else seen[guid] = { p = copy(p) } end
+    if old then update(old.p, p, nil) else seen[guid] = { p = copy(p) } end
     seen[guid].at = GetTime()
     local enc = ns.Log:Open()
     if enc then merge(enc.participants, guid, p, GetServerTime()) end

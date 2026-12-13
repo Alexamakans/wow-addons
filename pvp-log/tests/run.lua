@@ -274,7 +274,7 @@ local function client(units)
     _G.UnitFactionGroup = function(unit) return u(unit).faction end
     _G.UnitCanAttack = function(_, unit) return u(unit).faction ~= u("player").faction end
     _G.UnitAffectingCombat = function(unit) return u(unit).combat or false end
-    _G.UnitInParty = function() return false end
+    _G.UnitInParty = function(unit) return u(unit).party or false end
     _G.UnitInRaid = function() return nil end
     _G.UnitIsUnit = function(a, b) return a == b end
     _G.UnitExists = function(unit) return units[unit] ~= nil end
@@ -315,6 +315,19 @@ test("recap is stored with secrets replaced", function()
     eq(enc.open, nil)
     eq(enc.pvp, true)
     eq(ns.db.tallies["Player-1-A"].deaths, 1)
+end)
+
+test("a player seen again updates the seen cache, not nests in it", function()
+    setup()
+    local ana = { guid = "Player-1-A", first = "Ana", last = "Smith", faction = "Horde" }
+    client({ player = PLAYER, target = ana })
+    onEvent(nil, "PLAYER_TARGET_CHANGED")
+    ana.party, ana.combat = true, true
+    onEvent(nil, "PLAYER_TARGET_CHANGED")
+    onEvent(nil, "PLAYER_REGEN_DISABLED")
+    local p = ns.Log:Open().participants["Player-1-A"]
+    eq(p.side, "ally"); eq(p.inCombat, true)
+    for k, v in pairs(p) do eq(type(v) ~= "table", true, "table field " .. tostring(k)) end
 end)
 
 realPrint(("%d passed, %d failed"):format(passed, failed))
