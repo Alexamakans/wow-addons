@@ -169,6 +169,14 @@ test("common: RealmID parses player GUIDs", function()
     eq(ns.RealmID(nil), nil)
 end)
 
+test("common: Ago", function()
+    local Ago = common("Demo", {}).Ago
+    eq(Ago(30), "just now")
+    eq(Ago(3600), "an hour ago")
+    eq(Ago(86400), "yesterday")
+    eq(Ago(2 * 86400), "2 days ago")
+end)
+
 test("common: ParseColor reads the swatch's AARRGGBB and RRGGBB", function()
     local ParseColor = common("Demo", {}).ParseColor
     local r, g, b = ParseColor("ffffd100")

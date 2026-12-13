@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: PvPLog
+## Notes: Records your world PvP encounters and shows your kills, deaths and assists against each enemy player on their tooltip.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: PvPLogSettings, PvPLogDB
+
+Common.lua
+Core.lua
+Summary.lua
+Log.lua
+Record.lua
+Tooltip.lua
+Window.lua
+Commands.lua
