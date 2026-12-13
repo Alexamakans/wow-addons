@@ -19,7 +19,7 @@ end
 
 -- The participant GUID a SENT name belongs to, or nil.
 local function byName(enc, name)
-    if type(name) ~= "string" or ns.IsSecret(name) then return nil end
+    if ns.IsSecret(name) or type(name) ~= "string" or name == "<secret>" then return nil end
     for guid, p in pairs(enc.participants or {}) do
         if ns.SameName(p.name, name) then return guid end
     end

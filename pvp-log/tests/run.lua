@@ -33,7 +33,7 @@ local function setup(saved)
         assert(loadfile("PvPLog/" .. file .. ".lua"))("PvPLog", ns)
     end
     -- The settings UI is the game's; the options window is covered by shared/tests.
-    for _, m in ipairs({ "Begin", "Checkbox", "End" }) do ns.Options[m] = function() end end
+    for _, m in ipairs({ "Begin", "Button", "End" }) do ns.Options[m] = function() end end
     local raw = onEvent
     onEvent = function(...)
         raw(...)
@@ -118,21 +118,87 @@ test("reload keeps it; login closes it once", function()
     local calls = stubSummary(true)
     local enc = ns.db.encounters[1]
     eq(enc.open, true)
-    ns.Log:Resume(5000)
+    ns.Log:Resume(5000, 5000, true, "A B")
     eq(enc.open, nil)
     eq(enc.ended, enc.start + 7)
-    ns.Log:Resume(5001)
+    ns.Log:Resume(5001, 5001, true, "A B")
     eq(enc.ended, enc.start + 7)
     eq(calls.closed, 1)
+end)
+
+test("a new client session writes nothing into last session's encounter", function()
+    setup(); stubSummary(true)
+    start(100)
+    ns.Log:Add(107, { e = "SENT" })
+    setup(PvPLogDB) -- a fresh client session: GetTime() restarted
+    local calls = stubSummary(true)
+    local enc = ns.db.encounters[1]
+    ns.Log:Add(3, { e = "AURA" })
+    ns.Log:Tick(4, 5000)
+    eq(ns.Log:Late(5000, { e = "UNIT_DIED", guid = "G1" }, "A B"), false)
+    eq(#enc.events, 1, "events")
+    eq(enc.open, true)
+    ns.Log:Resume(5, 5000, true, "A B")
+    eq(enc.open, nil)
+    eq(enc.ended, 107)
+    eq(#enc.events, 1)
+    eq(calls.closed, 1)
+end)
+
+test("reload mid-fight keeps the encounter, stamps rebased from its start", function()
+    setup(); stubSummary(true)
+    start(100)
+    ns.Log:Add(107, { e = "SENT" })
+    setup(PvPLogDB)
+    stubSummary(true)
+    local enc = ns.db.encounters[1]
+    ns.Log:Resume(50, 112, false, "A B") -- GetTime() is anything; server time moved 12 s
+    eq(ns.Log:Open(), enc)
+    ns.Log:Add(53, { e = "SENT" })
+    eq(enc.events[2].t, 15)
+    eq(enc.last, 15)
+end)
+
+test("a stale encounter is closed at its last entry without isInitialLogin", function()
+    setup(); stubSummary(true)
+    start(100)
+    ns.Log:Add(107, { e = "SENT" })
+    setup(PvPLogDB)
+    stubSummary(true)
+    local enc = ns.db.encounters[1]
+    ns.Log:Resume(50, 9000, false, "A B")
+    eq(enc.open, nil)
+    eq(enc.ended, 107)
+    eq(ns.Log:Open(), nil)
+end)
+
+test("a reload onto another character closes the encounter", function()
+    setup(); stubSummary(true)
+    start(100)
+    setup(PvPLogDB)
+    stubSummary(true)
+    ns.Log:Resume(50, 105, false, "C D")
+    eq(ns.db.encounters[1].open, nil)
+end)
+
+test("carry and late kills stay with the character that recorded them", function()
+    setup(); stubSummary(true)
+    start(100, { zone = "Z", recorder = "A B", self = "P-1", seen = { G1 = { name = "En Emy", side = "enemy" } } })
+    ns.Log:Add(105, { e = "SENT", name = "En Emy" })
+    ns.Log:CombatEnded(110); ns.Log:Tick(126, 126)
+    eq(ns.Log:Late(130, { e = "UNIT_DIED", guid = "G1" }, "C D"), false)
+    local b = start(186, { zone = "Z", recorder = "C D", self = "P-2", seen = {} })
+    eq(#b.carry, 0)
+    eq(b.participants.G1, nil)
 end)
 
 test("late kill appends inside the window only", function()
     setup(); stubSummary(true)
     start(100, { zone = "Z", recorder = "A B", self = "P-1", seen = { G1 = { name = "En Emy", side = "enemy" } } })
     ns.Log:CombatEnded(110); ns.Log:Tick(126, 126)
-    eq(ns.Log:Late(186, { e = "UNIT_DIED", guid = "G1" }), true)
+    eq(ns.Log:Late(186, { e = "UNIT_DIED", guid = "G1" }, "A B"), true)
     eq(#ns.db.encounters[1].events, 1)
-    eq(ns.Log:Late(326, { e = "UNIT_DIED", guid = "G1" }), false)
+    eq(ns.Log:Late(326, { e = "UNIT_DIED", guid = "G1" }, "A B"), false)
 end)
 
 -- Summary ------------------------------------------------------------------------
@@ -157,6 +223,14 @@ test("cast then death is a kill", function()
     setup()
     local r = sum(enc({ { t = 10, e = "SENT", name = "Ana Smith" }, { t = 30, e = "UNIT_DIED", guid = A } }))
     eq(count(r, A, "kills"), 1); eq(count(r, A, "killingBlows"), 0)
+end)
+
+test("a <secret> SENT target never matches a participant by name", function()
+    setup()
+    local ps = { [ME] = { name = "Me Self", side = "self" }, [A] = { name = "<secret>", side = "enemy" } }
+    local e = enc({ { t = 10, e = "SENT", name = "<secret>" }, { t = 30, e = "UNIT_DIED", guid = A } }, ps)
+    eq(count(sum(e), A, "kills"), 0)
+    eq(ns.Summary.Qualifies({ participants = ps, events = { { t = 10, e = "SENT", name = "<secret>" } } }), false)
 end)
 
 test("UNIT_DIED plus PARTY_KILL is one kill, with killing blow", function()
@@ -279,12 +353,45 @@ local function client(units)
     _G.UnitIsUnit = function(a, b) return a == b end
     _G.UnitExists = function(unit) return units[unit] ~= nil end
     _G.IsInInstance = function() return false end
+    _G.UnitIsPVP = function() return false end
     _G.GetZoneText = function() return "Feralas" end
     _G.C_Map = { GetBestMapForUnit = function() return 1 end,
         GetPlayerMapPosition = function() return { GetXY = function() return 0.5, 0.5 end } end }
     _G.GetPlayerInfoByGUID = function() return "Mage", "MAGE", "Orc", "Orc", 2, "Ana Smith", "", 10 end
 end
 local PLAYER = { guid = "Player-1-ME", first = "Me", last = "Self", faction = "Horde" }
+local function enterWorld(initial) onEvent(nil, "PLAYER_ENTERING_WORLD", initial or false) end
+
+test("nothing is recorded before the first PLAYER_ENTERING_WORLD", function()
+    setup(); stubSummary(true)
+    start(100)
+    ns.Log:Add(107, { e = "SENT" })
+    now = 3
+    setup(PvPLogDB)
+    now = 3
+    client({ player = PLAYER })
+    local enc = ns.db.encounters[1]
+    onEvent(nil, "UNIT_FLAGS", "player")
+    onEvent(nil, "UNIT_AURA", "player", { isFullUpdate = true })
+    ns.Record.Tick()
+    eq(#enc.events, 1, "events")
+    enterWorld(true)
+    eq(enc.open, nil)
+    eq(enc.ended, 107)
+    eq(#enc.events, 1)
+end)
+
+test("a secret recap name doesn't become a participant name", function()
+    setup()
+    client({ player = PLAYER })
+    _G.GetPlayerInfoByGUID = function() return nil end
+    _G.C_DeathRecap = { GetRecapEvents = function() return { { sourceGUID = "Player-1-A", sourceName = SECRET } } end }
+    enterWorld(true)
+    onEvent(nil, "PLAYER_REGEN_DISABLED")
+    local enc = ns.Log:Open()
+    onEvent(nil, "PLAYER_DEAD")
+    eq(enc.participants["Player-1-A"].name, nil)
+end)
 
 test("a secret GUID never becomes a participant", function()
     setup()
@@ -301,6 +408,7 @@ test("recap is stored with secrets replaced", function()
     _G.C_DeathRecap = { GetRecapEvents = function()
         return { { sourceGUID = "Player-1-A", sourceName = SECRET, amount = 50, spellId = 133 } }
     end }
+    enterWorld(true)
     onEvent(nil, "PLAYER_REGEN_DISABLED")
     local enc = ns.Log:Open()
     eq(enc ~= nil, true, "open")
@@ -321,6 +429,7 @@ test("a player seen again updates the seen cache, not nests in it", function()
     setup()
     local ana = { guid = "Player-1-A", first = "Ana", last = "Smith", faction = "Horde" }
     client({ player = PLAYER, target = ana })
+    enterWorld(true)
     onEvent(nil, "PLAYER_TARGET_CHANGED")
     ana.party, ana.combat = true, true
     onEvent(nil, "PLAYER_TARGET_CHANGED")

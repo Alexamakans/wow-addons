@@ -16,6 +16,14 @@ local plates = {} -- nameplate unit tokens shown now
 local lastTargeting, lastSecretTargeting = {}, nil
 local lastPos
 local lastRaw = { t = nil, keys = {} } -- one raw entry per event, GUID and GetTime()
+local ready = false -- the first PLAYER_ENTERING_WORLD has run (Log has resumed)
+
+-- Events are ignored until then: an encounter saved by an earlier session isn't resumed yet.
+local function on(event, fn)
+    ns.On(event, function(...)
+        if ready then return fn(...) end
+    end)
+end
 
 function Record.Clean(v)
     if ns.IsSecret(v) then return SECRET end
@@ -44,11 +52,11 @@ local function side(unit, guid, faction)
     if guid == myGUID() then return "self" end
     local attack = UnitCanAttack("player", unit)
     local mine = value(UnitFactionGroup("player"))
-    if attack == true and not ns.IsSecret(attack) then return "enemy" end
+    if not ns.IsSecret(attack) and attack == true then return "enemy" end
     if faction and mine and faction ~= mine then return "enemy" end
     if ns.IsSecret(attack) or not faction or not mine then return "unknown" end
     local party, raid = UnitInParty(unit), UnitInRaid(unit)
-    if (party and not ns.IsSecret(party)) or (raid and not ns.IsSecret(raid)) then return "ally" end
+    if (not ns.IsSecret(party) and party) or (not ns.IsSecret(raid) and raid) then return "ally" end
     return "bystander"
 end
 
@@ -132,6 +140,7 @@ local function joinByGUID(guid, sideIfNew, fallbackName)
     local _, class, _, race, sex, name, _, level = GetPlayerInfoByGUID(guid)
     name = value(name)
     if type(name) ~= "string" or name == "" then name = value(fallbackName) end
+    if type(name) ~= "string" or name == "" or name == SECRET then name = nil end
     merge(enc.participants, guid, {
         name = name, class = value(class), race = value(race), sex = value(sex), level = value(level),
         side = sideIfNew,
@@ -224,6 +233,7 @@ local function scanUnits()
 end
 
 function Record.Tick()
+    if not ready then return end
     local now = GetTime()
     ns.Log:Tick(now, GetServerTime())
     for guid, s in pairs(seen) do
@@ -241,25 +251,25 @@ end
 
 -- Seeing players -----------------------------------------------------------------
 
-ns.On("NAME_PLATE_UNIT_ADDED", function(unit)
+on("NAME_PLATE_UNIT_ADDED", function(unit)
     plates[unit] = true
     see(unit)
 end)
-ns.On("NAME_PLATE_UNIT_REMOVED", function(unit) plates[unit] = nil end)
-ns.On("PLAYER_TARGET_CHANGED", function() see("target") end)
-ns.On("UPDATE_MOUSEOVER_UNIT", function() see("mouseover") end)
-ns.On("GROUP_ROSTER_UPDATE", function()
+on("NAME_PLATE_UNIT_REMOVED", function(unit) plates[unit] = nil end)
+on("PLAYER_TARGET_CHANGED", function() see("target") end)
+on("UPDATE_MOUSEOVER_UNIT", function() see("mouseover") end)
+on("GROUP_ROSTER_UPDATE", function()
     local raid = IsInRaid()
     for i = 1, GetNumGroupMembers() do
         local unit = raid and ("raid" .. i) or ("party" .. i)
         if UnitExists(unit) then see(unit) end
     end
 end)
-ns.On("UNIT_TARGET", function(unit) checkTargeting(unit) end)
+on("UNIT_TARGET", function(unit) checkTargeting(unit) end)
 
 -- Encounter lifecycle --------------------------------------------------------------
 
-ns.On("PLAYER_REGEN_DISABLED", function()
+on("PLAYER_REGEN_DISABLED", function()
     if inInstance() then return end
     local wasOpen = ns.Log:Open()
     ns.Log:CombatStarted(GetTime(), GetServerTime(), {
@@ -272,17 +282,20 @@ ns.On("PLAYER_REGEN_DISABLED", function()
     end
 end)
 
-ns.On("PLAYER_REGEN_ENABLED", function()
+on("PLAYER_REGEN_ENABLED", function()
     if not ns.Log:Open() then return end
     addPosition()
     ns.Log:CombatEnded(GetTime())
 end)
 
--- An open encounter left from an earlier session is closed at its last entry on login.
--- After a /reload it carries on: in combat, until combat ends; out of it, the grace
--- period starts now. Entering an instance closes it.
+-- Recording starts here. An open encounter left from an earlier session is closed at
+-- its last entry on login (or if stale: Log:Resume). After a /reload it carries on: in
+-- combat, until combat ends; out of it, the grace period starts now. Entering an
+-- instance closes it.
 ns.On("PLAYER_ENTERING_WORLD", function(isInitialLogin)
-    if isInitialLogin then ns.Log:Resume(GetServerTime()) end
+    ready = true
+    local initial = not ns.IsSecret(isInitialLogin) and isInitialLogin == true
+    ns.Log:Resume(GetTime(), GetServerTime(), initial, ns.PlayerFullName())
     if inInstance() then
         ns.Log:EnteredInstance(GetServerTime())
     elseif ns.Log:Open() and not UnitAffectingCombat("player") then
@@ -301,23 +314,23 @@ local function death(entry)
     if ns.Log:Open() then
         add(entry)
     else
-        ns.Log:Late(GetServerTime(), entry)
+        ns.Log:Late(GetServerTime(), entry, ns.PlayerFullName())
     end
 end
 
-ns.On("UNIT_DIED", function(guid)
+on("UNIT_DIED", function(guid)
     joinByGUID(guid, "unknown")
     death({ e = "UNIT_DIED", guid = Record.Clean(guid) })
 end)
 
-ns.On("PARTY_KILL", function(attacker, target)
+on("PARTY_KILL", function(attacker, target)
     -- Only kills by you or your party fire it: the attacker is on your side, the victim isn't.
     joinByGUID(attacker, "ally")
     joinByGUID(target, "enemy")
     death({ e = "PARTY_KILL", attacker = Record.Clean(attacker), target = Record.Clean(target) })
 end)
 
-ns.On("PLAYER_DEAD", function()
+on("PLAYER_DEAD", function()
     local entry = position({ e = "PLAYER_DEAD", recap = {} })
     local events = C_DeathRecap.GetRecapEvents()
     if ns.IsSecret(events) or type(events) ~= "table" then
@@ -338,15 +351,15 @@ ns.On("PLAYER_DEAD", function()
     ns.Log:Died(GetServerTime())
 end)
 
-ns.On("CHAT_MSG_COMBAT_HONOR_GAIN", function(text) add({ e = "HONOR", text = Record.Clean(text) }) end)
-ns.On("PLAYER_PVP_KILLS_CHANGED", function()
+on("CHAT_MSG_COMBAT_HONOR_GAIN", function(text) add({ e = "HONOR", text = Record.Clean(text) }) end)
+on("PLAYER_PVP_KILLS_CHANGED", function()
     local hk = GetPVPSessionStats()
     add({ e = "PVP_KILLS", hk = Record.Clean(hk) })
 end)
 
 -- Your casts and auto-attacks ------------------------------------------------------
 
-ns.On("UNIT_SPELLCAST_SENT", function(unit, target, castGUID, spellID)
+on("UNIT_SPELLCAST_SENT", function(unit, target, castGUID, spellID)
     if unit ~= "player" then return end
     add({ e = "SENT", name = Record.Clean(target), cast = Record.Clean(castGUID), spell = Record.Clean(spellID) })
 end)
@@ -355,20 +368,23 @@ for _, event in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SP
     "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_CHANNEL_START",
     "UNIT_SPELLCAST_CHANNEL_STOP" }) do
     local name = event:gsub("^UNIT_", "")
-    ns.On(event, function(unit, castGUID, spellID)
+    on(event, function(unit, castGUID, spellID)
         if unit ~= "player" then return end
         add({ e = name, cast = Record.Clean(castGUID), spell = Record.Clean(spellID) })
     end)
 end
 
+-- A secret answer counts as false.
+local function yes(v) return not ns.IsSecret(v) and v == true end
+
 local function autoAttacking()
-    return C_Spell.IsCurrentSpell(AUTO_ATTACK) == true or C_Spell.IsAutoRepeatSpell(AUTO_SHOT) == true
-        or C_Spell.IsAutoRepeatSpell(SHOOT) == true
+    return yes(C_Spell.IsCurrentSpell(AUTO_ATTACK)) or yes(C_Spell.IsAutoRepeatSpell(AUTO_SHOT))
+        or yes(C_Spell.IsAutoRepeatSpell(SHOOT))
 end
 
 -- Raw unit events ------------------------------------------------------------------
 
-ns.On("UNIT_COMBAT", function(unit, action, flagText, _, school)
+on("UNIT_COMBAT", function(unit, action, flagText, _, school)
     if not ns.Log:Open() then return end
     if unit == "target" and action ~= "HEAL" and action ~= "ENERGIZE" and autoAttacking() then
         local guid, p = Record.Participant("target")
@@ -381,7 +397,7 @@ ns.On("UNIT_COMBAT", function(unit, action, flagText, _, school)
     add(entry)
 end)
 
-ns.On("UNIT_AURA", function(unit, info)
+on("UNIT_AURA", function(unit, info)
     local entry = rawOnce("UNIT_AURA", unit)
     if not entry then return end
     entry.e = "AURA"
@@ -404,7 +420,7 @@ ns.On("UNIT_AURA", function(unit, info)
     add(entry)
 end)
 
-ns.On("UNIT_FLAGS", function(unit)
+on("UNIT_FLAGS", function(unit)
     local entry = rawOnce("UNIT_FLAGS", unit)
     if not entry then return end
     see(unit)
@@ -415,7 +431,7 @@ ns.On("UNIT_FLAGS", function(unit)
 end)
 
 for _, event in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED_INDOORS" }) do
-    ns.On(event, function()
+    on(event, function()
         if not ns.Log:Open() then return end
         add(position({ e = "ZONE", event = event, zone = Record.Clean(GetZoneText()),
             subzone = Record.Clean(GetSubZoneText()) }))

@@ -15,7 +15,9 @@ luajit tests/run.lua   # run from pvp-log/: the log, summary and saved data
 ## Untested in game
 
 - Whether an enemy's target (`unit .. "target"`) is readable in combat.
-- The auto-attack check.
+- The auto-attack check, including Shoot (spell 5019) for wand auto-attack: `C_Spell.IsAutoRepeatSpell(5019)`.
+- `date()` on Forever (no other addon in the repo uses it).
+- Whether `PLAYER_ENTERING_WORLD`'s `isInitialLogin` arrives on Forever (true on login, false on /reload). Without it, a saved open encounter is still closed at its last entry if idle over 60 s or recorded by another character, and otherwise continues as after a /reload.
 - Kills, assists and deaths against what actually happened, in a few real fights; whether assists over-credit in busy fights.
 - Late kills (enemy dies to your DoT after the encounter ended).
 - Saved data size after a few days.

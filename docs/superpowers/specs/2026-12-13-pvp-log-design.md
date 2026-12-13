@@ -60,7 +60,7 @@ To get there, the addon records every world PvP fight raw (who was there, your c
 
 - Candidate opens on `PLAYER_REGEN_DISABLED` outside instances; players seen in the previous 30 s join as participants. Re-entering combat within 15 s of the end continues the encounter. Ends 15 s after `PLAYER_REGEN_ENABLED`, at once on entering an instance, and after the player's death once the recap is stored.
 - Qualifies as PvP if any of: your cast or auto-attack on a hostile player, a hostile player participant died, a `Player-` source in your recap, honour gained, or an enemy player was seen targeting you while in combat. Non-qualifying candidates are discarded. (My call: the 11-25 rule "hit while a hostile player participant is in combat" is dropped, because it records mob fights next to an enemy; the targeting rule covers the same case. If targeting turns out secret in game, bring the old rule back.)
-- The open encounter lives in the saved table (`open = true`), so it survives `/reload`; on login an open one is closed at its last event and qualified.
+- The open encounter lives in the saved table (`open = true`), so it survives `/reload`; on login an open one is closed at its last event and qualified. Nothing is recorded until the first `PLAYER_ENTERING_WORLD` of a client session; there a saved open encounter continues (stamps rebased from its server-time start) only if it isn't a login, it was recorded by the same character and its last event is under 60 s old; otherwise it is closed at its last event. Carry and late kills only use encounters recorded by the same character.
 
 ### Late events (new)
 

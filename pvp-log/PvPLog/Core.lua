@@ -2,7 +2,6 @@
 local _, ns = ...
 
 ns.DEFAULTS = {
-    debug = false,
     windowPoint = "CENTER",
     windowX = 0,
     windowY = 0,
@@ -22,6 +21,6 @@ end)
 ns.OnLoaded(function()
     local o = ns.Options
     o:Begin()
-    o:Checkbox("debug", "Debug messages", "Print what the addon records to chat, for troubleshooting.")
+    o:Button("PvP log", "Open", function() ns.Window:Toggle() end, "Shows your encounter log (/pvplog).")
     o:End()
 end)
