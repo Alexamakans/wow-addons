@@ -49,5 +49,80 @@ test("a fresh load creates an empty PvPLogDB", function()
     eq(next(PvPLogDB.tallies), nil)
 end)
 
+local function stubSummary(q)
+    local calls = { closed = 0 }
+    ns.Summary = ns.Summary or {}
+    ns.Summary.Qualifies = function() return q end
+    ns.Summary.Close = function() calls.closed = calls.closed + 1 end
+    return calls
+end
+local function start(t, info) return ns.Log:CombatStarted(t, t, info or { zone = "Z", recorder = "A B", self = "P-1", seen = {} }) end
+
+test("combat opens, end after grace closes", function()
+    setup(); stubSummary(true)
+    local enc = start(100)
+    ns.Log:CombatEnded(110)
+    ns.Log:Tick(124, 124)
+    eq(enc.open, true)
+    ns.Log:Tick(125.1, 125)
+    eq(enc.open, nil)
+    eq(enc.ended, 125)
+    eq(#ns.db.encounters, 1)
+end)
+
+test("re-entering combat inside grace continues", function()
+    setup(); stubSummary(true)
+    start(100); ns.Log:CombatEnded(110); ns.Log:Tick(126, 126)
+    start(136)
+    eq(#ns.db.encounters, 1)
+    eq(ns.Log:Open(), ns.db.encounters[1])
+end)
+
+test("after grace a new encounter gets carry", function()
+    setup(); stubSummary(true)
+    start(100)
+    ns.Log:Add(105, { e = "SENT", name = "X Y" })
+    ns.Log:CombatEnded(110); ns.Log:Tick(126, 126)
+    local b = start(186)
+    eq(#b.carry, 1)
+    eq(b.carry[1].e, "SENT")
+    eq(b.carry[1].t < 0, true)
+    ns.Log:CombatEnded(190); ns.Log:Tick(206, 206)
+    local c = start(406)
+    eq(#c.carry, 0)
+end)
+
+test("non-PvP is discarded", function()
+    setup(); stubSummary(false)
+    start(100); ns.Log:CombatEnded(110); ns.Log:Tick(126, 126)
+    eq(#ns.db.encounters, 0)
+end)
+
+test("reload keeps it; login closes it once", function()
+    setup(); stubSummary(true)
+    start(100)
+    ns.Log:Add(107, { e = "SENT" })
+    local saved = PvPLogDB
+    setup(saved)
+    local calls = stubSummary(true)
+    local enc = ns.db.encounters[1]
+    eq(enc.open, true)
+    ns.Log:Resume(5000)
+    eq(enc.open, nil)
+    eq(enc.ended, enc.start + 7)
+    ns.Log:Resume(5001)
+    eq(enc.ended, enc.start + 7)
+    eq(calls.closed, 1)
+end)
+
+test("late kill appends inside the window only", function()
+    setup(); stubSummary(true)
+    start(100, { zone = "Z", recorder = "A B", self = "P-1", seen = { G1 = { name = "En Emy", side = "enemy" } } })
+    ns.Log:CombatEnded(110); ns.Log:Tick(126, 126)
+    eq(ns.Log:Late(186, { e = "UNIT_DIED", guid = "G1" }), true)
+    eq(#ns.db.encounters[1].events, 1)
+    eq(ns.Log:Late(326, { e = "UNIT_DIED", guid = "G1" }), false)
+end)
+
 realPrint(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)
