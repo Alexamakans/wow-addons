@@ -13,7 +13,7 @@ recipes your other characters have.
 
 USING IT
 
-/prof opens the window. Pick one of your professions at the top left (all of
+/pp opens the window. Pick one of your professions at the top left (all of
 them if you have none) and a tab at the bottom. In the profession window,
 the scroll button next to the chat-link button opens it on that profession.
 Hover any button or box to see what it does.
@@ -56,7 +56,7 @@ at what skill and for how much, and drops recipes that Forever doesn't teach.
 
 OPTIONS
 
-/prof options, or Esc > Options > AddOns > ProfessionPlan: which recipes
+/pp options, or Esc > Options > AddOns > ProfessionPlan: which recipes
 routes use, which prices to use, whether to craft reagents when cheaper, how
 much routes favour fewer crafts (drag the slider, or Type amount... for an
 exact one such as 1g 50s), how crafted items are sold, and Excluded recipes:

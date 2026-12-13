@@ -26,7 +26,7 @@ luajit shared/tests/run.lua   # from the repository root
 
 Only checked offline. To check in game:
 
-1. `/prof` opens the window; the profession dropdown (200 wide, so `Leatherworking (178)` fits), the tabs, the skill boxes, Reset, the checkboxes and the minimum-profit dropdown all work and don't overlap.
+1. `/pp` opens the window; the profession dropdown (200 wide, so `Leatherworking (178)` fits), the tabs, the skill boxes, Reset, the checkboxes and the minimum-profit dropdown all work and don't overlap.
 2. Opening a profession window records known recipes (a known recipe loses its Learn row).
 3. Opening a profession trainer records costs and skill requirements: Learn rows show `Train (cost)`, and rank rows show their cost. Check that `GetTrainerServiceSkillReq` gives the profession's name and that rank services ("Journeyman" etc.) are recognised.
 4. [Queue] adds the crafts to CraftPlanner's tracker, unlearned recipes too: the tracker names one by its item and lists its reagents to buy; once learned, crafting it counts down the entry.
@@ -49,7 +49,7 @@ It ships every crafting recipe of Alchemy, Blacksmithing, Cooking, Enchanting, E
 
 ### Window
 
-`/prof` opens it, and so does the scroll button next to the chat-link button in the profession window: that one opens it on the open profession (or closes it when it already shows that one; for a profession the plan doesn't cover it just toggles). Pick a profession at the top left: only the character's own, with its skill (every profession when it has none, or before its skills load); the portrait shows its icon. Tabs (Level up, Make money) hang under the window. The first line holds the profession, the skill range and Lock (top right); the second the tab's own controls. The list has column headings and striped rows. Every control has a hover tooltip; disabled ones still show it (`SetMotionScriptsWhileDisabled`) and say to untick Lock when that is why. Drag the title to move it; Esc closes it.
+`/pp` opens it, and so does the scroll button next to the chat-link button in the profession window: that one opens it on the open profession (or closes it when it already shows that one; for a profession the plan doesn't cover it just toggles). Pick a profession at the top left: only the character's own, with its skill (every profession when it has none, or before its skills load); the portrait shows its icon. Tabs (Level up, Make money) hang under the window. The first line holds the profession, the skill range and Lock (top right); the second the tab's own controls. The list has column headings and striped rows. Every control has a hover tooltip; disabled ones still show it (`SetMotionScriptsWhileDisabled`) and say to untick Lock when that is why. Drag the title to move it; Esc closes it.
 
 ### Level
 

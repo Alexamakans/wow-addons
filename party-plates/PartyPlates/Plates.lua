@@ -116,7 +116,7 @@ local function onAdded(unit, retried)
     end
 end
 ns.On("NAME_PLATE_UNIT_ADDED", function(unit) onAdded(unit) end)
--- For /pp debug: each plate's unit, whether it's styled, and its layering.
+-- For /pplates debug: each plate's unit, whether it's styled, and its layering.
 function Plates.Describe()
     local lines = {}
     for _, plate in ipairs(C_NamePlate.GetNamePlates()) do

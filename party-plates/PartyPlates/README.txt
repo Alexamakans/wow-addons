@@ -18,10 +18,10 @@ Esc > Options > AddOns > PartyPlates. Settings are per character.
 
 COMMANDS
 
-  /pp               Shows the current settings
-  /pp border        Turns the border on or off
-  /pp color 00ff66  Sets the border colour (hex RRGGBB)
-  /pp class         Turns class colours on or off
-  /pp top           Turns drawing on top on or off
-  /pp size 120      Plate size in percent (100 to 300)
-  /pp options       Opens the options
+  /pplates               Shows the current settings
+  /pplates border        Turns the border on or off
+  /pplates color 00ff66  Sets the border colour (hex RRGGBB)
+  /pplates class         Turns class colours on or off
+  /pplates top           Turns drawing on top on or off
+  /pplates size 120      Plate size in percent (100 to 300)
+  /pplates options       Opens the options

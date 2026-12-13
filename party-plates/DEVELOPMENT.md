@@ -20,7 +20,7 @@ The addon that makes your party members' nameplates stand out.
 
 For everyone in your party or raid (not you):
 
-- a **border** around the health bar, gold by default (**Border colour** in the options, or `/pp color`),
+- a **border** around the health bar, gold by default (**Border colour** in the options, or `/pplates color`),
 - a bigger plate (**Size**, 120% by default), scaled evenly and growing upwards from the plate's bottom edge,
 - optionally **class-coloured health bars** (on by default),
 - **drawn on top** of everyone else's plates (on by default). Among themselves, party members' plates keep their usual order.

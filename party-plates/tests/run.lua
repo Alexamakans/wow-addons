@@ -205,7 +205,7 @@ test("the border uses the chosen colour, and a new colour applies straight away"
     eq(border.shown, false)
 end)
 
-test("/pp color sets the border colour from hex", function()
+test("/pplates color sets the border colour from hex", function()
     setup()
     _G.SlashCmdList = {}
     assert(loadfile("PartyPlates/Commands.lua"))("PartyPlates", ns)

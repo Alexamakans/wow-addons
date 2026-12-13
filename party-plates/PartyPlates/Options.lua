@@ -1,4 +1,4 @@
--- Options window: Esc > Options > AddOns > PartyPlates (or /pp options).
+-- Options window: Esc > Options > AddOns > PartyPlates (or /pplates options).
 local _, ns = ...
 
 local function refresh() ns.Plates.UpdateAll() end

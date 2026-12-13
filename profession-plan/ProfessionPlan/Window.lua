@@ -1,4 +1,4 @@
--- The window (/prof): a profession picker and two tabs.
+-- The window (/pp): a profession picker and two tabs.
 --   Level: the cheapest route from one skill to another (Plan.Route), step by step.
 --   Make money: each recipe's profit per craft and how many are listed (Money.Rows).
 -- Laid out like AuctionValue's window.
@@ -174,7 +174,7 @@ local function addMadeReason(d)
             0.6, 0.6, 0.6, true)
     else
         GameTooltip:AddLine("Grey by now, so crafted only because it's cheaper. Change the reagent price source "
-            .. "in /prof options, or turn off \"Craft reagents when cheaper\".", 0.6, 0.6, 0.6, true)
+            .. "in /pp options, or turn off \"Craft reagents when cheaper\".", 0.6, 0.6, 0.6, true)
     end
 end
 
@@ -955,7 +955,7 @@ local function create()
         GameTooltip:AddLine(NAIVE, 1, 1, 1, true)
         if state.tab == "level" then
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine(WARN_ICON .. "marks a step that makes many more than are listed (Routes: warn when selling more than, in /prof options).", 0.8, 0.8, 0.8, true)
+            GameTooltip:AddLine(WARN_ICON .. "marks a step that makes many more than are listed (Routes: warn when selling more than, in /pp options).", 0.8, 0.8, 0.8, true)
         end
         GameTooltip:Show()
     end)

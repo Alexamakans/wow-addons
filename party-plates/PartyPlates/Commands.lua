@@ -1,19 +1,19 @@
--- /pp (or /partyplates) commands.
+-- /pplates (or /partyplates) commands.
 local _, ns = ...
 
 local function help()
     ns.PrintHelp({
-        "/pp — status",
-        "/pp border — toggle the border",
-        "/pp color <RRGGBB> — border colour as hex, e.g. ffd100 (gold) or 00ff66",
-        "/pp class — toggle class-coloured health bars",
-        "/pp top — toggle drawing party members' plates on top",
-        "/pp size <100-300> — party members' plate size in percent",
-        "/pp options — open the options window",
+        "/pplates — status",
+        "/pplates border — toggle the border",
+        "/pplates color <RRGGBB> — border colour as hex, e.g. ffd100 (gold) or 00ff66",
+        "/pplates class — toggle class-coloured health bars",
+        "/pplates top — toggle drawing party members' plates on top",
+        "/pplates size <100-300> — party members' plate size in percent",
+        "/pplates options — open the options window",
     })
 end
 
-SLASH_PARTYPLATES1 = "/pp"
+SLASH_PARTYPLATES1 = "/pplates"
 SLASH_PARTYPLATES2 = "/partyplates"
 SlashCmdList.PARTYPLATES = function(msg)
     local s = ns.settings
@@ -32,7 +32,7 @@ SlashCmdList.PARTYPLATES = function(msg)
         ns.Plates.UpdateAll()
     elseif cmd == "color" or cmd == "colour" then
         if not ns.ParseColor(arg) then
-            ns.Print("give the colour as hex, e.g. /pp color ffd100")
+            ns.Print("give the colour as hex, e.g. /pplates color ffd100")
             return
         end
         s.borderColor = "ff" .. arg:gsub("^#", ""):sub(-6)

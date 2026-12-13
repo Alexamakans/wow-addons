@@ -1,8 +1,9 @@
--- /prof (or /professionplan): the window; /prof options opens the options.
+-- /pp (or /prof, /professionplan): the window; /pp options opens the options.
 local _, ns = ...
 
-SLASH_PROFESSIONPLAN1 = "/prof"
-SLASH_PROFESSIONPLAN2 = "/professionplan"
+SLASH_PROFESSIONPLAN1 = "/pp"
+SLASH_PROFESSIONPLAN2 = "/prof"
+SLASH_PROFESSIONPLAN3 = "/professionplan"
 SlashCmdList.PROFESSIONPLAN = function(msg)
     local word = strtrim(msg or ""):lower()
     if word == "options" then
