@@ -1,0 +1,664 @@
+-- Helpers shared by every addon in this repository. Each addon embeds its own
+-- copy as Common.lua, loaded first in its .toc. Edit shared/Common.lua and run
+-- scripts/sync-shared.sh; never edit the copies.
+--
+-- The addon's Core.lua sets:
+--   ns.DEFAULTS  every setting and its default, saved in <AddonName>Settings
+--   ns.COLOR     the chat prefix colour as "rrggbb" (optional)
+local ADDON, ns = ...
+ns.ADDON = ADDON
+
+function ns.IsSecret(v)
+    return issecretvalue ~= nil and issecretvalue(v)
+end
+
+-- r, g, b (0-1) from an "AARRGGBB" or "RRGGBB" hex string; nil if it isn't one.
+function ns.ParseColor(hex)
+    if type(hex) ~= "string" then return nil end
+    hex = hex:gsub("^#", "")
+    if #hex == 8 then hex = hex:sub(3) end
+    if #hex ~= 6 or hex:find("[^%x]") then return nil end
+    return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
+end
+
+-- The realm number from a "Player-<realm>-<hex>" GUID; nil for anything else.
+function ns.RealmID(guid)
+    local id = type(guid) == "string" and guid:match("^Player%-(%d+)%-")
+    return id and tonumber(id) or nil
+end
+
+-- Names -------------------------------------------------------------------------
+
+-- A character's display name: "first<sep>surname", or just the first name when the
+-- surname is missing or empty.
+function ns.FullName(first, surname)
+    if first and first ~= "" and surname and surname ~= "" then
+        local sep = Constants and Constants.CharacterNameSeparatorConsts
+            and Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR or " "
+        return first .. sep .. surname
+    end
+    return first
+end
+
+-- On Forever every character has a first name and a surname, and the game only finds a
+-- character by both (whispers, mail, /invite). Never name a character by UnitName alone.
+
+-- A unit's full name ("First Last"), or nil when there is none or it is secret.
+function ns.UnitFullName(unit)
+    local first, surname = (UnitNameUnmodified or UnitName)(unit)
+    if type(first) ~= "string" or ns.IsSecret(first) or first == "" then return nil end
+    if ns.IsSecret(surname) then return nil end
+    return ns.FullName(first, type(surname) == "string" and surname or nil)
+end
+
+-- The logged-in character's full name.
+function ns.PlayerFullName()
+    return ns.UnitFullName("player")
+end
+
+-- The full name of the player a unit menu (Menu.ModifyMenu "MENU_UNIT_*") was opened
+-- on: from its unit, else its name and surname (a chat name may hold both in name).
+function ns.MenuFullName(context)
+    if type(context) ~= "table" then return nil end
+    local unit = context.unit
+    if type(unit) == "string" and not ns.IsSecret(unit) then
+        local name = ns.UnitFullName(unit)
+        if name then return name end
+    end
+    local first, surname = context.name, context.surname
+    if type(first) ~= "string" or ns.IsSecret(first) or first == "" or ns.IsSecret(surname) then return nil end
+    return ns.FullName(first, type(surname) == "string" and surname or nil)
+end
+
+-- Whether two full names are the same character (case-insensitive).
+function ns.SameName(a, b)
+    return type(a) == "string" and type(b) == "string" and a:lower() == b:lower()
+end
+
+-- Splits typed text that starts with a full name ("Ana Smith rest of it") into the name
+-- and the rest; nil when it doesn't start with two words.
+function ns.SplitLeadingName(text)
+    local first, surname, rest = (text or ""):match("^%s*(%S+)%s+(%S+)%s*(.-)%s*$")
+    if not first then return nil end
+    return ns.FullName(first, surname), rest
+end
+
+-- Tooltips ---------------------------------------------------------------------
+
+local function validTooltip(tooltip)
+    return tooltip == GameTooltip or tooltip == ItemRefTooltip
+        or tooltip == ShoppingTooltip1 or tooltip == ShoppingTooltip2
+        or tooltip == ItemRefShoppingTooltip1 or tooltip == ItemRefShoppingTooltip2
+end
+
+-- The item link of an item tooltip being post-processed, or nil when the tooltip is
+-- not one to add lines to (forbidden, not a standard item tooltip, or without
+-- processing info). Some getters hand over a link without the real item (recipes
+-- shown via a hyperlink, merchant items), so the link is looked up again as
+-- Syndicator does. The second result is the displayed item's ID, a fallback when
+-- the link is missing. The data argument is unused; the tooltip's own info is read.
+function ns.TooltipItemLink(tooltip, data)
+    if tooltip:IsForbidden() or not validTooltip(tooltip) then return nil end
+    local info = tooltip.processingInfo
+    -- Some tooltips (old-style addon scans) have no processing info.
+    if not info or info.excludeLines then return nil end
+    local _, link, displayedID = TooltipUtil.GetDisplayedItem(tooltip)
+    local getter = info.getterName
+    if getter == "GetHyperlink" then
+        local _, newLink = C_Item.GetItemInfo(info.getterArgs[1])
+        link = newLink or link
+    elseif getter == "GetMerchantItem" then
+        link = GetMerchantItemLink(info.getterArgs[1]) or link
+    end
+    return link, displayedID
+end
+
+-- Bag slots -------------------------------------------------------------------
+
+-- Drawing on Blizzard's bag and bank item buttons (ItemLock, ItemTags). Callbacks run for
+-- every shown item button whenever Blizzard redraws a bag frame or a bank button. Nothing
+-- is hooked or registered until an addon calls OnUpdate.
+local BagSlots = {}
+ns.BagSlots = BagSlots
+local bagCallbacks = {}
+local hookedBagFrames = {}
+local seenBagButtons = {} -- every button passed to a callback, in first-seen order
+local seenBagButton = {}
+
+-- The item ID in a Blizzard bag or bank item button, or nil. Bank buttons (the tabbed
+-- BankPanel) know their bag and slot as bank tab and container slot.
+function BagSlots.ItemID(button)
+    local bag, slot
+    if button.GetBankTabID then
+        bag, slot = button:GetBankTabID(), button:GetContainerSlotID()
+    else
+        bag, slot = button:GetBagID(), button:GetID()
+    end
+    if not bag or not slot then return nil end
+    return C_Container.GetContainerItemID(bag, slot)
+end
+
+local function visitBagButton(button)
+    if not seenBagButton[button] then
+        seenBagButton[button] = true
+        seenBagButtons[#seenBagButtons + 1] = button
+    end
+    for _, fn in ipairs(bagCallbacks) do fn(button) end
+end
+
+local function updateBagFrame(frame)
+    if not frame:IsShown() then return end
+    for _, button in frame:EnumerateValidItems() do visitBagButton(button) end
+end
+
+-- Blizzard's bag frames (the combined bag first, shown or not), read straight from the
+-- frames. Never call ContainerFrameUtil_EnumerateContainerFrames, _EnumerateBagFrames or
+-- _GetShownFrameForID: they build a cached frame list on their first call, and when an
+-- addon's call builds it, every bag open reads the tainted list. The bank opens the bags
+-- before it picks its tab, so its bank type was then set tainted and right-clicking bag
+-- items at the bank was blocked (UseContainerItem).
+function BagSlots.Frames()
+    local frames = {}
+    if ContainerFrameCombinedBags then frames[1] = ContainerFrameCombinedBags end
+    local list = ContainerFrameContainer and ContainerFrameContainer.ContainerFrames
+    for _, frame in ipairs(list or {}) do frames[#frames + 1] = frame end
+    return frames
+end
+
+-- The shown bag frame holding bag bagID (0 is the backpack), or nil.
+function BagSlots.ShownFrameFor(bagID)
+    for _, frame in ipairs(BagSlots.Frames()) do
+        if frame:IsShown() and frame.MatchesBagID and frame:MatchesBagID(bagID) then return frame end
+    end
+end
+
+-- Hooks bag frames not seen before, then runs every callback over every shown bag and
+-- bank button.
+function BagSlots.Refresh()
+    for _, frame in ipairs(BagSlots.Frames()) do
+        if not hookedBagFrames[frame] and frame.UpdateItems then
+            hookedBagFrames[frame] = true
+            hooksecurefunc(frame, "UpdateItems", updateBagFrame)
+        end
+        updateBagFrame(frame)
+    end
+    if BankPanel and BankPanel.EnumerateValidItems and BankPanel:IsShown() then
+        for button in BankPanel:EnumerateValidItems() do visitBagButton(button) end
+    end
+end
+
+-- fn(button) runs for each shown bag or bank item button on every redraw and Refresh.
+function BagSlots.OnUpdate(fn)
+    if #bagCallbacks == 0 then
+        if EventRegistry then
+            EventRegistry:RegisterCallback("ContainerFrame.OpenBag", BagSlots.Refresh, BagSlots)
+            EventRegistry:RegisterCallback("ContainerFrame.OpenAllBags", BagSlots.Refresh, BagSlots)
+        end
+        ns.On("BAG_UPDATE_DELAYED", BagSlots.Refresh)
+        -- Every bank button's redraw goes through this (Forever's bank button mixin calls
+        -- it by name), so hooking the mixin covers buttons made later.
+        if BankPanelItemButtonMixin and BankPanelItemButtonMixin.Refresh then
+            hooksecurefunc(BankPanelItemButtonMixin, "Refresh", visitBagButton)
+        end
+    end
+    bagCallbacks[#bagCallbacks + 1] = fn
+end
+
+-- fn(button) for every button a callback has seen, shown or not.
+function BagSlots.Each(fn)
+    for _, button in ipairs(seenBagButtons) do fn(button) end
+end
+
+-- Tooltip modifier key ---------------------------------------------------------
+
+-- Choices for an addon's "only while a key is held" option, for Options:Dropdown.
+ns.MODIFIER_CHOICES = {
+    { "none", "Always" },
+    { "alt", "Only while Alt is held" },
+    { "ctrl", "Only while Ctrl is held" },
+    { "shift", "Only while Shift is held" },
+}
+
+local MODIFIERS = {
+    alt = { held = function() return IsAltKeyDown() end, label = "Alt", keys = { LALT = true, RALT = true } },
+    ctrl = { held = function() return IsControlKeyDown() end, label = "Ctrl", keys = { LCTRL = true, RCTRL = true } },
+    shift = { held = function() return IsShiftKeyDown() end, label = "Shift", keys = { LSHIFT = true, RSHIFT = true } },
+}
+
+-- Whether tooltip lines gated on `which` ("none", "alt", "ctrl", "shift") may show now.
+function ns.ModifierHeld(which)
+    local m = MODIFIERS[which]
+    return not m or m.held()
+end
+
+-- Adds "Hold Alt for details" to a tooltip, once per tooltip and key even when several
+-- addons ask (each addon has its own copy of this file, so the record is a global).
+-- A tooltip's processingInfo is new each time it is built.
+ForeverTooltipHints = ForeverTooltipHints or setmetatable({}, { __mode = "k" })
+function ns.AddModifierHint(tooltip, which)
+    local m = MODIFIERS[which]
+    local info = tooltip.processingInfo
+    if not m or not info then return end
+    local shown = ForeverTooltipHints[info]
+    if not shown then
+        shown = {}
+        ForeverTooltipHints[info] = shown
+    end
+    if shown[which] then return end
+    shown[which] = true
+    tooltip:AddLine(("Hold %s for details"):format(m.label), 0.5, 0.5, 0.5)
+end
+
+-- Rebuilds the shown tooltips when the key named by getWhich() goes down or up, so the
+-- gated lines appear and disappear: the hover tooltip and the one a chat link opens.
+-- Rebuilt on the next frame, so several addons asking at once cause a single rebuild.
+function ns.RefreshTooltipOnModifier(getWhich)
+    ns.On("MODIFIER_STATE_CHANGED", function(key)
+        local m = MODIFIERS[getWhich()]
+        if not (m and m.keys[key]) then return end
+        for _, tooltip in ipairs({ GameTooltip, ItemRefTooltip }) do
+            if tooltip and tooltip:IsShown() and tooltip.RefreshDataNextUpdate then
+                tooltip:RefreshDataNextUpdate()
+            end
+        end
+    end)
+end
+
+-- Recipes ---------------------------------------------------------------------
+
+-- Required, non-zero reagent slots of a C_TradeSkillUI.GetRecipeSchematic result, as
+-- { {itemIDs = {...}, qty = n}, ... }. Slots without any item ID are kept (itemIDs = {}).
+function ns.RecipeSlots(schematic)
+    local slots = {}
+    for _, slot in ipairs(schematic and schematic.reagentSlotSchematics or {}) do
+        if slot.required and slot.quantityRequired > 0 then
+            local itemIDs = {}
+            for _, reagent in ipairs(slot.reagents) do
+                if reagent.itemID then itemIDs[#itemIDs + 1] = reagent.itemID end
+            end
+            -- Kept even with no item IDs (e.g. a currency reagent), so callers treat it as
+            -- unowned and unpriced rather than silently dropping a requirement.
+            slots[#slots + 1] = { itemIDs = itemIDs, qty = slot.quantityRequired }
+        end
+    end
+    return slots
+end
+
+-- Search ----------------------------------------------------------------------
+
+-- Tiers, best first. Within-tier refinement stays below 1 so it never crosses a tier.
+local EXACT, PREFIX, WORD_START, SUBSTRING, SUBSEQUENCE = 5, 4, 3, 2, 1
+
+local function trim(s)
+    return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+-- Position of the first match of q at the start of a word after the first, or nil.
+local function wordStart(name, q)
+    local from = 2
+    while true do
+        local i = name:find(q, from, true)
+        if not i then return nil end
+        if i > 1 and not name:sub(i - 1, i - 1):match("%w") then return i end
+        from = i + 1
+    end
+end
+
+-- How well query matches name: higher is better, nil means no match. Case-insensitive.
+-- Tiers: exact > prefix > word start > substring > subsequence (tighter span first).
+function ns.FuzzyScore(query, name)
+    local q, n = trim(query):lower(), name:lower()
+    if q == "" then return nil end
+    if n == q then return EXACT end
+    if n:sub(1, #q) == q then return PREFIX end
+    if wordStart(n, q) then return WORD_START end
+    if n:find(q, 1, true) then return SUBSTRING end
+    local pos, first = 0, nil
+    for i = 1, #q do
+        pos = n:find(q:sub(i, i), pos + 1, true)
+        if not pos then return nil end
+        first = first or pos
+    end
+    return SUBSEQUENCE + 0.5 / (pos - first + 1)
+end
+
+-- Chat ------------------------------------------------------------------------
+
+function ns.Print(msg)
+    print(("|cff%s%s:|r %s"):format(ns.COLOR or "7fbfff", ADDON, msg))
+end
+
+-- Printed only while the addon's `debug` setting is on.
+function ns.Debug(msg)
+    if ns.settings and ns.settings.debug then ns.Print("|cff999999" .. msg .. "|r") end
+end
+
+function ns.OnOff(v)
+    return v and "|cff7fd47fon|r" or "|cffff5050off|r"
+end
+
+-- The slash command help: a heading, then one indented line per command.
+function ns.PrintHelp(lines)
+    ns.Print("commands:")
+    for _, line in ipairs(lines) do print("  " .. line) end
+end
+
+-- Nameplates ------------------------------------------------------------------
+
+-- Helpers for addons that restyle nameplate unit frames (PartyPlates,
+-- KillOnSight). Unit frames are pooled, so whoever styles one must Restore it.
+local PlateKit = {}
+ns.PlateKit = PlateKit
+
+local STRATA = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG", "TOOLTIP" }
+local STRATA_INDEX = {}
+for i, s in ipairs(STRATA) do STRATA_INDEX[s] = i end
+
+-- The strata one above `strata` (the same if it's already the top one).
+function PlateKit.Above(strata)
+    for i, s in ipairs(STRATA) do
+        if s == strata then return STRATA[math.min(i + 1, #STRATA)] end
+    end
+    return strata
+end
+
+-- Whether `frame` is a (non-forbidden) nameplate unit frame.
+function PlateKit.IsUnitFrame(frame)
+    return frame and not frame:IsForbidden() and type(frame.unit) == "string"
+        and frame.unit:find("^nameplate") ~= nil and frame.healthBar ~= nil
+end
+
+-- The unit frame of a nameplate unit's plate; nil for forbidden plates.
+function PlateKit.FrameForUnit(unit)
+    local plate = C_NamePlate.GetNamePlateForUnit(unit)
+    return plate and plate.UnitFrame
+end
+
+-- The highest strata any shown plate (or its unit frame, unless it's raised by
+-- any addon using PlateKit, or isOurs says it's one of ours) is in.
+local function topStrata(isOurs)
+    local top = "BACKGROUND"
+    for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
+        local candidates = { plate:GetFrameStrata() }
+        local f = plate.UnitFrame
+        if f and not f.plateKitRaised and not (isOurs and isOurs(f)) then
+            candidates[2] = plate.UnitFrame:GetFrameStrata()
+        end
+        for _, s in ipairs(candidates) do
+            if (STRATA_INDEX[s] or 0) > STRATA_INDEX[top] then top = s end
+        end
+    end
+    return top
+end
+
+-- Frames currently fitted: the plate's OnSizeChanged hook resizes them.
+local fitted = setmetatable({}, { __mode = "k" })
+local resizeHooked = setmetatable({}, { __mode = "k" })
+
+-- The unit frame normally fills its plate (SetAllPoints), so scaling it would
+-- keep the width and only grow the height. Fitted, it is anchored at the
+-- plate's bottom with the plate's size, then scaled: it grows evenly in both
+-- directions, upwards from the plate's bottom edge.
+function PlateKit.Fit(frame, scale)
+    local base = frame:GetParent()
+    frame:ClearAllPoints()
+    frame:SetPoint("BOTTOM", base, "BOTTOM")
+    frame:SetSize(base:GetSize())
+    frame:SetScale(scale)
+    fitted[frame] = true
+    if not resizeHooked[base] then
+        resizeHooked[base] = true
+        base:HookScript("OnSizeChanged", function(self)
+            local f = self.UnitFrame
+            if f and fitted[f] then f:SetSize(self:GetSize()) end
+        end)
+    end
+end
+
+-- One strata above the highest any plate is in (the game may put enemy plates
+-- higher than friendly ones), so the frame draws over every other plate.
+-- Raised frames are marked on the frame itself and left out of that scan, so
+-- two addons embedding PlateKit (each with its own copy) don't leapfrog each
+-- other up to TOOLTIP. isOurs(unitFrame) -> bool also leaves frames out.
+function PlateKit.Raise(frame, isOurs)
+    frame:SetFrameStrata(PlateKit.Above(topStrata(isOurs)))
+    frame.plateKitRaised = true
+end
+
+-- Back to the game's layout: scale 1, filling the plate, the plate's strata.
+function PlateKit.Restore(frame)
+    local base = frame:GetParent()
+    fitted[frame] = nil
+    frame.plateKitRaised = nil
+    frame:SetScale(1)
+    frame:ClearAllPoints()
+    frame:SetAllPoints(base)
+    frame:SetFrameStrata(base:GetFrameStrata())
+end
+
+-- An edge border `size` thick around `parent`, above its contents.
+function PlateKit.Border(parent, size)
+    local border = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    border:SetPoint("TOPLEFT", -size, size)
+    border:SetPoint("BOTTOMRIGHT", size, -size)
+    border:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = size })
+    border:SetFrameLevel(parent:GetFrameLevel() + 5)
+    return border
+end
+
+-- Events ----------------------------------------------------------------------
+
+-- Tiny event bus: modules call ns.On(event, fn); fn gets the event's arguments.
+local handlers = {}
+local frame = CreateFrame("Frame")
+
+function ns.On(event, fn)
+    if not handlers[event] then
+        handlers[event] = {}
+        frame:RegisterEvent(event)
+    end
+    table.insert(handlers[event], fn)
+end
+
+-- Each handler runs on its own: one that errors is reported (as the game reports any
+-- error) and the rest still run.
+frame:SetScript("OnEvent", function(_, event, ...)
+    local report = geterrorhandler and geterrorhandler() or print
+    for _, fn in ipairs(handlers[event]) do xpcall(fn, report, ...) end
+end)
+
+-- Item names ------------------------------------------------------------------
+
+-- On Forever most item names aren't in the client's files: they load from the server
+-- when asked for. An item with a base record but no name record (unreleased items,
+-- e.g. Season of Discovery recipe outputs) is answered with a failure every time, and
+-- an ID with no record at all is never answered.
+--
+-- ns.ItemName(itemID, onLoaded): the item's name, or nil while it isn't loaded. A
+-- missing name is requested (again only after ITEM_RETRY seconds without an answer, or
+-- once loaded data was evicted). When it arrives, onLoaded(itemIDs) is called on the
+-- next frame, once per function however many arrived: itemIDs lists them. An item
+-- the client can't name is not asked for again this session and never calls back.
+local ITEM_RETRY = 10
+local itemAsked = {}   -- itemID -> GetTime() of the last request still unanswered
+local itemDead = {}    -- itemID -> true: the client can't name it
+local itemWaiting = {} -- itemID -> { [fn] = true }
+local itemReady = {}   -- fn -> { itemID, ... } to call back on the next frame
+local itemFlushing, itemListening = false, false
+
+local function itemFlush()
+    itemFlushing = false
+    local ready = itemReady
+    itemReady = {}
+    local report = geterrorhandler and geterrorhandler() or print
+    for fn, ids in pairs(ready) do xpcall(fn, report, ids) end
+end
+
+local function knownName(itemID)
+    local name = C_Item.GetItemNameByID(itemID)
+    if name and name ~= "" then return name end
+end
+
+local function itemArrived(itemID, success)
+    if ns.IsSecret(itemID) or ns.IsSecret(success) then return end
+    if not (itemAsked[itemID] or itemWaiting[itemID]) then return end
+    if knownName(itemID) then
+        for fn in pairs(itemWaiting[itemID] or {}) do
+            local ids = itemReady[fn] or {}
+            itemReady[fn] = ids
+            ids[#ids + 1] = itemID
+        end
+        itemAsked[itemID], itemWaiting[itemID] = nil, nil
+        if not itemFlushing and next(itemReady) then
+            itemFlushing = true
+            C_Timer.After(0, itemFlush)
+        end
+    elseif success == false then
+        itemDead[itemID], itemAsked[itemID], itemWaiting[itemID] = true, nil, nil
+    end
+end
+
+function ns.ItemName(itemID, onLoaded)
+    if not itemID then return nil end
+    local name = knownName(itemID)
+    if name or itemDead[itemID] then return name end
+    if not C_Item.GetItemInfoInstant(itemID) then -- no such item on this client
+        itemDead[itemID] = true
+        return nil
+    end
+    if not itemListening then
+        itemListening = true
+        ns.On("ITEM_DATA_LOAD_RESULT", itemArrived)
+        ns.On("GET_ITEM_INFO_RECEIVED", itemArrived)
+    end
+    if onLoaded then
+        itemWaiting[itemID] = itemWaiting[itemID] or {}
+        itemWaiting[itemID][onLoaded] = true
+    end
+    local now = GetTime()
+    if not itemAsked[itemID] or now - itemAsked[itemID] >= ITEM_RETRY then
+        itemAsked[itemID] = now
+        C_Item.RequestLoadItemDataByID(itemID)
+    end
+    return nil
+end
+
+-- "just now", "5 minutes ago", "an hour ago", "yesterday", "3 weeks ago", "2 years ago".
+local SPANS = {
+    { 60, "minute" }, { 3600, "hour" }, { 86400, "day" },
+    { 7 * 86400, "week" }, { 30 * 86400, "month" }, { 365 * 86400, "year" },
+}
+
+function ns.Ago(seconds)
+    seconds = math.max(0, seconds or 0)
+    if seconds < 60 then return "just now" end
+    local span = SPANS[1]
+    for _, s in ipairs(SPANS) do
+        if seconds >= s[1] then span = s end
+    end
+    local n = math.floor(seconds / span[1])
+    if n == 1 then
+        if span[2] == "day" then return "yesterday" end
+        return (span[2] == "hour" and "an " or "a ") .. span[2] .. " ago"
+    end
+    return n .. " " .. span[2] .. "s ago"
+end
+
+-- Settings --------------------------------------------------------------------
+
+local onLoaded = {}
+
+-- fn runs once the addon's saved variables are loaded and ns.settings is
+-- ready, in the order registered (Core.lua's first).
+function ns.OnLoaded(fn)
+    table.insert(onLoaded, fn)
+end
+
+-- Settings from older versions are dropped; missing ones get their default.
+function ns.MergeSettings(saved, defaults)
+    for k in pairs(saved) do
+        if defaults[k] == nil then saved[k] = nil end
+    end
+    for k, v in pairs(defaults) do
+        if saved[k] == nil then saved[k] = v end
+    end
+    return saved
+end
+
+ns.On("ADDON_LOADED", function(name)
+    if name ~= ADDON then return end
+    local global = ADDON .. "Settings"
+    _G[global] = ns.MergeSettings(_G[global] or {}, ns.DEFAULTS or {})
+    ns.settings = _G[global]
+    for _, fn in ipairs(onLoaded) do fn() end
+end)
+
+-- Options window --------------------------------------------------------------
+
+-- Builds Esc > Options > AddOns > <AddonName>. Controls read and write
+-- ns.settings directly, so slash commands and the window always agree. Call
+-- Begin, add controls, then End, from an ns.OnLoaded callback. Button is a row
+-- with no setting: onClick runs when its button is pressed.
+local Options = {}
+ns.Options = Options
+
+local VAR_TYPES = { boolean = "Boolean", number = "Number", string = "String" }
+
+-- The registered setting for a key in ns.DEFAULTS; its type follows the default.
+local function register(key, label, onChange)
+    local default = ns.DEFAULTS[key]
+    local setting = Settings.RegisterAddOnSetting(Options.category, (ADDON .. "_" .. key):upper(), key,
+        ns.settings, Settings.VarType[VAR_TYPES[type(default)]], label, default)
+    if onChange then setting:SetValueChangedCallback(function() onChange() end) end
+    return setting
+end
+
+function Options:Begin()
+    self.category, self.layout = Settings.RegisterVerticalLayoutCategory(ADDON)
+end
+
+function Options:End()
+    Settings.RegisterAddOnCategory(self.category)
+end
+
+function Options:Header(text)
+    self.layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(text))
+end
+
+function Options:Checkbox(key, label, tooltip, onChange)
+    Settings.CreateCheckbox(self.category, register(key, label, onChange), tooltip)
+end
+
+-- format(value) -> the label shown right of the slider. Returns the setting, whose
+-- SetValue also moves the slider (for typing an exact value, say).
+function Options:Slider(key, label, tooltip, min, max, step, format, onChange)
+    local options = Settings.CreateSliderOptions(min, max, step)
+    options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, format)
+    local setting = register(key, label, onChange)
+    Settings.CreateSlider(self.category, setting, options, tooltip)
+    return setting
+end
+
+-- choices: list of { value, label }, or a function returning one (read each time
+-- the list opens).
+function Options:Dropdown(key, label, choices, tooltip, onChange)
+    Settings.CreateDropdown(self.category, register(key, label, onChange), function()
+        local container = Settings.CreateControlTextContainer()
+        local list = type(choices) == "function" and choices() or choices
+        for _, c in ipairs(list) do container:Add(c[1], c[2]) end
+        return container:GetData()
+    end, tooltip)
+end
+
+-- The colour is stored as an "AARRGGBB" hex string.
+function Options:ColorSwatch(key, label, tooltip, onChange)
+    Settings.CreateColorSwatch(self.category, register(key, label, onChange), tooltip)
+end
+
+function Options:Button(label, buttonText, onClick, tooltip)
+    self.layout:AddInitializer(CreateSettingsButtonInitializer(label, buttonText, onClick, tooltip, true))
+end
+
+function Options:Open()
+    if self.category then Settings.OpenToCategory(self.category:GetID()) end
+end

@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: EnchantConfirm
+## Notes: A tick next to the Enchant button that turns the "replace this enchant?" question off or on.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: EnchantConfirmSettings
+
+Common.lua
+Core.lua
+Options.lua
+Toggle.lua
