@@ -1,4 +1,5 @@
--- Queue: per-character craft queues and the "may be used for crafts" opt-out. Pure Lua:
+-- Queue: per-character craft queues and the "Draw from" choice: an account-wide opt-out
+-- plus per-character overrides of it. Pure Lua:
 -- touches no WoW globals; `now` is passed in.
 local _, ns = ...
 
@@ -8,9 +9,12 @@ Queue.__index = Queue
 
 -- data.queues[guid] = { created = t, entries = { { recipeID, remaining }, ... } }
 -- data.optOut[guid] = true
+-- data.overrides[viewer][guid] = true | false: what viewer (the logged-in character) uses
+-- instead of the account value; absent follows it.
 function Queue.New(data)
     data.queues = data.queues or {}
     data.optOut = data.optOut or {}
+    data.overrides = data.overrides or {}
     return setmetatable({ data = data }, Queue)
 end
 
@@ -84,8 +88,30 @@ function Queue:All(group, chars)
     return list
 end
 
-function Queue:IsUsable(guid)
+-- Without a viewer, the account value.
+function Queue:IsUsable(guid, viewer)
+    local o = self:Override(viewer, guid)
+    if o ~= nil then return o end
     return self.data.optOut[guid] ~= true
+end
+
+function Queue:Override(viewer, guid)
+    local t = viewer and self.data.overrides[viewer]
+    if t then return t[guid] end
+end
+
+-- value nil clears the override.
+function Queue:SetOverride(viewer, guid, value)
+    local all = self.data.overrides
+    local t = all[viewer]
+    if value == nil then
+        if not t then return end
+        t[guid] = nil
+        if next(t) == nil then all[viewer] = nil end
+        return
+    end
+    if not t then t = {}; all[viewer] = t end
+    t[guid] = value
 end
 
 function Queue:SetUsable(guid, on)
@@ -95,4 +121,6 @@ end
 function Queue:ForgetChar(guid)
     self.data.queues[guid] = nil
     self.data.optOut[guid] = nil
+    self.data.overrides[guid] = nil
+    for viewer in pairs(self.data.overrides) do self:SetOverride(viewer, guid, nil) end
 end

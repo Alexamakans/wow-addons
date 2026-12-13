@@ -413,6 +413,28 @@ test("queue: usable defaults on", function()
     eq(data.optOut[A], nil)
 end)
 
+test("queue: per-character override beats the account value", function()
+    local ns = load("Queue")
+    local data = {}
+    local q = ns.Queue.New(data)
+    q:SetOverride(X, A, false)
+    eq(q:IsUsable(A, X), false); eq(q:IsUsable(A), true); eq(q:Override(X, A), false)
+    q:SetUsable(A, false)
+    q:SetOverride(X, A, true)
+    eq(q:IsUsable(A, X), true); eq(q:IsUsable(A), false)
+    q:SetOverride(X, A, nil)
+    eq(q:IsUsable(A, X), false); eq(q:Override(X, A), nil); eq(data.overrides[X], nil)
+end)
+
+test("queue: ForgetChar clears overrides both ways", function()
+    local ns = load("Queue")
+    local data = {}
+    local q = ns.Queue.New(data)
+    q:SetOverride(A, X, false); q:SetOverride(X, A, true)
+    q:ForgetChar(A)
+    eq(data.overrides[A], nil); eq(q:Override(X, A), nil); eq(data.overrides[X], nil)
+end)
+
 -- Needs fixture: recipe 1 = gloves (900) from 2 leather (10, craftable by recipe 2) and 1
 -- elixir (20); recipe 2 = leather from 3 of item 30. Leather is set to craft.
 -- opts: queues = { {owner, created, entries} }, stock[guid][item] = {bags, mail, bank},
