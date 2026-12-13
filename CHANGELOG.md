@@ -4,6 +4,12 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
+## Version 14 (2026-12-13)
+
+- **CraftPlanner**: the "Characters whose items are used" option is now called **Draw from**. Hover a character's name in it to choose Always or Never for just the character you're logged in as, instead of the account-wide tick.
+- **ProfessionPlan**: `/pp` opens the window (`/prof` still works).
+- **PartyPlates**: its short command is now `/pplates` (`/partyplates` still works), since `/pp` went to ProfessionPlan.
+
 ## Version 13 (2026-12-06)
 
 - **ProfessionPlan**:
