@@ -44,6 +44,8 @@ end
 
 function Log:CombatStarted(now, server, info)
     endAt = nil
+    local o = self:Open()
+    if o then return o end
     local encs = list()
     local last = encs[#encs]
     if last and not last.open and last.ended and server - last.ended < Log.GRACE then
