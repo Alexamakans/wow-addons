@@ -4,8 +4,9 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
-## Unreleased
+## Version 15 (2026-12-13)
 
+- **PvPLog** (new): keeps a log of your world PvP fights. Hover an enemy player to see your kills, deaths and assists against them and when you last fought; `/pvplog` opens the log. Nothing is recorded inside instances.
 - **EnchantConfirm** (new): a "Skip confirm?" tick left of the Enchant button in the profession window. Tick it to replace an item's enchant without the "replace this enchant?" question.
 
 ## Version 14 (2026-12-13)
