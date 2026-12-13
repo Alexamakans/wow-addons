@@ -20,7 +20,8 @@ local function setup(saved)
     now = 1000
     _G.GetTime = function() return now end
     _G.GetServerTime = function() return now end
-    _G.C_Timer = { After = function() end }
+    _G.C_Timer = { After = function() end, NewTicker = function() end }
+    _G.issecretvalue = nil
     local errors = {}
     _G.geterrorhandler = function() return function(err) errors[#errors + 1] = err end end
     _G.CreateFrame = function()
@@ -28,7 +29,7 @@ local function setup(saved)
             SetScript = function(_, name, fn) if name == "OnEvent" then onEvent = fn end end }
     end
     ns = {}
-    for _, file in ipairs({ "Common", "Core", "Summary", "Log" }) do
+    for _, file in ipairs({ "Common", "Core", "Summary", "Log", "Record" }) do
         assert(loadfile("PvPLog/" .. file .. ".lua"))("PvPLog", ns)
     end
     -- The settings UI is the game's; the options window is covered by shared/tests.
@@ -254,6 +255,66 @@ test("rules version change rebuilds", function()
     eq(ns.db.tallies[A].kills, 1)
     eq(ns.db.tallies["Player-1-Z"], nil)
     eq(ns.db.rulesVersion, ns.Summary.RULES_VERSION)
+end)
+
+-- Record ------------------------------------------------------------------------
+
+local SECRET = setmetatable({}, { __tostring = function() return "SECRET" end })
+local function client(units)
+    _G.issecretvalue = function(v) return v == SECRET end
+    local function u(unit) return units[unit] or {} end
+    _G.UnitIsPlayer = function(unit) return u(unit).guid ~= nil end
+    _G.UnitGUID = function(unit) return u(unit).guid end
+    _G.UnitNameUnmodified = function(unit) return u(unit).first, u(unit).last end
+    _G.UnitLevel = function() return 10 end
+    _G.UnitClass = function() return "Mage", "MAGE" end
+    _G.UnitRace = function() return "Orc", "Orc" end
+    _G.UnitSex = function() return 2 end
+    _G.GetGuildInfo = function() return nil end
+    _G.UnitFactionGroup = function(unit) return u(unit).faction end
+    _G.UnitCanAttack = function(_, unit) return u(unit).faction ~= u("player").faction end
+    _G.UnitAffectingCombat = function(unit) return u(unit).combat or false end
+    _G.UnitInParty = function() return false end
+    _G.UnitInRaid = function() return nil end
+    _G.UnitIsUnit = function(a, b) return a == b end
+    _G.UnitExists = function(unit) return units[unit] ~= nil end
+    _G.IsInInstance = function() return false end
+    _G.GetZoneText = function() return "Feralas" end
+    _G.C_Map = { GetBestMapForUnit = function() return 1 end,
+        GetPlayerMapPosition = function() return { GetXY = function() return 0.5, 0.5 end } end }
+    _G.GetPlayerInfoByGUID = function() return "Mage", "MAGE", "Orc", "Orc", 2, "Ana Smith", "", 10 end
+end
+local PLAYER = { guid = "Player-1-ME", first = "Me", last = "Self", faction = "Horde" }
+
+test("a secret GUID never becomes a participant", function()
+    setup()
+    client({ player = PLAYER, target = { guid = SECRET, first = "Ana", last = "Smith", faction = "Alliance" } })
+    eq(ns.Record.Participant("target"), nil)
+    client({ player = PLAYER, target = { guid = "Player-1-A", first = "Ana", last = "Smith", faction = "Alliance" } })
+    local guid, p = ns.Record.Participant("target")
+    eq(guid, "Player-1-A"); eq(p.side, "enemy"); eq(p.name, "Ana Smith")
+end)
+
+test("recap is stored with secrets replaced", function()
+    setup()
+    client({ player = PLAYER })
+    _G.C_DeathRecap = { GetRecapEvents = function()
+        return { { sourceGUID = "Player-1-A", sourceName = SECRET, amount = 50, spellId = 133 } }
+    end }
+    onEvent(nil, "PLAYER_REGEN_DISABLED")
+    local enc = ns.Log:Open()
+    eq(enc ~= nil, true, "open")
+    now = now + 5
+    onEvent(nil, "PLAYER_DEAD")
+    local last = enc.events[#enc.events]
+    eq(last.e, "PLAYER_DEAD")
+    eq(last.recap[1].sourceName, "<secret>")
+    eq(last.recap[1].sourceGUID, "Player-1-A")
+    eq(last.recap[1].amount, 50)
+    eq(enc.participants["Player-1-A"].side, "enemy")
+    eq(enc.open, nil)
+    eq(enc.pvp, true)
+    eq(ns.db.tallies["Player-1-A"].deaths, 1)
 end)
 
 realPrint(("%d passed, %d failed"):format(passed, failed))
