@@ -127,7 +127,7 @@ function Summary.Summarize(enc)
                 else
                     helped = anyIn(help, at - WINDOW, at, function(a)
                         local p = enc.participants[a.guid]
-                        return p.side == "ally" and p.inCombat
+                        return (p.side == "ally" or p.side == "bystander") and p.inCombat
                     end)
                 end
                 if helped then r.assists = r.assists + 1 end

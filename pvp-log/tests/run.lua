@@ -199,6 +199,11 @@ test("unknown killer: help to an ally in combat is an assist", function()
     local e = enc({ { t = 5, e = "SENT", name = "Cy Clark" }, { t = 20, e = "UNIT_DIED", guid = A } })
     e.participants[C].inCombat = false
     eq(count(sum(e), A, "assists"), 0)
+    e = enc({ { t = 5, e = "SENT", name = "Cy Clark" }, { t = 20, e = "UNIT_DIED", guid = A } })
+    e.participants[C].side = "bystander"
+    eq(count(sum(e), A, "assists"), 1, "bystander in combat")
+    e.participants[C].inCombat = false
+    eq(count(sum(e), A, "assists"), 0, "bystander out of combat")
 end)
 
 test("self-casts and enemy-named help give no assist", function()
