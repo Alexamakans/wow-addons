@@ -91,10 +91,10 @@ The per-enemy tallies used by the tooltip are a cache built from all encounters'
 
 ### Tooltip
 
-On a unit tooltip for an enemy player (hostile, `UnitCanAttack` true or opposite faction) whom you have any history with:
+On a unit tooltip for an enemy player (hostile, `UnitCanAttack` true or opposite faction) whom you have any history with (format decided by the user: kills/deaths/assists in that order):
 
 ```
-PvP: 3 kills · 1 assist · 5 deaths
+K/D/A: 3/5/1
 Last fought 2 days ago, Feralas
 ```
 
