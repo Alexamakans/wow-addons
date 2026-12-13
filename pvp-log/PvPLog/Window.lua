@@ -10,6 +10,7 @@ local LEFT_ROW, RIGHT_ROW = 34, 16
 
 local frame, leftBox, rightBox
 local selected -- the enc table chosen on the left
+local shown    -- the enc the right pane last drew
 
 local SIDE_COLOR = { self = "ffffff", enemy = "ff4040", ally = "40ff40", bystander = "999999" }
 
@@ -52,26 +53,72 @@ local function enemyNames(enc)
     return ("%s +%d"):format(names[1], #names - 1)
 end
 
-local function value(enc, v)
-    if type(v) == "table" then
-        local names = {}
-        for _, r in ipairs(v) do
-            if type(r) == "table" then names[#names + 1] = tostring(r.sourceName or participantName(enc, r.sourceGUID) or "?") end
-        end
-        return #names > 0 and table.concat(names, ", ") or ("{" .. #v .. "}")
+local function sortedKeys(t)
+    local keys = {}
+    for k in pairs(t) do keys[#keys + 1] = k end
+    table.sort(keys, function(x, y) return tostring(x) < tostring(y) end)
+    return keys
+end
+
+local value
+
+-- A death recap line: "source (spell, amount)"; unknown parts are left out.
+local function recapLine(enc, r)
+    if r.secret then return "(secret)" end
+    local source = participantName(enc, r.sourceGUID) or (r.sourceName ~= nil and tostring(r.sourceName)) or "unknown"
+    local what = {}
+    if r.spellName ~= nil then what[#what + 1] = tostring(r.spellName)
+    elseif r.spellId ~= nil then what[#what + 1] = "spell " .. tostring(r.spellId) end
+    if r.amount ~= nil then what[#what + 1] = tostring(r.amount) end
+    return #what > 0 and ("%s (%s)"):format(source, table.concat(what, ", ")) or source
+end
+
+-- An aura by name, else its spell id.
+local function auraText(enc, a)
+    local what = a.name ~= nil and tostring(a.name) or (a.spell ~= nil and "spell " .. tostring(a.spell)) or "?"
+    local from = participantName(enc, a.source)
+    return from and (what .. " from " .. from) or what
+end
+
+local function tableText(enc, v)
+    if v[1] ~= nil or next(v) == nil then
+        local out = {}
+        for i, item in ipairs(v) do out[i] = value(enc, item) end
+        return table.concat(out, ", ")
     end
+    local out = {}
+    for _, k in ipairs(sortedKeys(v)) do out[#out + 1] = ("%s=%s"):format(tostring(k), value(enc, v[k])) end
+    return "{" .. table.concat(out, " ") .. "}"
+end
+
+function value(enc, v)
+    if type(v) == "table" then return tableText(enc, v) end
     return participantName(enc, v) or tostring(v)
 end
 
-local function eventText(enc, entry, carried)
-    local keys = {}
-    for k in pairs(entry) do
-        if k ~= "t" and k ~= "e" then keys[#keys + 1] = k end
-    end
-    table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+-- The readable payload of one log entry (everything but t and e).
+function Window.Payload(enc, entry)
     local parts = {}
-    for _, k in ipairs(keys) do parts[#parts + 1] = ("%s=%s"):format(tostring(k), value(enc, entry[k])) end
-    local line = ("|cff999999%s|r %s %s"):format(Window.Clock(entry.t), tostring(entry.e), table.concat(parts, " "))
+    for _, k in ipairs(sortedKeys(entry)) do
+        if k ~= "t" and k ~= "e" then
+            local v, text = entry[k], nil
+            if type(v) == "table" and k == "recap" then
+                local lines = {}
+                for i, r in ipairs(v) do lines[i] = type(r) == "table" and recapLine(enc, r) or tostring(r) end
+                text = table.concat(lines, "; ")
+            elseif type(v) == "table" and k == "added" then
+                local lines = {}
+                for i, a in ipairs(v) do lines[i] = type(a) == "table" and auraText(enc, a) or tostring(a) end
+                text = table.concat(lines, ", ")
+            end
+            parts[#parts + 1] = ("%s=%s"):format(tostring(k), text or value(enc, v))
+        end
+    end
+    return table.concat(parts, " ")
+end
+
+local function eventText(enc, entry, carried)
+    local line = ("|cff999999%s|r %s %s"):format(Window.Clock(entry.t), tostring(entry.e), Window.Payload(enc, entry))
     return carried and ("|cff777777(before) |r" .. line) or line
 end
 
@@ -140,6 +187,13 @@ local function initRightRow(row, data)
         row.Text:SetWordWrap(false)
     end
     row.Text:SetText(data.text)
+    row.data = data
+    row:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(self.data.text, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
 local function savePosition()
@@ -207,7 +261,10 @@ function Window:Refresh()
     for _, enc in ipairs(list) do if enc == selected then found = true end end
     if not found then selected = list[1] end
     leftBox:SetDataProvider(CreateDataProvider(list), ScrollBoxConstants.RetainScrollPosition)
-    rightBox:SetDataProvider(CreateDataProvider(selected and rightRows(selected) or {}), ScrollBoxConstants.DiscardScrollPosition)
+    local changed = shown ~= selected
+    shown = selected
+    rightBox:SetDataProvider(CreateDataProvider(selected and rightRows(selected) or {}),
+        changed and ScrollBoxConstants.DiscardScrollPosition or ScrollBoxConstants.RetainScrollPosition)
     frame.Empty:SetShown(#list == 0)
 end
 
@@ -220,5 +277,5 @@ end
 local close = ns.Summary.Close
 ns.Summary.Close = function(...)
     close(...)
-    Window:Refresh()
+    pcall(Window.Refresh, Window)
 end

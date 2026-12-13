@@ -344,5 +344,19 @@ test("tooltip text", function()
     eq(b3, "Last fought 2 days ago")
 end)
 
+test("window payload text", function()
+    setup()
+    local wf = assert(loadfile("PvPLog/Window.lua"))
+    _G.UISpecialFrames = {}
+    wf("PvPLog", ns)
+    local enc = { participants = { ["P-1"] = { name = "Bob Foe", class = "MAGE" } } }
+    local recap = ns.Window.Payload(enc, { e = "PLAYER_DEAD", t = 1, recap = {
+        { sourceGUID = "P-1", spellName = "Frostbolt", amount = 120 }, { sourceName = "Wolf", spellId = 5 }, { secret = true } } })
+    eq(recap, "recap=Bob Foe (Frostbolt, 120); Wolf (spell 5); (secret)")
+    local aura = ns.Window.Payload(enc, { e = "AURA", added = { { spell = 1, name = "Renew" }, { spell = 9 } }, removed = { 4, 5 } })
+    eq(aura, "added=Renew, spell 9 removed=4, 5")
+    eq(ns.Window.Clock(-75), "-1:15")
+end)
+
 realPrint(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)
