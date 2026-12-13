@@ -134,5 +134,122 @@ test("late kill appends inside the window only", function()
     eq(ns.Log:Late(326, { e = "UNIT_DIED", guid = "G1" }), false)
 end)
 
+-- Summary ------------------------------------------------------------------------
+
+local A, B, C, ME = "Player-1-A", "Player-1-B", "Player-1-C", "P-me"
+local function enc(events, participants, carry)
+    return {
+        start = 5000, ended = 5200, zone = "Feralas", self = ME,
+        participants = participants or {
+            [ME] = { name = "Me Self", side = "self" },
+            [A] = { name = "Ana Smith", class = "MAGE", race = "Orc", side = "enemy" },
+            [B] = { name = "Bo Brown", side = "enemy" },
+            [C] = { name = "Cy Clark", side = "ally", inCombat = true },
+        },
+        carry = carry or {}, events = events,
+    }
+end
+local function sum(e) return ns.Summary.Summarize(e) end
+local function count(r, guid, field) return r[guid] and r[guid][field] or 0 end
+
+test("cast then death is a kill", function()
+    setup()
+    local r = sum(enc({ { t = 10, e = "SENT", name = "Ana Smith" }, { t = 30, e = "UNIT_DIED", guid = A } }))
+    eq(count(r, A, "kills"), 1); eq(count(r, A, "killingBlows"), 0)
+end)
+
+test("UNIT_DIED plus PARTY_KILL is one kill, with killing blow", function()
+    setup()
+    local r = sum(enc({ { t = 10, e = "SENT", name = "ana smith" }, { t = 30.0, e = "UNIT_DIED", guid = A },
+        { t = 30.4, e = "PARTY_KILL", attacker = ME, target = A } }))
+    eq(count(r, A, "kills"), 1); eq(count(r, A, "killingBlows"), 1)
+end)
+
+test("killed twice after a res", function()
+    setup()
+    local r = sum(enc({ { t = 10, e = "SENT", name = "Ana Smith" }, { t = 30, e = "UNIT_DIED", guid = A },
+        { t = 100, e = "SENT", name = "Ana Smith" }, { t = 110, e = "UNIT_DIED", guid = A } }))
+    eq(count(r, A, "kills"), 2)
+end)
+
+test("engagement older than 120 s doesn't count", function()
+    setup()
+    local r = sum(enc({ { t = 0, e = "SENT", name = "Ana Smith" }, { t = 121, e = "UNIT_DIED", guid = A } }))
+    eq(count(r, A, "kills"), 0)
+end)
+
+test("carry engagement counts", function()
+    setup()
+    local r = sum(enc({ { t = 20, e = "UNIT_DIED", guid = A } }, nil, { { t = -50, e = "SENT", name = "Ana Smith" } }))
+    eq(count(r, A, "kills"), 1)
+end)
+
+test("help to the known killer is an assist; help to someone else isn't", function()
+    setup()
+    local r = sum(enc({ { t = 5, e = "SENT", name = "Cy Clark" }, { t = 20, e = "PARTY_KILL", attacker = C, target = A } }))
+    eq(count(r, A, "assists"), 1); eq(count(r, A, "kills"), 0)
+    r = sum(enc({ { t = 5, e = "SENT", name = "Cy Clark" }, { t = 20, e = "PARTY_KILL", attacker = "Player-1-D", target = A } }))
+    eq(count(r, A, "assists"), 0)
+end)
+
+test("unknown killer: help to an ally in combat is an assist", function()
+    setup()
+    local r = sum(enc({ { t = 5, e = "SENT", name = "Cy Clark" }, { t = 20, e = "UNIT_DIED", guid = A } }))
+    eq(count(r, A, "assists"), 1)
+    local e = enc({ { t = 5, e = "SENT", name = "Cy Clark" }, { t = 20, e = "UNIT_DIED", guid = A } })
+    e.participants[C].inCombat = false
+    eq(count(sum(e), A, "assists"), 0)
+end)
+
+test("self-casts and enemy-named help give no assist", function()
+    setup()
+    local r = sum(enc({ { t = 5, e = "SENT", name = "Me Self" }, { t = 6, e = "SENT", name = "Bo Brown" },
+        { t = 20, e = "UNIT_DIED", guid = A } }))
+    eq(count(r, A, "assists"), 0); eq(count(r, A, "kills"), 0)
+end)
+
+test("death credits recap players and recent targeters once each", function()
+    setup()
+    local r = sum(enc({ { t = 10, e = "TARGETING_YOU", guid = B }, { t = 50, e = "PLAYER_DEAD", recap = {
+        { sourceGUID = A }, { sourceGUID = A }, { sourceGUID = "Pet-0-1" } } } }))
+    eq(count(r, A, "deaths"), 1); eq(count(r, B, "deaths"), 1)
+    eq(r["Pet-0-1"], nil)
+    eq(r[A].engaged, true)
+end)
+
+test("secret targeting credits nobody", function()
+    setup()
+    local e = enc({ { t = 10, e = "TARGETING_YOU", guid = "<secret>" }, { t = 50, e = "PLAYER_DEAD", recap = {} } })
+    eq(next(sum(e)), nil)
+    eq(ns.Summary.Qualifies(enc({ { t = 10, e = "TARGETING_YOU", guid = "<secret>" } })), false)
+    eq(ns.Summary.Qualifies(enc({ { t = 10, e = "TARGETING_YOU", guid = B } })), true)
+end)
+
+test("Close twice replaces, not adds", function()
+    setup()
+    local e = enc({ { t = 10, e = "SENT", name = "Ana Smith" }, { t = 30, e = "UNIT_DIED", guid = A } })
+    ns.Summary.Close(e)
+    e.events[#e.events + 1] = { t = 60, e = "PLAYER_DEAD", recap = { { sourceGUID = A } } }
+    ns.Summary.Close(e)
+    local tA = ns.db.tallies[A]
+    eq(tA.kills, 1); eq(tA.deaths, 1); eq(tA.assists, 0)
+    eq(tA.name, "Ana Smith"); eq(tA.class, "MAGE"); eq(tA.lastFought, 5200); eq(tA.lastZone, "Feralas")
+end)
+
+test("rules version change rebuilds", function()
+    setup()
+    local e = enc({ { t = 10, e = "SENT", name = "Ana Smith" }, { t = 30, e = "UNIT_DIED", guid = A } })
+    e.pvp = true
+    ns.db.encounters[1] = e
+    ns.Summary.Close(e)
+    ns.db.tallies[A].kills = 99
+    ns.db.tallies["Player-1-Z"] = { kills = 5 }
+    ns.db.rulesVersion = 0
+    setup(PvPLogDB)
+    eq(ns.db.tallies[A].kills, 1)
+    eq(ns.db.tallies["Player-1-Z"], nil)
+    eq(ns.db.rulesVersion, ns.Summary.RULES_VERSION)
+end)
+
 realPrint(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

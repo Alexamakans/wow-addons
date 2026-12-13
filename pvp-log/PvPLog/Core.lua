@@ -15,7 +15,7 @@ ns.OnLoaded(function()
     db.encounters = db.encounters or {}
     db.tallies = db.tallies or {}
     ns.db = db
-    -- Task 3: when db.rulesVersion ~= ns.Summary.RULES_VERSION, call ns.Summary.Rebuild() here.
+    if db.rulesVersion ~= ns.Summary.RULES_VERSION then ns.Summary.Rebuild() end
 end)
 
 -- Options window: Esc > Options > AddOns > PvPLog.
