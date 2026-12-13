@@ -19,3 +19,4 @@ luajit tests/run.lua   # run from pvp-log/: the log, summary and saved data
 - Kills, assists and deaths against what actually happened, in a few real fights; whether assists over-credit in busy fights.
 - Late kills (enemy dies to your DoT after the encounter ended).
 - Saved data size after a few days.
+- The /pvplog window: layout, scrolling, class colours, the m:ss event lines, and that it refreshes when an encounter closes while open.
