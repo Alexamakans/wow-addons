@@ -16,6 +16,8 @@ Core.lua
 Flight.lua
 Bar.lua
 MapTooltip.lua
+WorldMap.lua
+WorldMap.xml
 Options.lua
 PlannerModel.lua
 Planner.lua

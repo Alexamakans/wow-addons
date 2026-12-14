@@ -10,6 +10,8 @@ WHAT YOU SEE
   it's an estimate. "Not timed yet" means you haven't flown it.
 - While flying: a bar shows where you're going and the time left. Drag it to
   move it.
+- World map: your discovered flight masters are marked. Open a flight map
+  once on each continent so FlightETA knows which ones you've found.
 
 HOW IT LEARNS
 
@@ -39,5 +41,6 @@ times taken with or without it to match your character, and marks those with
 OPTIONS
 
 Esc > Options > AddOns > FlightETA: the flight bar, the times on the flight
-map, showing undiscovered flight masters on the planner, and a button to reset
-the bar's position.
+map, flight masters on the world map, showing undiscovered flight masters
+(greyed out) on the planner and world map, and a button to reset the bar's
+position.

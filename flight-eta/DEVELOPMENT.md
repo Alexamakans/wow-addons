@@ -47,7 +47,15 @@ Routes are never guessed: the planner shows the route the game gave at the start
 
 Your discovered flight masters are only readable from the flight map, so open one once per continent per character, and again after discovering new ones.
 
-The option **Show undiscovered flight masters on the planner** adds them greyed out; their routes aren't known.
+The option **Show undiscovered flight masters** adds them greyed out, on the planner and the world map; their routes aren't known.
+
+### World map
+
+With **Show flight masters on the world map** (on by default), the world map's continent and zone maps get a pin for each of your faction's flight masters you've discovered, plus the undiscovered ones (greyed out) when that option is on. Hover a pin for its name. The world map has none of its own on Forever.
+
+Discovered ones come from the flight map, as for the planner: until you've opened one on a continent, that continent shows no pins (or only grey ones). On continent maps a pin sits where `C_TaxiMap.GetTaxiNodesForMap` puts it; on zone maps its world position (`Nodes.lua`) goes through `C_Map.GetMapPosFromWorldPos` (`WorldMap.lua`).
+
+Unverified in game: the pins render and sit in the right place on zone maps, and `PIN_FRAME_LEVEL_FLIGHT_POINT` (Forever's `Blizzard_WorldMap` adds it) puts them above the map's other pins.
 
 ### Saved data
 
