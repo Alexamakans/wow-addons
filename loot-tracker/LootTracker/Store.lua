@@ -105,6 +105,16 @@ function Store:Forget(char, key)
     end
 end
 
+-- Removes one item from a source's drops (one character's, or every character's when char
+-- is nil). The loots stay counted: the source was still looted, so the other items' drop
+-- chances don't change.
+function Store:ForgetItem(char, key, itemKey)
+    for name, c in pairs(self.data.chars) do
+        local s = (not char or name == char) and c.sources[key]
+        if s then s.items[itemKey] = nil end
+    end
+end
+
 -- Sources of one character (char) or all of them merged (char nil):
 -- { [key] = { loots, copper, first, last, items } }. Merged entries are copies.
 function Store:Sources(char)

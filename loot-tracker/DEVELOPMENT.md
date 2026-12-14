@@ -10,7 +10,7 @@ For working on LootTracker in this repository. What it does is in [`LootTracker/
 4. Skinning / Pick Pocket counted apart (`npc:<id>:<spellID>`): needs a cast that finished up to 1.5 s before the loot window, on a corpse already looted or a live mob.
 5. Opened containers (`LOOT_OPENED` `isFromItem`) are named from the last `C_Container.UseContainerItem`; a right-click on a bag item goes through it.
 6. Money: the `PLAYER_MONEY` gain while the window is open (and 1 s after), including group split shares.
-7. The window layout, the two toggle buttons and the forget popup.
+7. The window layout, the two toggle buttons and the forget popups (a source, or one item from a source via `Store:ForgetItem`, which keeps the loot count).
 8. The Filter and Price menus: nested `CreateCheckbox` submenus, `CreateRadio`, and `SetEnabled(function)` on the vendor tick (all from Forever's UI source). Labels such as "(partly)" only update when the menu is reopened.
 9. Filter tree: `C_AuctionHouse.GetAuctionItemSubClasses` away from the AH (pcall; empty falls back to the generated list), and the `AUCTION_CATEGORY_*`/`AUCTION_SUBCATEGORY_*` labels (used by the Camelot AH, English fallback). Filter names: `C_Item.GetItemClassInfo`, `GetItemSubClassInfo` (callers in `Blizzard_AuctionHouseUI/Shared`), `GetItemInventorySlotInfo` (`Camelot/Blizzard_AuctionData.lua`), and `C_Item.GetItemInventoryTypeByID` (`DressUpModelFrameMixin.lua`). Quality is saved from `GetLootSlotInfo` (5th return) when looted; items from before that use `C_Item.GetItemQualityByID`, nil while uncached (they then pass the quality filter).
 

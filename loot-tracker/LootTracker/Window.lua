@@ -212,6 +212,13 @@ local function forget(key)
         .. (char and " for this character" or " for every character"), nil, { key = key, char = char })
 end
 
+local function forgetItem(key, itemKey)
+    local char = not ns.settings.allCharacters and ns.PlayerFullName() or nil
+    StaticPopup_Show("LOOTTRACKER_FORGET_ITEM", itemLabel(itemKey), Window.SourceName(key)
+        .. (char and " for this character" or " for every character"),
+        { key = key, itemKey = itemKey, char = char })
+end
+
 local function buildRow(row)
     row.Icon = row:CreateTexture(nil, "ARTWORK")
     row.Icon:SetSize(ICON_SIZE, ICON_SIZE)
@@ -281,10 +288,15 @@ local function initItemRow(row, d)
                 1, 0.82, 0, 1, 1, 1)
             GameTooltip:AddDoubleLine("Total", ("%d, %s"):format(d.it.n, money(d.value)), 1, 0.82, 0, 1, 1, 1)
             GameTooltip:AddDoubleLine("Each", money(d.each or 0), 1, 0.82, 0, 1, 1, 1)
+            GameTooltip:AddLine("Right-click to remove this drop from the source.", 0.5, 0.8, 1)
             GameTooltip:Show()
         end)
     end
-    row:SetScript("OnClick", function()
+    row:SetScript("OnClick", function(_, button)
+        if button == "RightButton" then
+            if d.itemKey and selected then forgetItem(selected, d.itemKey) end
+            return
+        end
         if d.itemKey then
             local _, link = C_Item.GetItemInfo(itemID(d.itemKey))
             if link then HandleModifiedItemClick(link) end
@@ -404,6 +416,20 @@ local function create()
             ns.store:Forget(d.char, d.key)
             ns.session:Forget(d.char, d.key)
             if selected == d.key then selected = nil end
+            Window:Refresh()
+        end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+    }
+
+    StaticPopupDialogs["LOOTTRACKER_FORGET_ITEM"] = {
+        text = "Remove %s from the drops of %s?",
+        button1 = YES,
+        button2 = NO,
+        OnAccept = function(_, d)
+            ns.store:ForgetItem(d.char, d.key, d.itemKey)
+            ns.session:ForgetItem(d.char, d.key, d.itemKey)
             Window:Refresh()
         end,
         timeout = 0,

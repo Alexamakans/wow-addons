@@ -26,6 +26,9 @@ WINDOW
   chance per loot, and the value. Hover an item for details, shift-click it
   to link it.
 - Right-click a source to forget it.
+- Right-click an item on the right to remove it from that source's drops
+  (say, a quest item that no longer drops). The source keeps its loot
+  count, so the other drop chances don't change.
 - The buttons at the top switch between this character and all characters,
   and between all time and this session.
 
