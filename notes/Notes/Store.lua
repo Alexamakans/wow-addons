@@ -1,7 +1,8 @@
 -- The saved notes, all in the account-wide NotesData so any character can read any
 -- other's:
 --   data.text                  the account note
---   data.characters[key]       a character's note; key = "First Last-Realm"
+--   data.characters[key]       a character's note; key = "First Last-Realm" (Forever:
+--                              the realm number, its realm name is empty)
 -- A note emptied out is removed, so the character list only holds characters with notes.
 local _, ns = ...
 local Store = {}
@@ -39,13 +40,23 @@ function Store.Migrate(data, key, old)
     end
 end
 
+-- Moves a note saved under an old key (no realm, as Forever's empty realm name gave)
+-- to the new one, unless the new key already has a note: then both are kept.
+function Store.Rekey(data, from, to)
+    local text = data.characters[from]
+    if from == to or text == nil or data.characters[to] then return end
+    data.characters[to], data.characters[from] = text, nil
+end
+
 -- { key, label } for every character with a note, and `me` even without one: all A to Z
 -- by label. The realm is in the label only when it isn't my realm.
 function Store.List(data, me)
     local _, myRealm = Store.Split(me)
     local function item(key)
         local name, realm = Store.Split(key)
-        return { key = key, label = realm == myRealm and name or ("%s (%s)"):format(name, realm) }
+        local shown = realm:match("^%d+$") and ("realm " .. realm) or realm
+        if realm == myRealm or realm == "" then shown = nil end
+        return { key = key, label = shown and ("%s (%s)"):format(name, shown) or name }
     end
     local list = { item(me) }
     for key in pairs(data.characters) do

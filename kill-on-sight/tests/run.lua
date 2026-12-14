@@ -12,6 +12,7 @@ local function eq(got, want, msg)
 end
 
 local ns, Store, now, onEvent
+local realm, faction = 6951, "Horde"
 local realRandom = math.random
 
 local function setup(saved, extra)
@@ -19,6 +20,8 @@ local function setup(saved, extra)
     math.random = realRandom
     _G.KillOnSightSettings = nil
     _G.KillOnSightDB = saved
+    _G.UnitGUID = function(unit) if unit == "player" then return "Player-" .. realm .. "-0001" end end
+    _G.UnitFactionGroup = function() return faction end
     now = 1000
     _G.GetServerTime = function() return now end
     _G.C_Timer = { After = function() end }
@@ -60,6 +63,46 @@ test("owner is made once", function()
     eq(#o, 8); assert(o:match("^%x+$"))
     setup(KillOnSightDB)
     eq(Store:Owner(), o)
+end)
+
+test("one list per ruleset and faction; the old flat list is adopted once and kept", function()
+    setup({ owner = "abcd1234", rev = 3, list = { ["ana smith"] = { name = "Ana Smith", added = 1 } },
+        sources = {}, overlay = {}, sightings = { ["ana smith"] = { time = 5, zone = "Elwynn" } } })
+    eq(Store:Group(), "6951-Horde")
+    eq(Store:Owner(), "abcd1234", "keeps the owner so peers keep syncing")
+    eq(Store:Rev(), 3)
+    eq(Store:OnList("Ana Smith"), true)
+    eq(KillOnSightDB.list, nil, "flat fields moved")
+    eq(KillOnSightDB.legacy.list["ana smith"].name, "Ana Smith", "untouched copy kept")
+    Store:Untag("Ana Smith")
+    eq(KillOnSightDB.legacy.list["ana smith"].name, "Ana Smith", "copy independent of the group")
+
+    faction = "Alliance"
+    setup(KillOnSightDB)
+    eq(Store:Group(), "6951-Alliance")
+    eq(Store:OnList("Ana Smith"), false, "other faction starts empty")
+    assert(Store:Owner() ~= "abcd1234", "own owner id")
+    eq(Store:ImportLegacy(), 1)
+    eq(Store:OnList("Ana Smith"), true)
+    eq(Store:Sighting("Ana Smith").zone, "Elwynn")
+    eq(Store:ImportLegacy(), 0, "already there")
+
+    faction, realm = "Horde", 6842
+    setup(KillOnSightDB)
+    eq(Store:OnList("Ana Smith"), false, "other ruleset starts empty")
+    realm = 6951
+    setup(KillOnSightDB)
+    eq(Store:OnList("Ana Smith"), false, "untag in the adopting group stuck")
+end)
+
+test("group unknown at load is picked at login", function()
+    local saved = { groups = { ["6951-Horde"] = { list = { ["bo ek"] = { name = "Bo Ek", added = 1 } } } } }
+    faction = nil
+    setup(saved)
+    eq(Store:OnList("Bo Ek"), false)
+    faction = "Horde"
+    onEvent(nil, "PLAYER_LOGIN")
+    eq(Store:OnList("Bo Ek"), true)
 end)
 
 test("tag bumps rev and untag removes", function()
@@ -127,7 +170,7 @@ test("forget removes source and overlay", function()
     Store:SetEntryOff("bbbb", "ana smith", true)
     Store:Forget("bbbb")
     eq(Store:Source("bbbb"), nil)
-    eq(KillOnSightDB.overlay.bbbb, nil)
+    eq(KillOnSightDB.groups["6951-Horde"].overlay.bbbb, nil)
     eq(Store:OnList("Ana Smith"), false)
     eq(#Store:Sources(), 0)
 end)
@@ -324,6 +367,11 @@ local function syncSetup(opts)
     _G.C_BattleNet = {
         SendGameData = function(id, _, msg) return deliver("BNET", id, msg) end,
         GetFriendAccountInfo = function(i) return friends[i] end,
+        GetGameAccountInfoByID = function(id)
+            for _, f in ipairs(friends) do
+                if f.gameAccountInfo.gameAccountID == id then return f.gameAccountInfo end
+            end
+        end,
     }
     _G.BNGetNumFriends = function() return #friends end
     _G.IsInGuild = function() return opts.guild ~= false end
@@ -442,6 +490,21 @@ test("hello from a newer source queries it", function()
     Store:SetSource("cccc", "Cy", 4, {})
     ns.Sync:Handle(ns.Codec.Hello("cccc", 4, "Cy"), "BNET", 42)
     eq(count(flush(), "^Q|cccc"), 0, "same rev")
+end)
+
+test("Battle.net friends on the other faction are neither sent to nor heard", function()
+    syncSetup({ friends = {
+        { gameAccountInfo = { gameAccountID = 42, isOnline = true, clientProgram = "WoW", wowProjectID = 99, factionName = "Horde" } },
+        { gameAccountInfo = { gameAccountID = 45, isOnline = true, clientProgram = "WoW", wowProjectID = 99, factionName = "Alliance" } },
+        { gameAccountInfo = { gameAccountID = 46, isOnline = true, clientProgram = "WoW", wowProjectID = 99 } },
+    } })
+    local targets = {}
+    for _, id in ipairs(ns.Transport:BNetTargets()) do targets[id] = true end
+    eq(targets[42], true); eq(targets[45], nil, "other faction"); eq(targets[46], true, "unknown faction")
+    onEvent(nil, "BN_CHAT_MSG_ADDON", "KOS1", ns.Codec.Hello("eeee", 3, "Eve Other"), "WHISPER", 45)
+    eq(Store:Source("eeee"), nil)
+    onEvent(nil, "BN_CHAT_MSG_ADDON", "KOS1", ns.Codec.Hello("ffff", 3, "Fay Same"), "WHISPER", 42)
+    eq(Store:Source("ffff").label, "Fay Same")
 end)
 
 test("hello is answered once per owner", function()

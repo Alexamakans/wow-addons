@@ -27,6 +27,28 @@ function ns.RealmID(guid)
     return id and tonumber(id) or nil
 end
 
+-- Rulesets and factions. Forever's rulesets (Normal, PvP, Roleplay, Roleplay PvP) are
+-- separate worlds: players only meet players of their own ruleset. No API names the
+-- ruleset; the realm number in a character's GUID follows it (docs/forever-notes.md),
+-- so "<realm id>-<faction>" is the group of characters that share an auction house,
+-- can mail each other, and meet the same players as friends and foes.
+local myRealm
+function ns.MyRealmID()
+    myRealm = myRealm or ns.RealmID(UnitGUID("player"))
+    return myRealm
+end
+
+-- "<realm id>-<faction>", or nil until both are known (very early after login the
+-- GUID can be nil). The faction is read each time: a new Pandaren picks one later.
+function ns.GroupOf(realmID, faction)
+    if not realmID or type(faction) ~= "string" or faction == "" then return nil end
+    return realmID .. "-" .. faction
+end
+
+function ns.Group()
+    return ns.GroupOf(ns.MyRealmID(), UnitFactionGroup("player"))
+end
+
 -- Names -------------------------------------------------------------------------
 
 -- A character's display name: "first<sep>surname", or just the first name when the

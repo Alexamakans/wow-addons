@@ -28,6 +28,23 @@ local function isForeverAccount(g)
         and g.clientProgram == (BNET_CLIENT_WOW or "WoW") and g.wowProjectID == WOW_PROJECT_ID
 end
 
+-- unverified on Forever: gameAccountInfo.factionName ("Alliance"/"Horde", documented,
+-- nilable, no Blizzard caller). An opposite-faction friend's list is about our own
+-- faction, so it's neither sent nor taken. Unknown faction: allowed (as before lists
+-- were per faction). Rulesets aren't checked: realm IDs differ across connected realms.
+function Transport.SameFaction(g)
+    local theirs, mine = type(g) == "table" and g.factionName, UnitFactionGroup("player")
+    if type(theirs) ~= "string" or theirs == "" or ns.IsSecret(theirs) or not mine then return true end
+    return theirs == mine
+end
+
+local function senderFaction(senderID)
+    local get = C_BattleNet and C_BattleNet.GetGameAccountInfoByID
+    if not get or senderID == nil then return true end
+    local ok, g = pcall(get, senderID)
+    return not ok or Transport.SameFaction(g)
+end
+
 -- unverified on Forever (plan Task 0): sending game data to a friend's game account.
 local function sendBNet(gameAccountID, prefix, msg)
     if C_BattleNet and C_BattleNet.SendGameData then
@@ -131,7 +148,7 @@ function Transport:BNetTargets()
     for i = 1, n do
         local info = C_BattleNet.GetFriendAccountInfo(i)
         local g = type(info) == "table" and info.gameAccountInfo
-        if isForeverAccount(g) then out[#out + 1] = g.gameAccountID end
+        if isForeverAccount(g) and Transport.SameFaction(g) then out[#out + 1] = g.gameAccountID end
     end
     return out
 end
@@ -149,6 +166,6 @@ function Transport:OnReceive(fn)
         end
     end)
     ns.On("BN_CHAT_MSG_ADDON", function(prefix, text, _, senderID)
-        if ours(prefix, text) then fn(text, "BNET", bnetReplyTarget(senderID)) end
+        if ours(prefix, text) and senderFaction(senderID) then fn(text, "BNET", bnetReplyTarget(senderID)) end
     end)
 end

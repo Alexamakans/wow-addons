@@ -6,6 +6,10 @@ version from the first one.
 
 ## Unreleased
 
+- **KillOnSight**: one list per ruleset and faction. Your old list goes to the first character you log in with; `/kos import-old` copies it to another. Battle.net friends on the other faction no longer swap lists with you. Works alongside friends still on older versions.
+- **PvPLog**: kills, deaths and assists, and the log window, are per ruleset and faction. Past fights are sorted into theirs automatically.
+- **Notes**: same-named characters on different rulesets no longer share a character note. Existing notes carry over.
+
 - **BuffGlow**: a buff list (`/bfg list` or the Options button): untick buffs that shouldn't glow, or switch to glowing only for the ones you pick. Ignored buffs carry over.
 - **RankCheck**: a spell list (`/rankcheck spells` or the Options button) to leave spells unchecked, or check only the ones you pick.
 - **LootTracker** (new): keeps every loot window you open, per mob, chest, herb, fishing spot or container, with item counts, drop chances and value (vendor or AuctionValue prices). `/lt` opens it; search by source or item.

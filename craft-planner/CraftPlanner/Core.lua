@@ -1,4 +1,4 @@
--- Settings, the saved recipe store and the current realm+faction group. Shared
+-- Settings and the saved store. The realm+faction group (ns.Group), shared
 -- helpers, events and settings loading are in Common.lua.
 local _, ns = ...
 ns.COLOR = "ffd23f"
@@ -6,18 +6,6 @@ ns.COLOR = "ffd23f"
 ns.DEFAULTS = { prices = true, reagentExtra = true, recipeExtra = true, source = "curHigh", outputSource = "curLow", display = "tree", tracker = true }
 
 ns.Now = time
-
--- "<realm id>-<faction>". Computed on first use and then kept: the GUID can be
--- nil very early after login.
-local group
-function ns.Group()
-    if not group then
-        local realm = ns.RealmID(UnitGUID("player"))
-        local faction = UnitFactionGroup("player")
-        if realm and faction then group = realm .. "-" .. faction end
-    end
-    return group
-end
 
 ns.OnLoaded(function()
     CraftPlannerData = CraftPlannerData or {}

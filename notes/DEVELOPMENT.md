@@ -33,9 +33,10 @@ Tabs under the window switch between them. The window opens on whichever tab you
 - Ctrl+Backspace deletes back to the start of the word but stops at a line break; at the start of a line it deletes only the line break. The client's own Ctrl+Backspace runs on across line breaks, so `Window.lua` undoes the part of its deletion before the last line break (`Edit.KeepLines`).
 - Opening the window with a key (a macro running `/notes`, or the key binding) doesn't type that key into the note. The client also delivers the key to the text field once it has focus. Until the field sees a key go down or up itself, typed text is put back.
 
-All notes are saved for the whole account, which is what lets one character read another's. A character's note from the first version (kept only on that character) moves in the first time you log in on it.
+All notes are saved for the whole account, which is what lets one character read another's. A character's key is `"First Last-<realm>"`. `GetRealmName()` is empty on Forever, so the realm is the number from the character's GUID (`ns.MyRealmID`), keeping same-named characters on different rulesets apart. Notes saved under the old realmless key (`"First Last-"`) move to the new key the first time that character logs in, unless it already has a note there (then both stay listed). Other realms show as "(realm 6842)" in the dropdown. A character's note from the first version (kept only on that character) moves in the first time you log in on it.
 
 ## Not yet checked in game
 
+- Old realmless notes move to the realm-numbered key on login.
 - Ctrl+Backspace across a line break (`Edit.KeepLines`), including holding it down. It assumes `GetCursorPosition` counts bytes (a mismatch makes the fix do nothing, never delete more) and that the client changes the text between the edit box's `OnKeyDown` and `OnKeyUp`, as Blizzard's AutoComplete relies on.
 - A macro running `/notes` no longer types its key. Ctrl+Backspace with a selection that crosses a line break, the selection ending at the cursor, would also be trimmed back to the line break.

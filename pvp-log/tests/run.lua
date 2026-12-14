@@ -311,9 +311,34 @@ test("Close twice replaces, not adds", function()
     ns.Summary.Close(e)
     e.events[#e.events + 1] = { t = 60, e = "PLAYER_DEAD", recap = { { sourceGUID = A } } }
     ns.Summary.Close(e)
-    local tA = ns.db.tallies[A]
+    local tA = ns.db.tallies["?"][A]
     eq(tA.kills, 1); eq(tA.deaths, 1); eq(tA.assists, 0)
     eq(tA.name, "Ana Smith"); eq(tA.class, "MAGE"); eq(tA.lastFought, 5200); eq(tA.lastZone, "Feralas")
+end)
+
+test("tallies are kept per realm and faction; old encounters get theirs worked out", function()
+    setup()
+    local e = enc({})
+    e.group = "6951-Horde"
+    eq(ns.Summary.GroupOf(e), "6951-Horde", "stored")
+    e = enc({})
+    e.self = "Player-6951-00AA"
+    e.participants[e.self] = { name = "Me Self", side = "self", faction = "Alliance" }
+    eq(ns.Summary.GroupOf(e), "6951-Alliance", "own faction")
+    e.participants[e.self].faction = nil
+    e.participants[A].faction = "Alliance"
+    eq(ns.Summary.GroupOf(e), "6951-Horde", "opposite of the enemies")
+    e.participants[A].faction = nil
+    eq(ns.Summary.GroupOf(e), "?", "can't tell")
+
+    local h = enc({ { t = 10, e = "SENT", name = "Ana Smith" }, { t = 30, e = "UNIT_DIED", guid = A } })
+    h.group = "6951-Horde"
+    ns.Summary.Close(h)
+    local a = enc({ { t = 10, e = "SENT", name = "Ana Smith" }, { t = 30, e = "UNIT_DIED", guid = A } })
+    a.group = "6842-Horde"
+    ns.Summary.Close(a)
+    eq(ns.db.tallies["6951-Horde"][A].kills, 1)
+    eq(ns.db.tallies["6842-Horde"][A].kills, 1, "not added together")
 end)
 
 test("rules version change rebuilds", function()
@@ -322,11 +347,12 @@ test("rules version change rebuilds", function()
     e.pvp = true
     ns.db.encounters[1] = e
     ns.Summary.Close(e)
-    ns.db.tallies[A].kills = 99
-    ns.db.tallies["Player-1-Z"] = { kills = 5 }
-    ns.db.rulesVersion = 0
+    -- Version 1 kept one flat set keyed by GUID.
+    ns.db.tallies = { [A] = { kills = 99 }, ["Player-1-Z"] = { kills = 5 } }
+    ns.db.rulesVersion = 1
     setup(PvPLogDB)
-    eq(ns.db.tallies[A].kills, 1)
+    eq(ns.db.tallies["?"][A].kills, 1)
+    eq(ns.db.tallies[A], nil)
     eq(ns.db.tallies["Player-1-Z"], nil)
     eq(ns.db.rulesVersion, ns.Summary.RULES_VERSION)
 end)
@@ -422,7 +448,7 @@ test("recap is stored with secrets replaced", function()
     eq(enc.participants["Player-1-A"].side, "enemy")
     eq(enc.open, nil)
     eq(enc.pvp, true)
-    eq(ns.db.tallies["Player-1-A"].deaths, 1)
+    eq(ns.Summary.Tallies(ns.Summary.GroupOf(enc))["Player-1-A"].deaths, 1)
 end)
 
 test("a player seen again updates the seen cache, not nests in it", function()

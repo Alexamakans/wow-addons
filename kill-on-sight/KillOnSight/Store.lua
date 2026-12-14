@@ -1,7 +1,12 @@
 -- The saved lists: our own tags, the last copy of each source's list, the
 -- overlay (what we switched off), and the latest sighting per name.
--- KillOnSightDB = { owner, rev, list, sources, overlay, sightings }, keyed by
--- lower-cased full name ("ana smith"); Store.Key makes the key.
+-- KillOnSightDB.groups[ns.Group()] = { owner, rev, list, sources, overlay, sightings },
+-- keyed by lower-cased full name ("ana smith"); Store.Key makes the key. One list per
+-- ruleset and faction: Forever's rulesets are separate worlds, so an enemy on one is
+-- nobody on another, and a list shared by a guildmate is about their world.
+-- Before version 16 there was one flat list; the first character to log in after the
+-- update adopts it (owner and rev too, so peers keep syncing) and an untouched copy
+-- stays in KillOnSightDB.legacy for Store:ImportLegacy.
 local _, ns = ...
 local Store = {}
 ns.Store = Store
@@ -36,20 +41,102 @@ function Store.Key(name)
     return name and name:lower()
 end
 
+local function copyEntry(e)
+    return { name = e.name, reason = e.reason, added = e.added, level = e.level, class = e.class, race = e.race }
+end
+
+local LIST_FIELDS = { "owner", "rev", "list", "sources", "overlay", "sightings" }
+
+local function newOwner()
+    local id = ""
+    for _ = 1, 8 do id = id .. ("%x"):format(math.random(0, 15)) end
+    return id
+end
+
+local function fill(g)
+    g.owner = g.owner or newOwner()
+    g.rev = g.rev or 0
+    g.list = g.list or {}
+    g.sources = g.sources or {}
+    g.overlay = g.overlay or {}
+    g.sightings = g.sightings or {}
+    return g
+end
+
+local function deepCopy(t)
+    if type(t) ~= "table" then return t end
+    local out = {}
+    for k, v in pairs(t) do out[k] = deepCopy(v) end
+    return out
+end
+
+-- Pre-group saves: move the flat fields to .legacy (kept until removed by hand).
+local function liftLegacy(root)
+    if root.groups then return end
+    root.groups = {}
+    if root.list or root.sources or root.owner then
+        local legacy = {}
+        for _, f in ipairs(LIST_FIELDS) do legacy[f], root[f] = root[f], nil end
+        root.legacy = legacy
+    end
+end
+
+-- Points db at the logged-in character's group, creating it (from the legacy list
+-- if nobody adopted that yet). Until the group is known, db is a scratch list.
+local current
+function Store:Select()
+    local root = KillOnSightDB
+    local group = ns.Group()
+    if not root or not group or group == current then return end
+    local g = root.groups[group]
+    if not g then
+        if root.legacy and not root.legacyAdoptedBy then
+            g = deepCopy(root.legacy)
+            root.legacyAdoptedBy = group
+        else
+            g = {}
+        end
+        root.groups[group] = g
+    end
+    current, db = group, fill(g)
+    fire("sources")
+end
+
+function Store:Group() return current end
+
 ns.OnLoaded(function()
     KillOnSightDB = KillOnSightDB or {}
-    db = KillOnSightDB
-    if not db.owner then
-        local id = ""
-        for _ = 1, 8 do id = id .. ("%x"):format(math.random(0, 15)) end
-        db.owner = id
-    end
-    db.rev = db.rev or 0
-    db.list = db.list or {}
-    db.sources = db.sources or {}
-    db.overlay = db.overlay or {}
-    db.sightings = db.sightings or {}
+    liftLegacy(KillOnSightDB)
+    db = fill({})
+    Store:Select()
 end)
+-- Store.lua loads before Sync.lua, so this runs before Sync:Start's login handler.
+ns.On("PLAYER_LOGIN", function() Store:Select() end)
+ns.On("PLAYER_ENTERING_WORLD", function() Store:Select() end)
+
+-- Copies the pre-update list into this group's own list and sightings (keeps what
+-- is already here). Lists shared by others aren't copied: they re-share their own.
+-- Returns how many tags were added.
+function Store:ImportLegacy()
+    local legacy = KillOnSightDB and KillOnSightDB.legacy
+    if not legacy or not legacy.list then return 0 end
+    local n = 0
+    for key, e in pairs(legacy.list) do
+        if not db.list[key] then
+            db.list[key] = copyEntry(e)
+            n = n + 1
+        end
+    end
+    for key, sg in pairs(legacy.sightings or {}) do
+        local old = db.sightings[key]
+        if db.list[key] and not (old and old.time >= sg.time) then db.sightings[key] = deepCopy(sg) end
+    end
+    if n > 0 then
+        db.rev = db.rev + 1
+        fire("sources")
+    end
+    return n
+end
 
 function Store:Owner() return db.owner end
 function Store:Rev() return db.rev end
@@ -59,10 +146,6 @@ local function prune()
     for key in pairs(db.sightings) do
         if not Store:OnList(key) then db.sightings[key] = nil end
     end
-end
-
-local function copyEntry(e)
-    return { name = e.name, reason = e.reason, added = e.added, level = e.level, class = e.class, race = e.race }
 end
 
 -- Own list ---------------------------------------------------------------------

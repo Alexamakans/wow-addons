@@ -17,14 +17,28 @@ ns.OnLoaded(function()
     ns.data = NotesData
 end)
 
+local function myName()
+    return ns.PlayerFullName() or UnitName("player") or "?"
+end
+
+-- The realm part of a key. GetRealmName() is empty on Forever, which made every
+-- same-named character (one per ruleset) share "First Last-"; the realm number from
+-- the GUID tells them apart.
+local function myRealm()
+    local realm = GetRealmName()
+    if type(realm) == "string" and realm ~= "" then return realm end
+    return tostring(ns.MyRealmID() or "?")
+end
+
 -- This character's key: its full name is only known once logged in.
 function ns.Me()
-    local name = ns.PlayerFullName() or UnitName("player") or "?"
-    return ns.Store.Key(name, GetRealmName() or "?")
+    return ns.Store.Key(myName(), myRealm())
 end
 
 ns.On("PLAYER_LOGIN", function()
     if not ns.data then return end
-    ns.Store.Migrate(ns.data, ns.Me(), NotesCharacterData)
+    local me = ns.Me()
+    ns.Store.Rekey(ns.data, ns.Store.Key(myName(), ""), me)
+    ns.Store.Migrate(ns.data, me, NotesCharacterData)
     NotesCharacterData = nil -- moved into NotesData; no longer saved
 end)

@@ -73,7 +73,7 @@ function Log:CombatStarted(now, server, info)
     end
     local enc = {
         start = server, t0 = now, last = 0, open = true,
-        recorder = info.recorder, self = info.self, zone = info.zone,
+        recorder = info.recorder, self = info.self, group = info.group, zone = info.zone,
         participants = info.seen or {}, carry = {}, events = {},
     }
     carryInto(enc, server)

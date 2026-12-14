@@ -72,5 +72,23 @@ test("a deletion that doesn't end at the cursor is left alone", function()
     eq(Edit.KeepLines("ab\ncd", 5, "abcdx"), nil, "not a deletion")
 end)
 
+test("a note under the old realmless key moves to the realm-numbered one", function()
+    local data = Store.Init({})
+    Store.SetCharacter(data, "Ana Smith-", "old")
+    Store.Rekey(data, "Ana Smith-", "Ana Smith-6951")
+    eq(Store.Character(data, "Ana Smith-6951"), "old")
+    eq(data.characters["Ana Smith-"], nil)
+    Store.SetCharacter(data, "Bo Ek-", "a")
+    Store.SetCharacter(data, "Bo Ek-6842", "b")
+    Store.Rekey(data, "Bo Ek-", "Bo Ek-6842")
+    eq(Store.Character(data, "Bo Ek-"), "a", "both kept when the new key has a note")
+    eq(Store.Character(data, "Bo Ek-6842"), "b")
+    Store.SetCharacter(data, "Ana Smith-6842", "pvp")
+    local labels = {}
+    for _, c in ipairs(Store.List(data, "Ana Smith-6951")) do labels[c.key] = c.label end
+    eq(labels["Ana Smith-6842"], "Ana Smith (realm 6842)")
+    eq(labels["Ana Smith-6951"], "Ana Smith")
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

@@ -18,7 +18,9 @@ local function addLines(tooltip)
     if not unit or ns.IsSecret(unit) then return end
     local guid = UnitGUID(unit)
     if not guid or ns.IsSecret(guid) then return end
-    local tally = ns.db and ns.db.tallies and ns.db.tallies[guid]
+    local group = ns.Group()
+    local tallies = group and ns.db and ns.db.tallies and ns.db.tallies[group]
+    local tally = tallies and tallies[guid]
     if not tally then return end
     local line1, line2 = ns.Tooltip.Lines(tally, GetServerTime())
     tooltip:AddLine(line1, 1, 1, 1)

@@ -273,7 +273,7 @@ on("PLAYER_REGEN_DISABLED", function()
     if inInstance() then return end
     local wasOpen = ns.Log:Open()
     ns.Log:CombatStarted(GetTime(), GetServerTime(), {
-        recorder = ns.PlayerFullName(), self = myGUID(), zone = Record.Clean(GetZoneText()),
+        recorder = ns.PlayerFullName(), self = myGUID(), group = ns.Group(), zone = Record.Clean(GetZoneText()),
         seen = recentParticipants(),
     })
     if not wasOpen then

@@ -21,4 +21,5 @@ luajit tests/run.lua   # run from pvp-log/: the log, summary and saved data
 - Kills, assists and deaths against what actually happened, in a few real fights; whether assists over-credit in busy fights.
 - Late kills (enemy dies to your DoT after the encounter ended).
 - Saved data size after a few days.
+- Per ruleset and faction: an encounter stores `group = ns.Group()`; tallies are `PvPLogDB.tallies[group][guid]` and the tooltip and window show the current group only (plus old encounters whose group can't be worked out, `"?"`). Encounters from before have their group worked out from the recorder GUID's realm and its faction, else the opposite of the enemies' faction (`Summary.GroupOf`). Rules version 2 rebuilds the tallies from the saved encounters on first load: nothing is lost. Check the tooltip and window on characters of each faction.
 - The /pvplog window: layout, scrolling, class colours, the m:ss event lines, and that it refreshes when an encounter closes while open.

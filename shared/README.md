@@ -6,6 +6,7 @@
 - `ns.IsSecret(v)`: whether the game is hiding a value from addons.
 - `ns.ParseColor(hex)`: r, g, b (0 to 1) from an `"AARRGGBB"` (how `Options:ColorSwatch` stores a colour) or `"RRGGBB"` string, with or without `#`; nil if it isn't one.
 - `ns.RealmID(guid)`: the realm number from a `Player-<realm>-<hex>` GUID, or nil for anything else.
+- `ns.Group()`: `"<realm id>-<faction>"` for the logged-in character, nil until both are known. Forever's rulesets (Normal, PvP, Roleplay, Roleplay PvP) are separate worlds and no API names them; the realm number follows the ruleset, so this is the set of characters sharing an auction house, mail and the same other players. Key anything about other players, prices or your own characters' stock by it; world data (NPCs, flight paths, drops) can stay shared. `ns.MyRealmID()` is the realm number alone, `ns.GroupOf(realmID, faction)` builds a key.
 - `ns.FullName(first, surname)`: the display name, `first` + the game's surname separator (a space if unknown) + `surname`, or just `first` when the surname is nil or empty. `ns.PlayerFullName()` is the logged-in character's.
 - **Character names are always first + surname on Forever.** The game finds a character only by both (whispers, mail, `/invite`), so never name one by `UnitName` or a menu's `name` alone:
   - `ns.UnitFullName(unit)`: a unit's full name, nil if none or secret.

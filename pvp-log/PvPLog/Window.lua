@@ -254,8 +254,12 @@ end
 function Window:Refresh()
     if not (frame and frame:IsShown()) then return end
     local encs, list = ns.db.encounters, {}
+    -- This ruleset and faction's fights (and old ones whose group can't be told).
+    local group = ns.Group()
     for i = #encs, 1, -1 do
-        if not encs[i].open then list[#list + 1] = encs[i] end
+        local enc = encs[i]
+        local g = not enc.open and ns.Summary.GroupOf(enc)
+        if g and (not group or g == group or g == "?") then list[#list + 1] = enc end
     end
     local found
     for _, enc in ipairs(list) do if enc == selected then found = true end end

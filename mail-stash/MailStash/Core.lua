@@ -22,7 +22,7 @@ ns.DEFAULTS = {
 
 -- Characters are grouped like GlobalInventory's: realm number plus faction.
 function ns.GroupKey()
-    return tostring(ns.RealmID(UnitGUID("player")) or "?") .. "-" .. (UnitFactionGroup("player") or "Neutral")
+    return ns.Group() or (tostring(ns.MyRealmID() or "?") .. "-" .. (UnitFactionGroup("player") or "Neutral"))
 end
 
 -- Whether a recipient name is the logged-in character ("<first> <last>").

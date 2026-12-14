@@ -1,10 +1,37 @@
 -- Pure rules: one encounter's entries become per-enemy kills, killing blows, assists and
--- deaths ("Derived summary" in the design). Also keeps the tallies cache in ns.db.tallies.
+-- deaths ("Derived summary" in the design). Also keeps the tallies cache in
+-- ns.db.tallies[group][guid], one set per realm+faction group (Summary.GroupOf).
 local _, ns = ...
 local Summary = ns.Summary or {}
 ns.Summary = Summary
 
-Summary.RULES_VERSION = 1
+-- 2: tallies split by realm+faction group (ns.db.tallies[group][guid]).
+Summary.RULES_VERSION = 2
+
+local OPPOSITE = { Alliance = "Horde", Horde = "Alliance" }
+
+-- The recorder's "<realm id>-<faction>" (ns.Group). Encounters from before it was
+-- stored get it from the recorder's GUID and faction, else the enemies' opposite.
+-- "?" when neither can be worked out.
+function Summary.GroupOf(enc)
+    if enc.group then return enc.group end
+    local ps = enc.participants or {}
+    local me = enc.self and ps[enc.self]
+    local faction = me and me.faction
+    if not faction then
+        for _, p in pairs(ps) do
+            if p.side == "enemy" and OPPOSITE[p.faction] then faction = OPPOSITE[p.faction]; break end
+        end
+    end
+    return ns.GroupOf(ns.RealmID(enc.self), faction) or "?"
+end
+
+-- The tallies for a group (created on demand).
+function Summary.Tallies(group, create)
+    local all = ns.db.tallies
+    if create and not all[group] then all[group] = {} end
+    return all[group]
+end
 local WINDOW = 120 -- credit window, seconds before a death
 local SAME_DEATH = 2 -- death entries for one GUID closer than this are one death
 
@@ -161,8 +188,8 @@ end
 
 local FIELDS = { "kills", "killingBlows", "assists", "deaths" }
 
-local function apply(summary, sign)
-    local tallies = ns.db.tallies
+local function apply(enc, summary, sign)
+    local tallies = Summary.Tallies(Summary.GroupOf(enc), true)
     for g, r in pairs(summary or {}) do
         local t = tallies[g]
         if not t then
@@ -175,12 +202,13 @@ end
 
 function Summary.Close(enc)
     local new = Summary.Summarize(enc)
-    apply(enc.summary, -1)
-    apply(new, 1)
+    apply(enc, enc.summary, -1)
+    apply(enc, new, 1)
+    local tallies = Summary.Tallies(Summary.GroupOf(enc), true)
     enc.summary = new
     local when = enc.ended or enc.start
     for g in pairs(new) do
-        local t, p = ns.db.tallies[g], enc.participants[g] or {}
+        local t, p = tallies[g], enc.participants[g] or {}
         t.name = p.name or t.name
         t.class = p.class or t.class
         t.race = p.race or t.race

@@ -6,6 +6,7 @@ local function help()
         "/kos — open or close the list window",
         "/kos add <First Last> [reason] — tag a player",
         "/kos options — open the options window",
+        "/kos import-old — copy the list from before lists were per ruleset and faction",
     })
 end
 
@@ -26,6 +27,8 @@ SlashCmdList.KILLONSIGHT = function(msg)
             return
         end
         ns.Store:Tag(name, ns.Codec.CapReason(reason or ""))
+    elseif cmd == "import-old" then
+        ns.Print(("%d players copied into this ruleset and faction's list."):format(ns.Store:ImportLegacy()))
     else
         help()
     end
