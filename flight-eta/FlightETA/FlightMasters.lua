@@ -24,26 +24,47 @@ local function usable(node)
     return true
 end
 
+-- Nighthaven's druid-only flight masters, which have nothing to discover: each flies
+-- one way to one place (TaxiPath DB2, build 70938). Node -> destination node.
+FlightMasters.DRUID_STOPS = { [62] = 27, [63] = 22 } -- Rut'theran Village, Thunder Bluff
+
 -- The flight masters on a continent map the player's faction can use:
--- { nodeID, name, x, y (0–1 on the map), discovered }. Undiscovered ones only if asked,
--- and never stops that can't be discovered (Nodes.lua: the druids' Nighthaven stops,
--- the Eastern Plaguelands towers), which the game lists as flight masters too.
+-- { nodeID, name, x, y (0–1 on the map), discovered, druidTo }. Undiscovered ones only
+-- if asked, and never stops that can't be discovered (Nodes.lua: the Eastern
+-- Plaguelands towers), which the game lists as flight masters too. The druids'
+-- Nighthaven stops are the exception: always listed for druids (druidTo is where it
+-- flies), never for anyone else.
 function FlightMasters.List(mapID, includeUndiscovered)
     local known = ns.Routes.Known(ns.data, UnitGUID("player"))
+    local _, class = UnitClass("player")
+    local druid = class == "DRUID"
     local list = {}
     for _, node in ipairs(C_TaxiMap.GetTaxiNodesForMap(mapID) or {}) do
         if usable(node) then
             names[node.nodeID] = node.name
             local discovered = known[node.nodeID] == true
             local stop = ns.Nodes[node.nodeID]
-            if discovered or (includeUndiscovered and not (stop and stop.undiscoverable)) then
+            local druidTo = FlightMasters.DRUID_STOPS[node.nodeID]
+            local show
+            if druidTo then
+                show = druid
+            else
+                show = discovered or (includeUndiscovered and not (stop and stop.undiscoverable))
+            end
+            if show then
                 local x, y = node.position:GetXY()
                 list[#list + 1] = { nodeID = node.nodeID, name = node.name, x = x, y = y,
-                    discovered = discovered }
+                    discovered = discovered, druidTo = druidTo }
             end
         end
     end
     return list
+end
+
+-- Tooltip lines explaining a druid-only flight master, or nil for any other.
+function FlightMasters.DruidNote(n)
+    if not n.druidTo then return nil end
+    return "Druids only", ("Flies one way to %s. Teleport: Moonglade brings you here."):format(ns.NodeName(n.druidTo))
 end
 
 -- The signature of the character's discovered flight masters, on every continent.

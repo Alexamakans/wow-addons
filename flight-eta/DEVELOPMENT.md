@@ -53,9 +53,11 @@ The option **Show undiscovered flight masters** adds them greyed out, on the pla
 
 With **Show flight masters on the world map** (on by default), the world map's continent and zone maps get a pin for each of your faction's flight masters you've discovered, plus the undiscovered ones (greyed out) when that option is on. Hover a pin for its name. The world map has none of its own on Forever.
 
+The game also lists stops with no flight master to discover (`CharacterBitNumber` 0 in TaxiNodes, marked `undiscoverable` in `Nodes.lua`), like the Eastern Plaguelands towers; these never get a pin. The exception is Nighthaven's druid-only flight masters (nodes 62 and 63, `FlightMasters.DRUID_STOPS`): druids always see them in druid orange, on the world map and the planner, with a tooltip saying they fly one way to Rut'theran Village (Alliance) or Thunder Bluff (Horde). Other classes never see them.
+
 Discovered ones come from the flight map, as for the planner: until you've opened one on a continent, that continent shows no pins (or only grey ones). On continent maps a pin sits where `C_TaxiMap.GetTaxiNodesForMap` puts it; on zone maps its world position (`Nodes.lua`) goes through `C_Map.GetMapPosFromWorldPos` (`WorldMap.lua`).
 
-Unverified in game: the pins render and sit in the right place on zone maps, and `PIN_FRAME_LEVEL_FLIGHT_POINT` (Forever's `Blizzard_WorldMap` adds it) puts them above the map's other pins.
+Unverified in game: Nighthaven's druid pin and its tooltip, the pins render and sit in the right place on zone maps, and `PIN_FRAME_LEVEL_FLIGHT_POINT` (Forever's `Blizzard_WorldMap` adds it) puts them above the map's other pins.
 
 ### Saved data
 

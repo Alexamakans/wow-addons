@@ -9,7 +9,7 @@ ns.Planner = Planner
 local PANEL_W, PIN, PIN_PICKED = 250, 14, 20
 local MIN_MAP_W, MAX_MAP_W = 400, 1800 -- the map's width, set by resizing the window
 -- The flight map's white pin, tinted: start green, destination gold, others white,
--- undiscovered grey.
+-- druid-only orange, undiscovered grey.
 local ICON = "Interface\\TaxiFrame\\UI-Taxi-Icon-White"
 
 local frame, canvas, panel
@@ -102,7 +102,13 @@ local function showTooltip(pin)
     local n = pin.node
     GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
     GameTooltip:AddLine(n.name, 1, 1, 1)
-    if not n.discovered then GameTooltip:AddLine("Undiscovered", 0.6, 0.6, 0.6) end
+    local title, note = ns.FlightMasters.DruidNote(n)
+    if title then
+        GameTooltip:AddLine(title, 1, 0.49, 0.04)
+        GameTooltip:AddLine(note, 1, 0.82, 0, true)
+    elseif not n.discovered then
+        GameTooltip:AddLine("Undiscovered", 0.6, 0.6, 0.6)
+    end
     if start and start ~= n.nodeID then
         local r = ns.Routes.Get(ns.data, ns.FlightMasters.Signature(), start, n.nodeID)
         if r then
@@ -149,13 +155,16 @@ local function drawPins()
             pin.Icon:SetVertexColor(0.2, 1, 0.2)
         elseif n.nodeID == dest then
             pin.Icon:SetVertexColor(1, 0.82, 0)
+        elseif n.druidTo then
+            pin.Icon:SetVertexColor(1, 0.49, 0.04)
         elseif n.discovered then
             pin.Icon:SetVertexColor(1, 1, 1)
         else
             pin.Icon:SetVertexColor(0.5, 0.5, 0.5)
         end
-        pin.Icon:SetDesaturated(not n.discovered)
-        pin:SetAlpha(n.discovered and 1 or 0.6)
+        local usable = n.discovered or n.druidTo
+        pin.Icon:SetDesaturated(not usable)
+        pin:SetAlpha(usable and 1 or 0.6)
         local size = (n.nodeID == start or n.nodeID == dest) and PIN_PICKED or PIN
         pin:SetSize(size, size)
         pin:ClearAllPoints()

@@ -1,6 +1,7 @@
 -- Flight master pins on the world map's continent and zone maps (the world map shows
 -- none on Forever), with the showOnWorldMap setting. Discovered ones only, unless
 -- showUndiscovered is on: then the rest show greyed out, as on the /flighteta map.
+-- Druids also see Nighthaven's druid-only flight masters, in druid orange.
 -- FlightETAWorldMapPinMixin is global because WorldMap.xml (loaded after this file)
 -- names it.
 local _, ns = ...
@@ -21,19 +22,28 @@ end
 
 function FlightETAWorldMapPinMixin:OnAcquired(node)
     self.node = node
-    self.Icon:SetDesaturated(not node.discovered)
-    if node.discovered then
+    local usable = node.discovered or node.druidTo
+    self.Icon:SetDesaturated(not usable)
+    if node.druidTo then
+        self.Icon:SetVertexColor(1, 0.49, 0.04)
+    elseif node.discovered then
         self.Icon:SetVertexColor(1, 1, 1)
     else
         self.Icon:SetVertexColor(0.5, 0.5, 0.5)
     end
-    self:SetAlpha(node.discovered and 1 or 0.6)
+    self:SetAlpha(usable and 1 or 0.6)
 end
 
 function FlightETAWorldMapPinMixin:OnMouseEnter()
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine(self.node.name, 1, 1, 1)
-    if not self.node.discovered then GameTooltip:AddLine("Undiscovered", 0.6, 0.6, 0.6) end
+    local title, note = ns.FlightMasters.DruidNote(self.node)
+    if title then
+        GameTooltip:AddLine(title, 1, 0.49, 0.04)
+        GameTooltip:AddLine(note, 1, 0.82, 0, true)
+    elseif not self.node.discovered then
+        GameTooltip:AddLine("Undiscovered", 0.6, 0.6, 0.6)
+    end
     GameTooltip:Show()
 end
 

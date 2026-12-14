@@ -12,6 +12,7 @@ WHAT YOU SEE
   move it.
 - World map: your discovered flight masters are marked. Open a flight map
   once on each continent so FlightETA knows which ones you've found.
+  Druids also see Nighthaven's druid-only flight master in orange.
 
 HOW IT LEARNS
 
