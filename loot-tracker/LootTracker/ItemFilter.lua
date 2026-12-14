@@ -59,6 +59,30 @@ function ItemFilter.Ancestors(node)
     return out
 end
 
+-- The menu's tree from node lists, each top down (ns.ITEM_TREE, then paths of looted
+-- items in case the game has a category the generated list lacks): roots and
+-- kids[node] as ordered lists, first-seen order, no repeats.
+function ItemFilter.Tree(...)
+    local roots, kids, seen = {}, {}, {}
+    local function add(node)
+        if seen[node] then return end
+        seen[node] = true
+        local path = ItemFilter.Ancestors(node)
+        if #path == 1 then
+            roots[#roots + 1] = node
+        else
+            local parent = path[#path - 1]
+            add(parent)
+            kids[parent] = kids[parent] or {}
+            table.insert(kids[parent], node)
+        end
+    end
+    for i = 1, select("#", ...) do
+        for _, node in ipairs((select(i, ...))) do add(node) end
+    end
+    return roots, kids
+end
+
 -- Whether a node shows: the deepest rule on its way down decides.
 function ItemFilter.Shows(f, node)
     local path = ItemFilter.Ancestors(node)

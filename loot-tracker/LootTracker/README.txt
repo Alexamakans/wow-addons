@@ -35,8 +35,10 @@ The Filter button hides loot you don't care about. Hidden items leave the
 lists and the totals; drop chances of the rest stay the same, and a source
 with nothing left goes from the list.
 
-- Item types, sorted like the auction house: untick Equippable to hide all
-  gear, Armor to hide just armor, or Armor > Head and Legs for just those.
+- Item types, sorted like the auction house. Every type in the game is
+  listed, looted or not: weapons by kind, armor by slot then material,
+  and every other class by sub-type. Untick Equippable to hide all gear,
+  Armor to hide just armor, or Armor > Head and Legs for just those.
   Inside a hidden group you can tick parts back on: hide Equippable, then
   tick Armor to see only armor.
 - Quality: hide grey junk, say.

@@ -136,6 +136,38 @@ test("filtering keeps loot counts and drops empty sources", function()
     eq(IF.Kind("npc:1:8613"), "spell"); eq(IF.Kind("fish:Elwynn"), "fish")
 end)
 
+test("the filter tree lists every category, looted or not", function()
+    assert(loadfile("LootTracker/ItemTree.lua"))("LootTracker", ns)
+    local roots, kids = IF.Tree(ns.ITEM_TREE, { "c99/s1", "equip/c4/t1/s2" })
+    eq(roots[1], "equip", "equippable first")
+    eq(kids["equip"][1], "equip/c2", "weapons")
+    eq(kids["equip"][2], "equip/c4", "armor")
+    local slots = 0
+    for _ in ipairs(kids["equip/c4"]) do slots = slots + 1 end
+    eq(slots > 10, true, "all armor slots, not just looted ones")
+    eq(kids["equip/c4/t1"][1], "equip/c4/t1/s1", "head > cloth first")
+    eq(kids["c99"][1], "c99/s1", "a looted category the list lacks is added")
+    eq(roots[#roots], "c99", "after the generated ones")
+    local count = {}
+    for _, node in ipairs(ns.ITEM_TREE) do
+        eq(count[node], nil, "no repeats: " .. node)
+        count[node] = true
+        -- Every generated node is one ItemFilter.Path can reach.
+        local c, rest = node:match("^c(%d+)(.*)$")
+        if c then
+            local path = IF.Path(tonumber(c), tonumber(rest:match("s(%d+)")) or 0)
+            local ok = false
+            for _, n in ipairs(path) do ok = ok or n == node end
+            eq(ok, true, "reachable: " .. node)
+        end
+        local t, sub = node:match("^equip/c4/t(%d+)/s(%d+)$")
+        if t then
+            local path = IF.Path(4, tonumber(sub), tonumber(t))
+            eq(path[#path], node, "material slot matches ItemFilter: " .. node)
+        end
+    end
+end)
+
 test("price sources", function()
     local ah = function(field) return ({ curMed = 1000, curLow = 800, weekMed = 900 })[field] end
     eq(Price.Pick("vendor", true, 50, ah), 50)

@@ -57,8 +57,7 @@ end
 
 -- Filters --------------------------------------------------------------------
 
-local QUALITY_NAMES = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary",
-    "Artifact", "Heirloom" }
+local QUALITY_NAMES = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 
 -- { path, quality } for an item, for ItemFilter; cached until the next refresh.
 local infoCache = {}
@@ -86,76 +85,50 @@ local function nodeName(node)
     if last == "c" then name = C_Item.GetItemClassInfo(id)
     elseif last == "t" then name = C_Item.GetItemInventorySlotInfo(id)
     else name = C_Item.GetItemSubClassInfo(class, id) end
+    if (not name or name == "") and last == "t" and id == 0 then name = "Other" end
     if not name or name == "" then name = node end
     return name
 end
 
--- The item tree of everything in sources: node -> { [child] = true }, plus the roots
--- and the qualities seen.
-local function itemTree(sources)
-    local kids, roots, qualities = {}, {}, {}
+-- Paths of looted items, for categories the generated tree lacks.
+local function lootedNodes(sources)
+    local nodes = {}
     for _, s in pairs(sources) do
         for itemKey in pairs(s.items) do
-            local info = itemInfo(itemKey)
-            if info.quality then qualities[info.quality] = true end
-            local path = info.path
-            if path then
-                roots[path[1]] = true
-                for i = 1, #path - 1 do
-                    kids[path[i]] = kids[path[i]] or {}
-                    kids[path[i]][path[i + 1]] = true
-                end
-            end
+            local path = itemInfo(itemKey).path
+            if path then nodes[#nodes + 1] = path[#path] end
         end
     end
-    return kids, roots, qualities
-end
-
-local function sortedNodes(set)
-    local list = {}
-    for node in pairs(set) do list[#list + 1] = { node = node, name = nodeName(node) } end
-    table.sort(list, function(a, b)
-        if (a.node == "equip") ~= (b.node == "equip") then return a.node == "equip" end
-        return a.name < b.name
-    end)
-    return list
+    table.sort(nodes)
+    return nodes
 end
 
 local function showFilterMenu(owner)
     local f, IF = ns.filter, ns.ItemFilter
-    local kids, roots, qualities = itemTree(view())
+    local roots, kids = IF.Tree(ns.ITEM_TREE, lootedNodes(view()))
     local function changed() Window:Refresh() end
 
-    local function addNode(parent, entry)
-        local label = entry.name
-        if IF.Mixed(f, entry.node) then label = label .. " |cff999999(partly)|r" end
+    local function addNode(parent, node)
+        local label = nodeName(node)
+        if IF.Mixed(f, node) then label = label .. " |cff999999(partly)|r" end
         local box = parent:CreateCheckbox(label,
-            function() return IF.Shows(f, entry.node) end,
-            function() IF.Toggle(f, entry.node); changed() end)
-        if kids[entry.node] then
-            for _, child in ipairs(sortedNodes(kids[entry.node])) do addNode(box, child) end
-        end
+            function() return IF.Shows(f, node) end,
+            function() IF.Toggle(f, node); changed() end)
+        for _, child in ipairs(kids[node] or {}) do addNode(box, child) end
     end
 
     MenuUtil.CreateContextMenu(owner, function(_, root)
         root:CreateTitle("Item types")
-        local any = false
-        for _, entry in ipairs(sortedNodes(roots)) do
-            addNode(root, entry)
-            any = true
-        end
-        if not any then root:CreateTitle("|cff999999Nothing looted yet|r") end
+        for _, node in ipairs(roots) do addNode(root, node) end
         root:CreateDivider()
         local quality = root:CreateButton("Quality")
-        for q = 0, 7 do
-            if qualities[q] then
-                local color = ITEM_QUALITY_COLORS[q]
-                local name = QUALITY_NAMES[q]
-                if color and color.hex then name = color.hex .. name .. "|r" end
-                quality:CreateCheckbox(name,
-                    function() return not f.quality[q] end,
-                    function() f.quality[q] = not f.quality[q] or nil; changed() end)
-            end
+        for q = 0, #QUALITY_NAMES do
+            local color = ITEM_QUALITY_COLORS[q]
+            local name = QUALITY_NAMES[q]
+            if color and color.hex then name = color.hex .. name .. "|r" end
+            quality:CreateCheckbox(name,
+                function() return not f.quality[q] end,
+                function() f.quality[q] = not f.quality[q] or nil; changed() end)
         end
         local kinds = root:CreateButton("Sources")
         for _, k in ipairs(IF.KINDS) do

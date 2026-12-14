@@ -12,7 +12,7 @@ version from the first one.
 
 - **BuffGlow**: a buff list (`/bfg list` or the Options button): untick buffs that shouldn't glow, or switch to glowing only for the ones you pick. Ignored buffs carry over.
 - **RankCheck**: a spell list (`/rankcheck spells` or the Options button) to leave spells unchecked, or check only the ones you pick.
-- **LootTracker** (new): keeps every loot window you open, per mob, chest, herb, fishing spot or container, with item counts, drop chances and value (vendor or AuctionValue prices). `/lt` opens it; search by source or item. Filter by item type (sorted like the auction house, down to armor slot), quality, source kind and money; pick the price source from the window, and weigh any auction price against the vendor price.
+- **LootTracker** (new): keeps every loot window you open, per mob, chest, herb, fishing spot or container, with item counts, drop chances and value (vendor or AuctionValue prices). `/lt` opens it; search by source or item. Filter by item type (every category in the game, sorted like the auction house, down to armor slot and material), quality, source kind and money; pick the price source from the window, and weigh any auction price against the vendor price.
 
 ## Version 15 (2026-12-13)
 
