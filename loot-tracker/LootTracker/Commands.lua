@@ -14,7 +14,7 @@ end
 
 -- Prices change after an auction scan.
 ns.OnLoaded(function()
-    if ns.Price.HasAuction() and type(AuctionValueAPI.OnChange) == "function" then
+    if ns.HasAuction() and type(AuctionValueAPI.OnChange) == "function" then
         AuctionValueAPI.OnChange(function() ns.Window:Refresh() end)
     end
 end)

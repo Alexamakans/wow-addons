@@ -54,11 +54,11 @@ The button reads "Filter *" while a filter is on.
 
 VALUE
 
-The Price button, or Esc > Options > AddOns > LootTracker, chooses how items
-are valued: vendor price, or an auction price (median now, lowest now,
-weekly median). "Use vendor price when higher" weighs the auction price,
-less the 5% auction house cut, against the vendor price and takes the
-higher; the Price button shows +V when it's on. Auction prices need the
+The Price button, or Esc > Options > AddOns > LootTracker, chooses the Sell
+price: Vendor, or an auction price (Now or 7d; low, median or high).
+"Use vendor when higher" takes the vendor price when it beats the auction
+price; the Price button shows +V when it's on. "Take off the AH cut" counts
+auction prices after the 5% auction house cut. Auction prices need the
 AuctionValue addon and a scan at the auction house; items without one use
 their vendor price.
 

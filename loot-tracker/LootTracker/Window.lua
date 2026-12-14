@@ -146,10 +146,10 @@ local function showFilterMenu(owner)
 end
 
 local function priceLabel()
-    for _, c in ipairs(ns.Price.SOURCES) do
-        if c[1] == ns.settings.priceSource then
+    for _, c in ipairs(ns.Price.SELL_SOURCES) do
+        if c[1] == ns.settings.sellSource then
             local best = c[1] ~= "vendor" and ns.settings.vendorWhenHigher
-            return "Price: " .. c[3] .. (best and "+V" or "")
+            return "Price: " .. c[2] .. (best and "+V" or "")
         end
     end
     return "Price"
@@ -157,24 +157,30 @@ end
 
 local function showPriceMenu(owner)
     MenuUtil.CreateContextMenu(owner, function(_, root)
-        root:CreateTitle("Value items at")
-        for _, c in ipairs(ns.Price.SOURCES) do
+        root:CreateTitle("Sell price")
+        for _, c in ipairs(ns.Price.SELL_SOURCES) do
             root:CreateRadio(c[2],
-                function() return ns.settings.priceSource == c[1] end,
+                function() return ns.settings.sellSource == c[1] end,
                 function()
-                    ns.settings.priceSource = c[1]
+                    ns.settings.sellSource = c[1]
                     Window:Refresh()
                 end)
         end
         root:CreateDivider()
-        local floor = root:CreateCheckbox("Use vendor price when higher",
+        local function notVendor() return ns.settings.sellSource ~= "vendor" end
+        root:CreateCheckbox("Use vendor when higher",
             function() return ns.settings.vendorWhenHigher end,
             function()
                 ns.settings.vendorWhenHigher = not ns.settings.vendorWhenHigher
                 Window:Refresh()
-            end)
-        floor:SetEnabled(function() return ns.settings.priceSource ~= "vendor" end)
-        if not ns.Price.HasAuction() then
+            end):SetEnabled(notVendor)
+        root:CreateCheckbox("Take off the AH cut",
+            function() return ns.settings.ahCut end,
+            function()
+                ns.settings.ahCut = not ns.settings.ahCut
+                Window:Refresh()
+            end):SetEnabled(notVendor)
+        if not ns.HasAuction() then
             root:CreateTitle("|cff999999AuctionValue isn't loaded: vendor prices only|r")
         end
     end)
@@ -479,7 +485,7 @@ function Window:Refresh()
     local function valueOf(itemKey)
         local v = cache[itemKey]
         if v == nil then
-            v = ns.Price.Of(itemKey) or 0
+            v = ns.Value(itemKey) or 0
             cache[itemKey] = v
         end
         return v
@@ -502,7 +508,7 @@ function Window:Refresh()
         total = total + ns.Store.Value(s, valueOf)
         loots = loots + s.loots
     end
-    local priced = ns.Price.HasAuction() and "" or " |cff999999(AuctionValue not loaded: vendor prices)|r"
+    local priced = ns.HasAuction() and "" or " |cff999999(AuctionValue not loaded: vendor prices)|r"
     frame.Footer:SetText(("Total: %s from %d loots%s%s"):format(money(total), loots,
         filtered and " |cff40ff40(filtered)|r" or "", priced))
 end

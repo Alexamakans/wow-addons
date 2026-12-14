@@ -13,7 +13,6 @@ ItemTree.lua
 AHTree.lua
 ItemFilter.lua
 Source.lua
-Price.lua
 Loot.lua
 Window.lua
 Options.lua

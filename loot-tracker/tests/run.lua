@@ -1,5 +1,5 @@
 -- Offline tests for LootTracker. Run: luajit tests/run.lua (from loot-tracker/)
--- Store, Source and Price.Pick are pure; the rest needs the client.
+-- Store, Source and the settings migration are pure; the rest needs the client.
 local failures, passed = 0, 0
 local function test(name, fn)
     local ok, err = pcall(fn)
@@ -19,8 +19,8 @@ local function load(...)
     return ns
 end
 
-local ns = load("Store", "Source", "Price", "ItemTree", "AHTree", "ItemFilter")
-local Source, Store, Price, IF = ns.Source, ns.Store, ns.Price, ns.ItemFilter
+local ns = load("Core", "Store", "Source", "ItemTree", "AHTree", "ItemFilter")
+local Source, Store, IF = ns.Source, ns.Store, ns.ItemFilter
 
 test("source keys from GUIDs", function()
     eq(Source.Key("Creature-0-4372-0-1-1234-0000ABCDEF"), "npc:1234")
@@ -204,21 +204,17 @@ test("filtering keeps loot counts and drops empty sources", function()
     eq(IF.Kind("npc:1:8613"), "spell"); eq(IF.Kind("fish:Elwynn"), "fish")
 end)
 
-test("price sources", function()
-    local ah = function(field) return ({ curMed = 1000, curLow = 800, weekMed = 900 })[field] end
-    eq(Price.Pick("vendor", true, 50, ah), 50)
-    eq(Price.Pick("ahLow", false, 50, ah), 800)
-    eq(Price.Pick("ahWeek", false, 50, ah), 900)
-    eq(Price.Pick("ahMed", true, 50, ah), 950, "AH after the cut beats vendor")
-    eq(Price.Pick("ahMed", true, 2000, ah), 2000, "vendor beats AH")
-    eq(Price.Pick("ahLow", true, 780, ah), 780, "vendor beats lowest after the cut")
-    eq(Price.Pick("ahMed", false, 2000, ah), 1000, "no vendor weighing")
-    eq(Price.Pick("ahMed", true, 50, nil), 50, "no AuctionValue")
-    eq(Price.Pick("ahMed", false, 50, function() return nil end), 50, "no AH price")
-    eq(Price.Pick("ahMed", true, nil, nil), nil)
-    local old = { priceSource = "best" }
-    Price.Migrate(old)
-    eq(old.priceSource, "ahMed", "old best")
+test("settings migrate from priceSource", function()
+    local function mig(t) ns.MigrateSettings(t); return t end
+    local t = mig({ priceSource = "ahMed", vendorWhenHigher = true })
+    eq(t.sellSource, "curMed"); eq(t.ahCut, true)
+    t = mig({ priceSource = "ahLow", vendorWhenHigher = false })
+    eq(t.sellSource, "curLow"); eq(t.ahCut, false)
+    eq(mig({ priceSource = "ahWeek" }).sellSource, "weekMed")
+    eq(mig({ priceSource = "vendor" }).sellSource, "vendor")
+    eq(mig({ priceSource = "best" }).sellSource, "curMed")
+    eq(mig({ priceSource = "junk" }).sellSource, nil)
+    eq(mig({ sellSource = "curHigh" }).sellSource, "curHigh", "new settings untouched")
 end)
 
 print(("%d passed, %d failed"):format(passed, failures))
