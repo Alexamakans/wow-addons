@@ -9,7 +9,7 @@ ns.WorldMap = WorldMap
 
 local TEMPLATE = "FlightETAWorldMapPinTemplate"
 local ICON = "Interface\\TaxiFrame\\UI-Taxi-Icon-White" -- the planner's pin
-local SIZE = 18
+local SIZE = 22
 
 FlightETAWorldMapPinMixin = CreateFromMixins(MapCanvasPinMixin)
 

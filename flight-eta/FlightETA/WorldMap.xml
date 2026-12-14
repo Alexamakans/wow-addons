@@ -2,7 +2,7 @@
     <!-- No scripts: the map canvas calls OnLoad and sets OnEnter/OnLeave/OnMouseUp itself,
          and asserts a new pin has no OnEnter/OnLeave of its own. -->
     <Frame name="FlightETAWorldMapPinTemplate" mixin="FlightETAWorldMapPinMixin" virtual="true" enableMouse="true">
-        <Size x="18" y="18"/>
+        <Size x="22" y="22"/>
         <Layers>
             <Layer level="ARTWORK">
                 <Texture parentKey="Icon" setAllPoints="true"/>
