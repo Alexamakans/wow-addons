@@ -25,7 +25,9 @@ local function usable(node)
 end
 
 -- The flight masters on a continent map the player's faction can use:
--- { nodeID, name, x, y (0–1 on the map), discovered }. Undiscovered ones only if asked.
+-- { nodeID, name, x, y (0–1 on the map), discovered }. Undiscovered ones only if asked,
+-- and never stops that can't be discovered (Nodes.lua: the druids' Nighthaven stops,
+-- the Eastern Plaguelands towers), which the game lists as flight masters too.
 function FlightMasters.List(mapID, includeUndiscovered)
     local known = ns.Routes.Known(ns.data, UnitGUID("player"))
     local list = {}
@@ -33,7 +35,8 @@ function FlightMasters.List(mapID, includeUndiscovered)
         if usable(node) then
             names[node.nodeID] = node.name
             local discovered = known[node.nodeID] == true
-            if includeUndiscovered or discovered then
+            local stop = ns.Nodes[node.nodeID]
+            if discovered or (includeUndiscovered and not (stop and stop.undiscoverable)) then
                 local x, y = node.position:GetXY()
                 list[#list + 1] = { nodeID = node.nodeID, name = node.name, x = x, y = y,
                     discovered = discovered }
