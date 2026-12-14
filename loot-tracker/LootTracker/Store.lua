@@ -4,6 +4,7 @@
 -- data.chars[<character>].sources[<source key>] =
 --     { loots, copper, first, last, items = { [itemKey] = { n = count, k = loots } } }
 -- data.names[<source key>] = label, data.vendor[<itemID>] = sell price in copper,
+-- data.quality[<itemID>] = item quality, as the loot window gave it,
 -- data.seen = { [guid] = time }: corpses and objects already counted (kept a while,
 -- so a /reload doesn't count an open corpse again).
 local _, ns = ...
@@ -19,6 +20,7 @@ function Store.New(data)
     data.names = data.names or {}
     data.vendor = data.vendor or {}
     data.seen = data.seen or {}
+    data.quality = data.quality or {}
     return setmetatable({ data = data }, Store)
 end
 
@@ -36,6 +38,14 @@ end
 
 function Store:VendorPrice(itemID)
     return self.data.vendor[itemID]
+end
+
+function Store:SetQuality(itemID, quality)
+    if itemID and quality then self.data.quality[itemID] = quality end
+end
+
+function Store:Quality(itemID)
+    return self.data.quality[itemID]
 end
 
 function Store:WasSeen(guid)

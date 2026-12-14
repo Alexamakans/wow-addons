@@ -19,8 +19,8 @@ local function load(...)
     return ns
 end
 
-local ns = load("Store", "Source", "Price")
-local Source, Store, Price = ns.Source, ns.Store, ns.Price
+local ns = load("Store", "Source", "Price", "ItemFilter")
+local Source, Store, Price, IF = ns.Source, ns.Store, ns.Price, ns.ItemFilter
 
 test("source keys from GUIDs", function()
     eq(Source.Key("Creature-0-4372-0-1-1234-0000ABCDEF"), "npc:1234")
@@ -82,16 +82,75 @@ test("search finds sources by name or by an item they gave", function()
     eq(#r, 1); eq(r[1].key, "obj:3"); eq(r[1].match, nil)
 end)
 
+test("item paths follow the auction house tree", function()
+    local p = IF.Path(4, 2, 20) -- leather robe files under Chest
+    eq(table.concat(p, " "), "equip equip/c4 equip/c4/t5 equip/c4/t5/s2")
+    eq(table.concat(IF.Path(4, 0, 11), " "), "equip equip/c4 equip/c4/t11", "rings have no material")
+    eq(table.concat(IF.Path(2, 7), " "), "equip equip/c2 equip/c2/s7")
+    eq(table.concat(IF.Path(7, 5), " "), "c7 c7/s5")
+    eq(IF.Path(nil), nil)
+end)
+
+test("deepest rule wins; toggling a node clears the rules below it", function()
+    local f = IF.New({})
+    local head, legs = IF.Path(4, 1, 1), IF.Path(4, 1, 7)
+    local sword, cloth = IF.Path(2, 7), IF.Path(7, 5)
+    local shows = function(p) return IF.ItemShows(f, { path = p }) end
+    IF.Toggle(f, "equip/c4/t1"); IF.Toggle(f, "equip/c4/t7")
+    eq(shows(head), false); eq(shows(legs), false); eq(shows(sword), true)
+    eq(IF.Mixed(f, "equip/c4"), true, "armor partly hidden")
+    IF.Toggle(f, "equip") -- hide all equippables
+    eq(shows(sword), false); eq(shows(cloth), true)
+    eq(next(f.hidden, next(f.hidden)), nil, "child rules cleared")
+    IF.Set(f, "equip/c4", true) -- only armor back
+    eq(shows(head), true); eq(shows(sword), false)
+    IF.Set(f, "equip/c4", false) -- same as the parent: rule dropped
+    eq(f.hidden["equip/c4"], nil)
+    f.quality[0] = true
+    eq(IF.ItemShows(f, { path = cloth, quality = 0 }), false)
+    eq(IF.ItemShows(f, { quality = 1 }), true, "unknown class passes")
+    IF.Reset(f)
+    eq(IF.Active(f), false)
+end)
+
+test("filtering keeps loot counts and drops empty sources", function()
+    local f = IF.New({})
+    local src = {
+        ["npc:1"] = { loots = 4, copper = 0, items = { ["1"] = { n = 1, k = 1 }, ["2"] = { n = 3, k = 2 } } },
+        ["npc:1:8613"] = { loots = 2, copper = 0, items = { ["2"] = { n = 2, k = 2 } } },
+        ["obj:5"] = { loots = 1, copper = 9, items = { ["1"] = { n = 1, k = 1 } } },
+    }
+    local info = { ["1"] = { path = IF.Path(4, 1, 1) }, ["2"] = { path = IF.Path(7, 5) } }
+    local infoOf = function(k) return info[k] end
+    eq(IF.Apply(f, src, infoOf), src, "no filter: untouched")
+    IF.Toggle(f, "c7")
+    local out = IF.Apply(f, src, infoOf)
+    eq(out["npc:1"].loots, 4); eq(out["npc:1"].items["2"], nil); eq(out["npc:1"].items["1"].k, 1)
+    eq(out["npc:1:8613"], nil, "nothing left")
+    eq(out["obj:5"].copper, 9)
+    f.money = true
+    f.kinds.npc = true
+    out = IF.Apply(f, src, infoOf)
+    eq(out["npc:1"], nil); eq(out["obj:5"].copper, 0)
+    eq(src["npc:1"].items["2"].n, 3, "input untouched")
+    eq(IF.Kind("npc:1:8613"), "spell"); eq(IF.Kind("fish:Elwynn"), "fish")
+end)
+
 test("price sources", function()
     local ah = function(field) return ({ curMed = 1000, curLow = 800, weekMed = 900 })[field] end
-    eq(Price.Pick("vendor", 50, ah), 50)
-    eq(Price.Pick("ahLow", 50, ah), 800)
-    eq(Price.Pick("ahWeek", 50, ah), 900)
-    eq(Price.Pick("best", 50, ah), 950)
-    eq(Price.Pick("best", 2000, ah), 2000)
-    eq(Price.Pick("ahMed", 50, nil), 50, "no AuctionValue")
-    eq(Price.Pick("ahMed", 50, function() return nil end), 50, "no AH price")
-    eq(Price.Pick("best", nil, nil), nil)
+    eq(Price.Pick("vendor", true, 50, ah), 50)
+    eq(Price.Pick("ahLow", false, 50, ah), 800)
+    eq(Price.Pick("ahWeek", false, 50, ah), 900)
+    eq(Price.Pick("ahMed", true, 50, ah), 950, "AH after the cut beats vendor")
+    eq(Price.Pick("ahMed", true, 2000, ah), 2000, "vendor beats AH")
+    eq(Price.Pick("ahLow", true, 780, ah), 780, "vendor beats lowest after the cut")
+    eq(Price.Pick("ahMed", false, 2000, ah), 1000, "no vendor weighing")
+    eq(Price.Pick("ahMed", true, 50, nil), 50, "no AuctionValue")
+    eq(Price.Pick("ahMed", false, 50, function() return nil end), 50, "no AH price")
+    eq(Price.Pick("ahMed", true, nil, nil), nil)
+    local old = { priceSource = "best" }
+    Price.Migrate(old)
+    eq(old.priceSource, "ahMed", "old best")
 end)
 
 print(("%d passed, %d failed"):format(passed, failures))

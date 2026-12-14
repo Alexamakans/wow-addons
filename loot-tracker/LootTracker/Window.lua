@@ -2,7 +2,9 @@
 -- the best matches for the search (a source matches by its name or by any item it gave;
 -- an item match is shown on the row with its drop chance there). Right: the chosen
 -- source's loot: how often, how many, the chance per loot, and the value.
--- Buttons switch between this character and all of them, and all time and this session.
+-- Buttons switch between this character and all of them, and all time and this session,
+-- pick the price source, and filter (a menu like the auction house's categories: item
+-- class > subclass, equippables by slot, plus quality, source kind and money).
 local _, ns = ...
 local Window = {}
 ns.Window = Window
@@ -47,6 +49,163 @@ function Window.SourceName(key)
     return name
 end
 
+local function view()
+    local store = ns.settings.sessionOnly and ns.session or ns.store
+    local char = not ns.settings.allCharacters and ns.PlayerFullName() or nil
+    return store:Sources(char)
+end
+
+-- Filters --------------------------------------------------------------------
+
+local QUALITY_NAMES = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary",
+    "Artifact", "Heirloom" }
+
+-- { path, quality } for an item, for ItemFilter; cached until the next refresh.
+local infoCache = {}
+local function itemInfo(itemKey)
+    local info = infoCache[itemKey]
+    if info then return info end
+    local id = itemID(itemKey)
+    local classID, subclassID = select(6, C_Item.GetItemInfoInstant(id))
+    local invType = classID and C_Item.GetItemInventoryTypeByID(id)
+    info = {
+        path = ns.ItemFilter.Path(classID, subclassID, invType),
+        quality = ns.store:Quality(id) or C_Item.GetItemQualityByID(id),
+    }
+    if info.path then infoCache[itemKey] = info end
+    return info
+end
+
+-- A tree node's label: "equip/c4/t1/s2" is Armor > Head > Leather; names from the client.
+local function nodeName(node)
+    if node == "equip" then return "Equippable" end
+    local class = tonumber(node:match("c(%d+)"))
+    local last, id = node:match("([tsc])(%d+)$")
+    id = tonumber(id)
+    local name
+    if last == "c" then name = C_Item.GetItemClassInfo(id)
+    elseif last == "t" then name = C_Item.GetItemInventorySlotInfo(id)
+    else name = C_Item.GetItemSubClassInfo(class, id) end
+    if not name or name == "" then name = node end
+    return name
+end
+
+-- The item tree of everything in sources: node -> { [child] = true }, plus the roots
+-- and the qualities seen.
+local function itemTree(sources)
+    local kids, roots, qualities = {}, {}, {}
+    for _, s in pairs(sources) do
+        for itemKey in pairs(s.items) do
+            local info = itemInfo(itemKey)
+            if info.quality then qualities[info.quality] = true end
+            local path = info.path
+            if path then
+                roots[path[1]] = true
+                for i = 1, #path - 1 do
+                    kids[path[i]] = kids[path[i]] or {}
+                    kids[path[i]][path[i + 1]] = true
+                end
+            end
+        end
+    end
+    return kids, roots, qualities
+end
+
+local function sortedNodes(set)
+    local list = {}
+    for node in pairs(set) do list[#list + 1] = { node = node, name = nodeName(node) } end
+    table.sort(list, function(a, b)
+        if (a.node == "equip") ~= (b.node == "equip") then return a.node == "equip" end
+        return a.name < b.name
+    end)
+    return list
+end
+
+local function showFilterMenu(owner)
+    local f, IF = ns.filter, ns.ItemFilter
+    local kids, roots, qualities = itemTree(view())
+    local function changed() Window:Refresh() end
+
+    local function addNode(parent, entry)
+        local label = entry.name
+        if IF.Mixed(f, entry.node) then label = label .. " |cff999999(partly)|r" end
+        local box = parent:CreateCheckbox(label,
+            function() return IF.Shows(f, entry.node) end,
+            function() IF.Toggle(f, entry.node); changed() end)
+        if kids[entry.node] then
+            for _, child in ipairs(sortedNodes(kids[entry.node])) do addNode(box, child) end
+        end
+    end
+
+    MenuUtil.CreateContextMenu(owner, function(_, root)
+        root:CreateTitle("Item types")
+        local any = false
+        for _, entry in ipairs(sortedNodes(roots)) do
+            addNode(root, entry)
+            any = true
+        end
+        if not any then root:CreateTitle("|cff999999Nothing looted yet|r") end
+        root:CreateDivider()
+        local quality = root:CreateButton("Quality")
+        for q = 0, 7 do
+            if qualities[q] then
+                local color = ITEM_QUALITY_COLORS[q]
+                local name = QUALITY_NAMES[q]
+                if color and color.hex then name = color.hex .. name .. "|r" end
+                quality:CreateCheckbox(name,
+                    function() return not f.quality[q] end,
+                    function() f.quality[q] = not f.quality[q] or nil; changed() end)
+            end
+        end
+        local kinds = root:CreateButton("Sources")
+        for _, k in ipairs(IF.KINDS) do
+            kinds:CreateCheckbox(k[2],
+                function() return not f.kinds[k[1]] end,
+                function() f.kinds[k[1]] = not f.kinds[k[1]] or nil; changed() end)
+        end
+        root:CreateCheckbox("Money",
+            function() return not f.money end,
+            function() f.money = not f.money or nil; changed() end)
+        root:CreateDivider()
+        root:CreateButton("Show everything", function() IF.Reset(f); changed() end)
+    end)
+end
+
+local function priceLabel()
+    for _, c in ipairs(ns.Price.SOURCES) do
+        if c[1] == ns.settings.priceSource then
+            local best = c[1] ~= "vendor" and ns.settings.vendorWhenHigher
+            return "Price: " .. c[3] .. (best and "+V" or "")
+        end
+    end
+    return "Price"
+end
+
+local function showPriceMenu(owner)
+    MenuUtil.CreateContextMenu(owner, function(_, root)
+        root:CreateTitle("Value items at")
+        for _, c in ipairs(ns.Price.SOURCES) do
+            root:CreateRadio(c[2],
+                function() return ns.settings.priceSource == c[1] end,
+                function()
+                    ns.settings.priceSource = c[1]
+                    Window:Refresh()
+                end)
+        end
+        root:CreateDivider()
+        local floor = root:CreateCheckbox("Use vendor price when higher",
+            function() return ns.settings.vendorWhenHigher end,
+            function()
+                ns.settings.vendorWhenHigher = not ns.settings.vendorWhenHigher
+                Window:Refresh()
+            end)
+        floor:SetEnabled(function() return ns.settings.priceSource ~= "vendor" end)
+        if not ns.Price.HasAuction() then
+            root:CreateTitle("|cff999999AuctionValue isn't loaded: vendor prices only|r")
+        end
+    end)
+end
+
 local function money(c) return GetMoneyString(math.floor(c + 0.5), true) end
 
 local function pct(x)
@@ -54,12 +213,6 @@ local function pct(x)
     if x >= 0.1 then return ("%.0f%%"):format(x * 100) end
     if x >= 0.01 then return ("%.1f%%"):format(x * 100) end
     return ("%.2f%%"):format(x * 100)
-end
-
-local function view()
-    local store = ns.settings.sessionOnly and ns.session or ns.store
-    local char = not ns.settings.allCharacters and ns.PlayerFullName() or nil
-    return store:Sources(char)
 end
 
 -- Rows -----------------------------------------------------------------------
@@ -222,10 +375,20 @@ local function create()
     table.insert(UISpecialFrames, "LootTrackerFrame")
 
     searchBox = CreateFrame("EditBox", nil, frame, "SearchBoxTemplate")
-    searchBox:SetSize(LEFT_W - 20, 20)
+    searchBox:SetSize(LEFT_W - 120, 20)
     searchBox:SetPoint("TOPLEFT", frame, "TOPLEFT", 18, -30)
     searchBox:SetAutoFocus(false)
     searchBox:HookScript("OnTextChanged", function() Window:Refresh() end)
+
+    frame.Filter = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    frame.Filter:SetSize(96, 22)
+    frame.Filter:SetPoint("LEFT", searchBox, "RIGHT", 6, 0)
+    frame.Filter:SetText("Filter")
+    frame.Filter:SetScript("OnClick", showFilterMenu)
+    frame.Price = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    frame.Price:SetSize(150, 22)
+    frame.Price:SetPoint("LEFT", frame.Filter, "RIGHT", 4, 0)
+    frame.Price:SetScript("OnClick", showPriceMenu)
 
     frame.Chars = toggleButton({ "This character", "All characters" }, "allCharacters", -10)
     frame.Time = toggleButton({ "All time", "This session" }, "sessionOnly", -134)
@@ -307,7 +470,11 @@ end
 
 function Window:Refresh()
     if not (frame and frame:IsShown()) then return end
-    local sources = view()
+    wipe(infoCache)
+    local filtered = ns.ItemFilter.Active(ns.filter)
+    local sources = ns.ItemFilter.Apply(ns.filter, view(), itemInfo)
+    frame.Filter:SetText(filtered and "|cff40ff40Filter *|r" or "Filter")
+    frame.Price:SetText(priceLabel())
     local cache = {}
     local function valueOf(itemKey)
         local v = cache[itemKey]
@@ -324,6 +491,7 @@ function Window:Refresh()
 
     if #rows == 0 then
         frame.Empty:SetText(query:match("%S") and "No source or item matches that."
+            or filtered and "Nothing left after the filters."
             or "Nothing looted yet. Every loot window you open is recorded.")
     end
     frame.Empty:SetShown(#rows == 0)
@@ -335,7 +503,8 @@ function Window:Refresh()
         loots = loots + s.loots
     end
     local priced = ns.Price.HasAuction() and "" or " |cff999999(AuctionValue not loaded: vendor prices)|r"
-    frame.Footer:SetText(("Total: %s from %d loots%s"):format(money(total), loots, priced))
+    frame.Footer:SetText(("Total: %s from %d loots%s%s"):format(money(total), loots,
+        filtered and " |cff40ff40(filtered)|r" or "", priced))
 end
 
 function Window:Toggle()

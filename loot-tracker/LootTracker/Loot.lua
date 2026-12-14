@@ -148,12 +148,13 @@ local function record(isFromItem)
         if GetLootSlotType(slot) == Enum.LootSlotType.Item then
             local link = clean(GetLootSlotLink(slot))
             local itemKey = ns.ItemKeyFromLink(link)
-            local _, _, quantity = GetLootSlotInfo(slot)
+            local _, _, quantity, _, quality = GetLootSlotInfo(slot)
             if itemKey then
                 items[itemKey] = (items[itemKey] or 0) + (clean(quantity) or 1)
                 local id = tonumber(itemKey:match("^(%d+)"))
                 local price = select(11, C_Item.GetItemInfo(link))
                 if price then ns.store:SetVendorPrice(id, price) end
+                ns.store:SetQuality(id, clean(quality))
             end
         end
     end

@@ -7,28 +7,34 @@ local Price = {}
 ns.Price = Price
 
 Price.SOURCES = {
-    { "best", "Best of vendor and auction (after AH cut)" },
-    { "vendor", "Vendor" },
-    { "ahMed", "Auction house: median now" },
-    { "ahLow", "Auction house: lowest now" },
-    { "ahWeek", "Auction house: weekly median" },
+    { "vendor", "Vendor", "Vendor" },
+    { "ahMed", "Auction house: median now", "AH median" },
+    { "ahLow", "Auction house: lowest now", "AH lowest" },
+    { "ahWeek", "Auction house: weekly median", "AH week" },
 }
 
 local AH_FIELD = { ahMed = "curMed", ahLow = "curLow", ahWeek = "weekMed" }
 local AH_CUT = 0.95
 
 -- Pure: the value for a price source given the vendor price and an AH price getter
--- (field -> copper or nil). best = max(vendor, AH median after the AH cut).
-function Price.Pick(source, vendor, ah)
-    if source == "vendor" then return vendor end
-    if source == "best" then
-        local a = ah and ah("curMed")
-        a = a and math.floor(a * AH_CUT)
-        if a and (not vendor or a > vendor) then return a end
-        return vendor
-    end
+-- (field -> copper or nil). An item with no AH price uses vendor. With vendorWhenHigher,
+-- the AH price after the AH cut is weighed against vendor and the higher one wins.
+function Price.Pick(source, vendorWhenHigher, vendor, ah)
     local field = AH_FIELD[source]
-    return (field and ah and ah(field)) or vendor
+    local a = field and ah and ah(field)
+    if not a then return vendor end
+    if not vendorWhenHigher then return a end
+    a = math.floor(a * AH_CUT)
+    if vendor and vendor > a then return vendor end
+    return a
+end
+
+-- Settings from before the vendor option: "best" was AH median weighed against vendor.
+function Price.Migrate(settings)
+    if settings.priceSource == "best" then settings.priceSource = "ahMed" end
+    local known = false
+    for _, c in ipairs(Price.SOURCES) do known = known or c[1] == settings.priceSource end
+    if not known then settings.priceSource = "ahMed" end
 end
 
 local function itemID(itemKey)
@@ -58,5 +64,5 @@ function Price.Of(itemKey)
             return ok and v or nil
         end
     end
-    return Price.Pick(ns.settings.priceSource, Price.Vendor(itemKey), ah)
+    return Price.Pick(ns.settings.priceSource, ns.settings.vendorWhenHigher, Price.Vendor(itemKey), ah)
 end

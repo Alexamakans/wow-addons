@@ -9,6 +9,7 @@
 Common.lua
 Core.lua
 Store.lua
+ItemFilter.lua
 Source.lua
 Price.lua
 Loot.lua

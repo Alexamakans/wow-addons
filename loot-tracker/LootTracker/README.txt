@@ -29,13 +29,32 @@ WINDOW
 - The buttons at the top switch between this character and all characters,
   and between all time and this session.
 
+FILTER
+
+The Filter button hides loot you don't care about. Hidden items leave the
+lists and the totals; drop chances of the rest stay the same, and a source
+with nothing left goes from the list.
+
+- Item types, sorted like the auction house: untick Equippable to hide all
+  gear, Armor to hide just armor, or Armor > Head and Legs for just those.
+  Inside a hidden group you can tick parts back on: hide Equippable, then
+  tick Armor to see only armor.
+- Quality: hide grey junk, say.
+- Sources: creatures, skinning and gathering, objects, containers, fishing.
+- Money: leave coin out of the values.
+- Show everything turns every filter off.
+
+The button reads "Filter *" while a filter is on.
+
 VALUE
 
-Esc > Options > AddOns > LootTracker chooses how items are valued: vendor
-price, auction prices (lowest, median, weekly median) or the best of vendor
-and the auction median after the 5% auction house cut. Auction prices need
-the AuctionValue addon and a scan at the auction house; items without one
-use their vendor price.
+The Price button, or Esc > Options > AddOns > LootTracker, chooses how items
+are valued: vendor price, or an auction price (median now, lowest now,
+weekly median). "Use vendor price when higher" weighs the auction price,
+less the 5% auction house cut, against the vendor price and takes the
+higher; the Price button shows +V when it's on. Auction prices need the
+AuctionValue addon and a scan at the auction house; items without one use
+their vendor price.
 
 COMMANDS
 
