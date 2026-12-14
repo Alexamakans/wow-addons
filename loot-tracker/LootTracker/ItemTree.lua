@@ -92,8 +92,6 @@ ns.ITEM_TREE = {
     "equip/c4/t14",
     "equip/c4/t23",
     "equip/c4/t28",
-    "equip/c4/t17",
-    "equip/c4/t0",
     "c0",
     "c0/s0",
     "c0/s1",

@@ -83,6 +83,9 @@ local WEAPON_GROUPS = {
     AUCTION_SUBCATEGORY_MISCELLANEOUS or "Miscellaneous",
 }
 
+-- The shield slot's own name is "Off Hand"; the AH calls shields by their subclass.
+local SHIELD_SLOT, SHIELD_SUB = 14, 6
+
 -- A tree node's label: "equip/c4/t1/s2" is Armor > Head > Leather; names from the client.
 local function nodeName(node)
     if node == "equip" then return "Equippable" end
@@ -92,6 +95,7 @@ local function nodeName(node)
     local name
     if last == "g" then name = WEAPON_GROUPS[id]
     elseif last == "c" then name = C_Item.GetItemClassInfo(id)
+    elseif last == "t" and id == SHIELD_SLOT then name = C_Item.GetItemSubClassInfo(4, SHIELD_SUB)
     elseif last == "t" then name = C_Item.GetItemInventorySlotInfo(id)
     else name = C_Item.GetItemSubClassInfo(class, id) end
     if (not name or name == "") and last == "t" and id == 0 then name = "Other" end

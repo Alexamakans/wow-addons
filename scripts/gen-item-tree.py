@@ -31,7 +31,10 @@ MATERIAL_SLOTS = {1, 3, 5, 6, 7, 8, 9, 10}
 # Must match ItemFilter.lua's WEAPON_GROUP.
 WEAPON_GROUPS = [(1, [0, 4, 7, 15, 13, 19]), (2, [1, 5, 8, 6, 10, 17]), (3, [2, 18, 3, 16]),
                  (4, [20, 14])]
-ARMOR_SLOTS = [1, 2, 3, 16, 5, 4, 19, 9, 10, 6, 7, 8, 11, 12, 14, 23, 28, 17, 0]
+ARMOR_SLOTS = [1, 2, 3, 16, 5, 4, 19, 9, 10, 6, 7, 8, 11, 12, 14, 23, 28]
+# Armor that isn't worn in an armor slot: 0 can't be equipped, 17 is a two-hand weapon slot.
+# A handful of odd items each; left out (a looted one still shows, ItemFilter.Tree adds it).
+ARMOR_SKIP_SLOTS = {0, 17}
 ARMOR_MATERIALS = [1, 2, 3, 4, 5, 0]
 CLASS_ORDER = [0, 1, 11, 7, 6, 9, 5, 3, 8, 12, 13, 15]
 
@@ -72,7 +75,7 @@ def main(directory):
             nodes.append("equip/c2/g%d" % g)
             nodes += ["equip/c2/g%d/s%d" % (g, s) for s in found]
     nodes.append("equip/c4")
-    slots = {inv for (inv, _), n in armor.items() if n >= MIN_ITEMS}
+    slots = {inv for (inv, _), n in armor.items() if n >= MIN_ITEMS and inv not in ARMOR_SKIP_SLOTS}
     for inv in ordered(slots, ARMOR_SLOTS, "armor slots"):
         t = "equip/c4/t%d" % inv
         nodes.append(t)
