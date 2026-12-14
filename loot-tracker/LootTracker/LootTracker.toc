@@ -10,6 +10,7 @@ Common.lua
 Core.lua
 Store.lua
 ItemTree.lua
+AHTree.lua
 ItemFilter.lua
 Source.lua
 Price.lua

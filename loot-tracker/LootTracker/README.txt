@@ -35,13 +35,13 @@ The Filter button hides loot you don't care about. Hidden items leave the
 lists and the totals; drop chances of the rest stay the same, and a source
 with nothing left goes from the list.
 
-- Item types, sorted like the auction house. Every type in the game is
-  listed, looted or not: weapons by one-handed, two-handed, ranged and
-  miscellaneous, then kind; armor by slot then material,
-  and every other class by sub-type. Untick Equippable to hide all gear,
-  Armor to hide just armor, or Armor > Head and Legs for just those.
-  Inside a hidden group you can tick parts back on: hide Equippable, then
-  tick Armor to see only armor.
+- Item types: the auction house's own categories, in its order, all of
+  them whether looted or not (Weapons > One-Handed > Swords, Armor >
+  Leather > Head, Consumables, Trade Goods...). Items the auction house
+  has no category for (keys, reagents...) sit under Other. Untick Armor
+  to hide all armor, or Leather > Head and Legs for just those. Inside a
+  hidden group you can tick parts back on: hide Armor, then tick Leather
+  to see only leather. Filters set before this version carry over.
 - Quality: hide grey junk, say.
 - Sources: creatures, skinning and gathering, objects, containers, fishing.
 - Money: leave coin out of the values.

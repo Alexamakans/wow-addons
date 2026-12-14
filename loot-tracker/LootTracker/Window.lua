@@ -3,8 +3,8 @@
 -- an item match is shown on the row with its drop chance there). Right: the chosen
 -- source's loot: how often, how many, the chance per loot, and the value.
 -- Buttons switch between this character and all of them, and all time and this session,
--- pick the price source, and filter (a menu like the auction house's categories: item
--- class > subclass, equippables by slot, plus quality, source kind and money).
+-- pick the price source, and filter (a menu of the auction house's own categories,
+-- AHTree.lua, plus quality, source kind and money).
 local _, ns = ...
 local Window = {}
 ns.Window = Window
@@ -68,38 +68,26 @@ local function itemInfo(itemKey)
     local classID, subclassID = select(6, C_Item.GetItemInfoInstant(id))
     local invType = classID and C_Item.GetItemInventoryTypeByID(id)
     info = {
-        path = ns.ItemFilter.Path(classID, subclassID, invType),
+        path = ns.itemTree:Path(classID, subclassID, invType),
         quality = ns.store:Quality(id) or C_Item.GetItemQualityByID(id),
     }
     if info.path then infoCache[itemKey] = info end
     return info
 end
 
--- Weapon group labels: the AH's own strings (used by Forever's Camelot AH), English if absent.
-local WEAPON_GROUPS = {
-    AUCTION_SUBCATEGORY_ONE_HANDED or "One-Handed",
-    AUCTION_SUBCATEGORY_TWO_HANDED or "Two-Handed",
-    AUCTION_SUBCATEGORY_RANGED or "Ranged",
-    AUCTION_SUBCATEGORY_MISCELLANEOUS or "Miscellaneous",
-}
-
--- The shield slot's own name is "Off Hand"; the AH calls shields by their subclass.
-local SHIELD_SLOT, SHIELD_SUB = 14, 6
-
--- A tree node's label: "equip/c4/t1/s2" is Armor > Head > Leather; names from the client.
-local function nodeName(node)
-    if node == "equip" then return "Equippable" end
-    local class = tonumber(node:match("c(%d+)"))
-    local last, id = node:match("([tscg])(%d+)$")
-    id = tonumber(id)
+-- A tree node's label, named as the AH names it (see AHTree.lua's labels).
+local function nodeName(id)
+    local node = ns.itemTree:Node(id)
+    local label = node and node.label
     local name
-    if last == "g" then name = WEAPON_GROUPS[id]
-    elseif last == "c" then name = C_Item.GetItemClassInfo(id)
-    elseif last == "t" and id == SHIELD_SLOT then name = C_Item.GetItemSubClassInfo(4, SHIELD_SUB)
-    elseif last == "t" then name = C_Item.GetItemInventorySlotInfo(id)
-    else name = C_Item.GetItemSubClassInfo(class, id) end
-    if (not name or name == "") and last == "t" and id == 0 then name = "Other" end
-    if not name or name == "" then name = node end
+    if not label then
+        local c = tonumber(id:match("^other/c(%d+)$"))
+        name = c and C_Item.GetItemClassInfo(c)
+    elseif label[1] == "text" then name = _G[label[2]] or label[3]
+    elseif label[1] == "class" then name = C_Item.GetItemClassInfo(label[2])
+    elseif label[1] == "sub" then name = C_Item.GetItemSubClassInfo(label[2], label[3])
+    elseif label[1] == "slot" then name = C_Item.GetItemInventorySlotInfo(label[2]) end
+    if not name or name == "" then name = id end
     return name
 end
 
@@ -118,7 +106,7 @@ end
 
 local function showFilterMenu(owner)
     local f, IF = ns.filter, ns.ItemFilter
-    local roots, kids = IF.Tree(ns.ITEM_TREE, lootedNodes(view()))
+    local roots, kids = IF.Tree(ns.itemTree:Ids(), lootedNodes(view()))
     local function changed() Window:Refresh() end
 
     local function addNode(parent, node)

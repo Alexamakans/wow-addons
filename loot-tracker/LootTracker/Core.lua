@@ -20,4 +20,14 @@ ns.OnLoaded(function()
     ns.session = ns.Store.New({})
     LootTrackerDB.filter = LootTrackerDB.filter or {}
     ns.filter = ns.ItemFilter.New(LootTrackerDB.filter)
+    ns.itemTree = ns.AHTree.Build(ns.AuctionSubclasses, ns.ITEM_KINDS)
+    ns.ItemFilter.Migrate(ns.filter, ns.itemTree, ns.ITEM_KINDS)
 end)
+
+-- The AH's sub-class list for a class, as its own category code asks for it. nil when the
+-- client gives nothing (AHTree then uses the generated list).
+function ns.AuctionSubclasses(classID)
+    if not (C_AuctionHouse and C_AuctionHouse.GetAuctionItemSubClasses) then return nil end
+    local ok, list = pcall(C_AuctionHouse.GetAuctionItemSubClasses, classID)
+    if ok and type(list) == "table" then return list end
+end

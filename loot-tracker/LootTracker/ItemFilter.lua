@@ -1,74 +1,83 @@
--- Loot filters, pure Lua. Items sit in a tree like the auction house's categories:
---   equip                       Equippable
---   equip/c2/g<group>/s<sub>    Weapon > One-Handed > axe, sword... (groups as the AH's)
---   equip/c4/t<slot>/s<sub>     Armor > Head > Cloth, Leather...
---   equip/c4/t<slot>            Armor > Neck, Finger, Cloak... (no material level)
---   c<class>/s<sub>             everything else: Trade Goods > Cloth, Quest...
+-- Loot filters, pure Lua. Items sit in the auction house's category tree (AHTree.lua):
+-- node ids such as "armor", "armor/s2" (Leather), "armor/s2/t1" (Leather > Head).
 -- f.hidden[node] = true hides a node and all below it; false shows it again inside a
 -- hidden parent. The deepest node with a rule decides. Unset means shown.
 -- f.quality[q] = true hides an item quality, f.kinds[kind] = true a source kind,
 -- f.money = true leaves money out of the values.
+-- f.tree = 2 once rules are in the AH tree's ids (version 1 had an "Equippable" tree).
 local _, ns = ...
 
 local ItemFilter = {}
 ns.ItemFilter = ItemFilter
 
-local WEAPON, ARMOR = 2, 4
--- Armor slots that come in materials (cloth, leather...): these get a material level.
-local MATERIAL_SLOTS = { [1] = true, [3] = true, [5] = true, [6] = true, [7] = true,
-    [8] = true, [9] = true, [10] = true }
-local ROBE, CHEST = 20, 5
--- Weapon subclass -> group, as Forever's AH (Blizzard_AuctionHouseUI/Camelot): 1 one-handed,
--- 2 two-handed, 3 ranged, 4 miscellaneous. scripts/gen-item-tree.py has the same groups.
-local WEAPON_GROUP = { [0] = 1, [4] = 1, [7] = 1, [15] = 1, [13] = 1, [19] = 1,
-    [1] = 2, [5] = 2, [8] = 2, [6] = 2, [10] = 2, [17] = 2,
-    [2] = 3, [18] = 3, [3] = 3, [16] = 3, [20] = 4, [14] = 4 }
-ItemFilter.WEAPON_GROUP = WEAPON_GROUP
-
-local function weaponNode(sub)
-    return "equip/c2/g" .. (WEAPON_GROUP[sub] or 4), "equip/c2/g" .. (WEAPON_GROUP[sub] or 4) .. "/s" .. sub
-end
+local TREE_VERSION = 2
 
 function ItemFilter.New(data)
     data.hidden = data.hidden or {}
     data.quality = data.quality or {}
     data.kinds = data.kinds or {}
-    -- Weapon rules saved before the one-/two-handed level move under their group.
-    local moved = {}
-    for node, rule in pairs(data.hidden) do
-        local sub = tonumber(node:match("^equip/c2/s(%d+)$"))
-        if sub then moved[node] = rule end
-    end
-    for node, rule in pairs(moved) do
-        data.hidden[node] = nil
-        local _, leaf = weaponNode(tonumber(node:match("(%d+)$")))
-        data.hidden[leaf] = rule
-    end
+    if next(data.hidden) == nil then data.tree = TREE_VERSION end
     return data
 end
 
--- The nodes from the top down to an item's leaf, from its class, subclass and inventory
--- type. nil when the class isn't known yet.
-function ItemFilter.Path(classID, subclassID, invType)
-    if not classID then return nil end
-    subclassID = subclassID or 0
-    if classID == WEAPON then
-        local group, leaf = weaponNode(subclassID)
-        return { "equip", "equip/c2", group, leaf }
-    elseif classID == ARMOR then
-        local slot = invType == ROBE and CHEST or (invType or 0)
+-- Version 1's path of an item, only to carry its saved rules over:
+--   equip/c2/g<group>/s<sub> weapons (before that equip/c2/s<sub>), equip/c4/t<slot>[/s<sub>]
+--   armor (material only on slots 1, 3, 5-10; robes as chest), c<class>/s<sub> the rest.
+local V1_GROUP = { [0] = 1, [4] = 1, [7] = 1, [15] = 1, [13] = 1, [19] = 1,
+    [1] = 2, [5] = 2, [8] = 2, [6] = 2, [10] = 2, [17] = 2,
+    [2] = 3, [18] = 3, [3] = 3, [16] = 3, [20] = 4, [14] = 4 }
+local V1_MATERIAL_SLOTS = { [1] = true, [3] = true, [5] = true, [6] = true, [7] = true,
+    [8] = true, [9] = true, [10] = true }
+
+local function v1Path(c, s, inv)
+    if c == 2 then
+        local g = "equip/c2/g" .. (V1_GROUP[s] or 4)
+        return { "equip", "equip/c2", g, g .. "/s" .. s }
+    elseif c == 4 then
+        local slot = inv == 20 and 5 or inv
         local t = "equip/c4/t" .. slot
-        if MATERIAL_SLOTS[slot] then
-            return { "equip", "equip/c4", t, t .. "/s" .. subclassID }
-        end
+        if V1_MATERIAL_SLOTS[slot] then return { "equip", "equip/c4", t, t .. "/s" .. s } end
         return { "equip", "equip/c4", t }
     end
-    local c = "c" .. classID
-    return { c, c .. "/s" .. subclassID }
+    return { "c" .. c, "c" .. c .. "/s" .. s }
 end
 
--- The nodes from the top down to node itself: "equip/c4/t1" gives equip, equip/c4,
--- equip/c4/t1.
+-- Carries version 1 rules over to the AH tree: each kind of item (ns.ITEM_KINDS) stays
+-- hidden or shown as it was. A node all of whose items were hidden gets hidden; a node with
+-- some shown and some hidden is left shown.
+function ItemFilter.Migrate(f, tree, kinds)
+    if f.tree == TREE_VERSION then return end
+    local old = { hidden = {} }
+    for node, rule in pairs(f.hidden) do
+        local sub = node:match("^equip/c2/s(%d+)$") -- before the hand groups
+        if sub then
+            node = "equip/c2/g" .. (V1_GROUP[tonumber(sub)] or 4) .. "/s" .. sub
+        end
+        old.hidden[node] = rule
+    end
+    -- hiddenAt[node] is true while every kind filed at or under node was hidden.
+    local hiddenAt = {}
+    for _, k in ipairs(kinds) do
+        local was = v1Path(k[1], k[2], k[3])
+        local hidden = not ItemFilter.Shows(old, was[#was])
+        for _, node in ipairs(tree:Path(k[1], k[2], k[3])) do
+            if hiddenAt[node] == nil then hiddenAt[node] = hidden
+            else hiddenAt[node] = hiddenAt[node] and hidden end
+        end
+    end
+    for k in pairs(f.hidden) do f.hidden[k] = nil end
+    -- Top down: hide the highest nodes that were all hidden.
+    local function walk(nodes)
+        for _, n in ipairs(nodes) do
+            if hiddenAt[n.id] then f.hidden[n.id] = true else walk(n.kids) end
+        end
+    end
+    walk(tree.roots)
+    f.tree = TREE_VERSION
+end
+
+-- The nodes from the top down to node itself: "armor/s1/t1" gives armor, armor/s1,
+-- armor/s1/t1.
 function ItemFilter.Ancestors(node)
     local out, at = {}, 0
     while true do

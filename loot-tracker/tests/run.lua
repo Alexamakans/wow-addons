@@ -19,7 +19,7 @@ local function load(...)
     return ns
 end
 
-local ns = load("Store", "Source", "Price", "ItemFilter")
+local ns = load("Store", "Source", "Price", "ItemTree", "AHTree", "ItemFilter")
 local Source, Store, Price, IF = ns.Source, ns.Store, ns.Price, ns.ItemFilter
 
 test("source keys from GUIDs", function()
@@ -82,37 +82,95 @@ test("search finds sources by name or by an item they gave", function()
     eq(#r, 1); eq(r[1].key, "obj:3"); eq(r[1].match, nil)
 end)
 
-test("item paths follow the auction house tree", function()
-    local p = IF.Path(4, 2, 20) -- leather robe files under Chest
-    eq(table.concat(p, " "), "equip equip/c4 equip/c4/t5 equip/c4/t5/s2")
-    eq(table.concat(IF.Path(4, 0, 11), " "), "equip equip/c4 equip/c4/t11", "rings have no material")
-    eq(table.concat(IF.Path(2, 7), " "), "equip equip/c2 equip/c2/g1 equip/c2/g1/s7")
-    eq(IF.Path(2, 2)[3], "equip/c2/g3", "bows are ranged")
-    eq(IF.Path(2, 99)[3], "equip/c2/g4", "an unknown weapon is miscellaneous")
-    eq(table.concat(IF.Path(7, 5), " "), "c7 c7/s5")
-    eq(IF.Path(nil), nil)
+local tree = ns.AHTree.Build(nil, ns.ITEM_KINDS)
+local function path(c, s, inv) return tree:Path(c, s, inv) end
+local function leaf(c, s, inv) local p = path(c, s, inv) return p[#p] end
+
+test("items file like the auction house files them", function()
+    eq(table.concat(path(4, 2, 20), " "), "armor armor/s2 armor/s2/t5", "leather robe: Leather > Chest")
+    eq(leaf(4, 4, 1), "armor/s4/t1", "plate head")
+    eq(leaf(4, 0, 11), "armor/misc/t11", "rings: Miscellaneous > Finger")
+    eq(leaf(4, 1, 16), "armor/misc/cloak", "cloaks")
+    eq(leaf(4, 6, 14), "armor/misc/s6", "shields")
+    eq(leaf(4, 0, 23), "armor/misc/t23", "held in off-hand")
+    eq(leaf(4, 8, 28), "armor/relic/s8", "idols")
+    eq(table.concat(path(2, 7, 13), " "), "weapons weapons/1h weapons/1h/s7")
+    eq(leaf(2, 2, 15), "weapons/ranged/s2", "bows")
+    eq(leaf(2, 14, 13), "weapons/misc/other", "generic weapons")
+    eq(leaf(11, 2, 18), "containers/ammo/c11s2", "quivers are containers")
+    eq(leaf(0, 6, 0), "consumables/enhance/s6", "item enhancements grouped")
+    eq(leaf(12, 0, 0), "quest")
+    eq(leaf(15, 0, 0), "misc/s0")
+    eq(leaf(15, 99, 0), "misc", "a misc sub-class the AH lacks stays in Miscellaneous")
+    eq(table.concat(path(13, 0, 0), " "), "other other/c13", "keys aren't on the AH: Other")
+    eq(leaf(4, 5, 1), "other/c4", "nor is cosmetic armor")
+    eq(path(nil), nil)
+end)
+
+test("the menu lists every AH category, looted or not, in the AH's order", function()
+    local ids = tree:Ids()
+    local at = {}
+    for i, id in ipairs(ids) do eq(at[id], nil, "no repeats: " .. id); at[id] = i end
+    local roots = {}
+    for _, n in ipairs(tree.roots) do roots[#roots + 1] = n.id end
+    eq(table.concat(roots, " "), "weapons armor containers consumables tradegoods projectile"
+        .. " recipes quest misc other")
+    eq(at["armor/s4"] < at["armor/s1"], true, "plate before cloth")
+    eq(at["recipes/s0"] > at["recipes/s9"], true, "books last")
+    eq(at["consumables/enhance"] > at["consumables/s7"], true, "enhancements after bandages")
+    for _, k in ipairs(ns.ITEM_KINDS) do
+        eq(at[leaf(k[1], k[2], k[3])] ~= nil, true, "every item kind has a node")
+    end
+    local fromClient = ns.AHTree.Build(function(c) if c == 7 then return { 5, 1 } end end, {})
+    eq(fromClient:Node("tradegoods").kids[1].id, "tradegoods/s5", "the client's list wins")
+    local roots2, kids = IF.Tree(ids, { "other/c99" })
+    eq(kids["other"][#kids["other"]], "other/c99", "a looted class missing from Other is added")
+    eq(roots2[1], "weapons")
 end)
 
 test("deepest rule wins; toggling a node clears the rules below it", function()
     local f = IF.New({})
-    local head, legs = IF.Path(4, 1, 1), IF.Path(4, 1, 7)
-    local sword, cloth = IF.Path(2, 7), IF.Path(7, 5)
+    local head, legs = path(4, 1, 1), path(4, 1, 7)
+    local sword, cloth = path(2, 7, 13), path(7, 5, 0)
     local shows = function(p) return IF.ItemShows(f, { path = p }) end
-    IF.Toggle(f, "equip/c4/t1"); IF.Toggle(f, "equip/c4/t7")
+    IF.Toggle(f, "armor/s1/t1"); IF.Toggle(f, "armor/s1/t7")
     eq(shows(head), false); eq(shows(legs), false); eq(shows(sword), true)
-    eq(IF.Mixed(f, "equip/c4"), true, "armor partly hidden")
-    IF.Toggle(f, "equip") -- hide all equippables
-    eq(shows(sword), false); eq(shows(cloth), true)
+    eq(IF.Mixed(f, "armor"), true, "armor partly hidden")
+    IF.Toggle(f, "armor") -- hide all armor
+    eq(shows(head), false); eq(shows(cloth), true)
     eq(next(f.hidden, next(f.hidden)), nil, "child rules cleared")
-    IF.Set(f, "equip/c4", true) -- only armor back
-    eq(shows(head), true); eq(shows(sword), false)
-    IF.Set(f, "equip/c4", false) -- same as the parent: rule dropped
-    eq(f.hidden["equip/c4"], nil)
+    IF.Set(f, "armor/s1", true) -- only cloth back
+    eq(shows(head), true); eq(shows(path(4, 2, 1)), false)
+    IF.Set(f, "armor/s1", false) -- same as the parent: rule dropped
+    eq(f.hidden["armor/s1"], nil)
     f.quality[0] = true
     eq(IF.ItemShows(f, { path = cloth, quality = 0 }), false)
     eq(IF.ItemShows(f, { quality = 1 }), true, "unknown class passes")
     IF.Reset(f)
     eq(IF.Active(f), false)
+end)
+
+test("rules saved in the old tree carry over", function()
+    local function migrated(hidden)
+        local f = IF.New({ hidden = hidden })
+        IF.Migrate(f, tree, ns.ITEM_KINDS)
+        return f
+    end
+    local f = migrated({ equip = true })
+    eq(f.hidden.weapons, true); eq(f.hidden.armor, true, "equippable: weapons and armor")
+    eq(f.tree, 2)
+    f = migrated({ ["equip/c4/t1"] = true, ["equip/c4/t7"] = true })
+    eq(f.hidden["armor/s1/t1"], true); eq(f.hidden["armor/s4/t7"], true, "head and legs, every material")
+    eq(f.hidden.armor, nil); eq(IF.Shows(f, "armor/s1/t5"), true)
+    f = migrated({ ["equip/c2/s7"] = true }) -- before the hand groups
+    eq(f.hidden["weapons/1h/s7"], true)
+    f = migrated({ ["equip/c2"] = true, ["equip/c2/g3"] = false })
+    eq(IF.Shows(f, "weapons/1h"), false); eq(IF.Shows(f, "weapons/ranged/s2"), true)
+    f = migrated({ c12 = true, ["c7/s5"] = true })
+    eq(f.hidden.quest, true); eq(f.hidden["tradegoods/s5"], true)
+    f = IF.New({ hidden = { armor = true }, tree = 2 })
+    IF.Migrate(f, tree, ns.ITEM_KINDS)
+    eq(f.hidden.armor, true, "already migrated: untouched")
 end)
 
 test("filtering keeps loot counts and drops empty sources", function()
@@ -122,10 +180,10 @@ test("filtering keeps loot counts and drops empty sources", function()
         ["npc:1:8613"] = { loots = 2, copper = 0, items = { ["2"] = { n = 2, k = 2 } } },
         ["obj:5"] = { loots = 1, copper = 9, items = { ["1"] = { n = 1, k = 1 } } },
     }
-    local info = { ["1"] = { path = IF.Path(4, 1, 1) }, ["2"] = { path = IF.Path(7, 5) } }
+    local info = { ["1"] = { path = path(4, 1, 1) }, ["2"] = { path = path(7, 5, 0) } }
     local infoOf = function(k) return info[k] end
     eq(IF.Apply(f, src, infoOf), src, "no filter: untouched")
-    IF.Toggle(f, "c7")
+    IF.Toggle(f, "tradegoods")
     local out = IF.Apply(f, src, infoOf)
     eq(out["npc:1"].loots, 4); eq(out["npc:1"].items["2"], nil); eq(out["npc:1"].items["1"].k, 1)
     eq(out["npc:1:8613"], nil, "nothing left")
@@ -136,52 +194,6 @@ test("filtering keeps loot counts and drops empty sources", function()
     eq(out["npc:1"], nil); eq(out["obj:5"].copper, 0)
     eq(src["npc:1"].items["2"].n, 3, "input untouched")
     eq(IF.Kind("npc:1:8613"), "spell"); eq(IF.Kind("fish:Elwynn"), "fish")
-end)
-
-test("the filter tree lists every category, looted or not", function()
-    assert(loadfile("LootTracker/ItemTree.lua"))("LootTracker", ns)
-    local roots, kids = IF.Tree(ns.ITEM_TREE, { "c99/s1", "equip/c4/t1/s2" })
-    eq(roots[1], "equip", "equippable first")
-    eq(kids["equip"][1], "equip/c2", "weapons")
-    eq(kids["equip"][2], "equip/c4", "armor")
-    local slots = 0
-    for _ in ipairs(kids["equip/c4"]) do slots = slots + 1 end
-    eq(slots > 10, true, "all armor slots, not just looted ones")
-    eq(kids["equip/c4/t1"][1], "equip/c4/t1/s1", "head > cloth first")
-    eq(kids["c99"][1], "c99/s1", "a looted category the list lacks is added")
-    eq(roots[#roots], "c99", "after the generated ones")
-    local count = {}
-    for _, node in ipairs(ns.ITEM_TREE) do
-        eq(count[node], nil, "no repeats: " .. node)
-        count[node] = true
-        -- Every generated node is one ItemFilter.Path can reach.
-        local c, rest = node:match("^c(%d+)(.*)$")
-        if c then
-            local path = IF.Path(tonumber(c), tonumber(rest:match("s(%d+)")) or 0)
-            local ok = false
-            for _, n in ipairs(path) do ok = ok or n == node end
-            eq(ok, true, "reachable: " .. node)
-        end
-        local wsub = node:match("^equip/c2/g%d+/s(%d+)$")
-        if wsub then
-            local path = IF.Path(2, tonumber(wsub))
-            eq(path[#path], node, "weapon group matches ItemFilter: " .. node)
-        end
-        local t, sub = node:match("^equip/c4/t(%d+)/s(%d+)$")
-        if t then
-            local path = IF.Path(4, tonumber(sub), tonumber(t))
-            eq(path[#path], node, "material slot matches ItemFilter: " .. node)
-        end
-    end
-end)
-
-test("weapon rules saved before the hand groups move under them", function()
-    local f = IF.New({ hidden = { ["equip/c2/s7"] = true, ["equip/c2/s2"] = false, ["equip/c4"] = true } })
-    eq(f.hidden["equip/c2/s7"], nil, "old path gone")
-    eq(f.hidden["equip/c2/g1/s7"], true, "one-handed sword")
-    eq(f.hidden["equip/c2/g3/s2"], false, "ranged bow")
-    eq(f.hidden["equip/c4"], true, "other rules kept")
-    eq(IF.Shows(f, IF.Path(2, 7)[4]), false, "still hidden")
 end)
 
 test("price sources", function()
