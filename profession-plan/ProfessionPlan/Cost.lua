@@ -9,16 +9,14 @@
 --   recipesFor = fn(itemID) -> list of recipes that make it,
 --   canCraft   = fn(recipe) -> bool,
 --   craft      = bool: craft reagents when cheaper,
---   sale       = fn(itemID) -> auction price per unit, or nil,
---   sell       = "best" | "ah" | "vendor" | "none": what a crafted item is counted as,
+--   sell       = fn(recipe) -> copper one crafted item fetches, "vendor" | "ah"; or nil,
+--   countSales = bool: routes count crafted items as sold,
 -- }
 local _, ns = ...
 
 local Cost = {}
 ns.Cost = Cost
 Cost.__index = Cost
-
-local AH_CUT = 0.95
 
 function Cost.New(ctx)
     return setmetatable({ ctx = ctx, units = {}, via = {}, busy = {} }, Cost)
@@ -147,27 +145,23 @@ function Cost:HasSkillReagent(recipe, seen)
     return found
 end
 
--- What one craft's items fetch: the auction price after the cut, the vendor price (v),
--- or the better of the two, by ctx.sell. 0 when they aren't counted or have no price.
-function Cost:Value(recipe, sell)
-    sell = sell or self.ctx.sell
-    if not recipe.o or sell == "none" then return 0 end
-    local ah = (sell == "best" or sell == "ah") and self.ctx.sale(recipe.o)
-    ah = ah and ah * AH_CUT or 0
-    local vendor = (sell == "best" or sell == "vendor") and recipe.v or 0
-    return math.max(ah, vendor) * (recipe.c or 1)
+-- What one craft's items fetch (ctx.sell per item, times the yield), and where they are
+-- sold: "ah" or "vendor". 0 and nil when they aren't counted or have no price. count
+-- overrides ctx.countSales (Make money always counts; a reagent crafted on the way never).
+function Cost:Sale(recipe, count)
+    if count == nil then count = self.ctx.countSales end
+    if not count or not recipe.o then return 0, nil end
+    local each, to = self.ctx.sell(recipe)
+    if type(each) ~= "number" or each <= 0 then return 0, nil end
+    return each * (recipe.c or 1), to
 end
 
--- Where one craft's items are counted as sold: "ah", "vendor" or nil (not counted or
--- no price), by the same choice as Value.
-function Cost:SoldTo(recipe, sell)
-    sell = sell or self.ctx.sell
-    if not recipe.o or sell == "none" then return nil end
-    local ah = (sell == "best" or sell == "ah") and self.ctx.sale(recipe.o)
-    ah = ah and ah * AH_CUT or 0
-    local vendor = (sell == "best" or sell == "vendor") and recipe.v or 0
-    if ah <= 0 and vendor <= 0 then return nil end
-    return ah > vendor and "ah" or "vendor"
+function Cost:Value(recipe, count)
+    return (self:Sale(recipe, count))
+end
+
+function Cost:SoldTo(recipe, count)
+    return select(2, self:Sale(recipe, count))
 end
 
 -- Adds to `into` the bought items `n` of itemID come down to, crafting what is cheaper

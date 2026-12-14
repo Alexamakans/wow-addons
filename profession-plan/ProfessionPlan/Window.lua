@@ -31,7 +31,7 @@ local ICONS = {
 -- Session state: the open tab and profession, and skill boxes the user typed into.
 local state = { tab = "level", prof = nil, from = nil, to = nil, open = {} }
 local WARN_ICON = "|TInterface\\DialogFrame\\UI-Dialog-Icon-AlertNew:14:14|t "
-local NAIVE = "Sales are counted naively: every crafted item sells at the chosen price source today, with no undercutting, no deposits lost to expired auctions and nothing left unsold. Selling many of one item pushes its price down."
+local NAIVE = "Sales are counted naively: every crafted item sells at the Sell price today, with no undercutting, no deposits lost to expired auctions and nothing left unsold. Selling many of one item pushes its price down."
 local ARROW_ICON = "Interface\\ChatFrame\\ChatFrameExpandArrow" -- points right; turned down when open
 local pending = false
 -- Reagent costs and sale values for the current refresh (see Cost.lua).
@@ -47,8 +47,8 @@ local function newCost(qty)
         recipesFor = ns.Data.ByOutput,
         canCraft = ns.Knowledge.Known,
         craft = ns.settings.craftReagents,
-        sale = ns.Prices.Sale,
-        sell = ns.settings.sellCrafted,
+        sell = function(r) return ns.Price.Sell(r.o, ns.settings, r.v) end,
+        countSales = ns.settings.countSales,
     })
 end
 
@@ -128,7 +128,8 @@ end
 
 -- Tooltips -------------------------------------------------------------------------------
 
-local function addReagents(recipe, crafts, sell)
+-- count: whether the crafted items are sold (nil: the Routes: count sales setting).
+local function addReagents(recipe, crafts, count)
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(crafts and ("Reagents for %d crafts"):format(crafts) or "Reagents per craft")
     local n = crafts or 1
@@ -140,7 +141,7 @@ local function addReagents(recipe, crafts, sell)
             (unit and money(unit * count) .. " " .. GREY .. "(" .. (source or "?") .. ")|r") or money(nil),
             1, 1, 1, 1, 1, 1)
     end
-    local value = recipe.o and sell ~= "none" and cost:Value(recipe, sell) or 0
+    local value = cost:Value(recipe, count)
     if value > 0 then
         GameTooltip:AddDoubleLine(("Sold: %d × %s"):format(math.floor(n * (recipe.c or 1) + 0.5), itemName(recipe.o)),
             money(value * n), 0.6, 1, 0.6, 1, 1, 1)
@@ -148,7 +149,7 @@ local function addReagents(recipe, crafts, sell)
 end
 
 local function sourceLabel(key)
-    for _, s in ipairs(ns.SOURCES) do
+    for _, s in ipairs(ns.Price.BUY_SOURCES) do
         if s[1] == key then return s[2]:lower() end
     end
     return key
@@ -167,13 +168,13 @@ local function addMadeReason(d)
     GameTooltip:AddLine(" ")
     GameTooltip:AddDoubleLine(("Crafting %d × %s"):format(items, itemName(recipe.o)),
         money(craft and craft * d.crafts), 1, 1, 1, 1, 1, 1)
-    GameTooltip:AddDoubleLine(("Buying them (%s)"):format(sourceLabel(ns.settings.reagentSource)),
+    GameTooltip:AddDoubleLine(("Buying them (%s)"):format(sourceLabel(ns.settings.buySource)),
         money(buy and buy * items), 1, 1, 1, 1, 1, 1)
     if madeReason(d) == "for skill" then
         GameTooltip:AddLine("Crafted for the skill points it gives (it isn't grey yet), even if buying is cheaper.",
             0.6, 0.6, 0.6, true)
     else
-        GameTooltip:AddLine("Grey by now, so crafted only because it's cheaper. Change the reagent price source "
+        GameTooltip:AddLine("Grey by now, so crafted only because it's cheaper. Change the Buy price "
             .. "in /pp options, or turn off \"Craft reagents when cheaper\".", 0.6, 0.6, 0.6, true)
     end
 end
@@ -191,8 +192,9 @@ local function showTooltip(row)
         GameTooltip:AddLine(("Learned at about %d (a guess until a trainer is visited)."):format(d.step.info.learn), 0.6, 0.6, 0.6, true)
     end
     -- A reagent crafted for a step is used up, not sold.
-    addReagents(recipe, (d.kind == "craft" and d.step.crafts) or (d.kind == "made" and d.crafts) or nil,
-        (d.kind == "money" and Window.MoneySell()) or (d.kind == "made" and "none") or nil)
+    local count -- nil: the Routes: count sales setting
+    if d.kind == "money" then count = true elseif d.kind == "made" then count = false end
+    addReagents(recipe, (d.kind == "craft" and d.step.crafts) or (d.kind == "made" and d.crafts) or nil, count)
     if d.kind == "made" then addMadeReason(d) end
     if d.kind == "craft" and d.step.made and #d.step.made > 0 then
         GameTooltip:AddLine(" ")
@@ -451,7 +453,7 @@ local function plan(opts)
     for _ = 1, PASSES do
         cost = newCost(qty)
         route, why = ns.Plan.Route(opts())
-        if not route or ns.settings.reagentSource ~= "listings" then break end
+        if not route or ns.settings.buySource ~= "listings" then break end
         local need = routeNeed(route, false)
         if qty and sameNeed(need, qty) then break end
         qty = need
@@ -556,11 +558,6 @@ local function levelRows()
     return rows, message
 end
 
--- What Make money counts a crafted item as: the routes' choice, but never "not counted".
-function Window.MoneySell()
-    return ns.settings.sellCrafted == "none" and "best" or ns.settings.sellCrafted
-end
-
 local function moneyRows()
     local prof = currentProf()
     -- Known recipes, plus (unless Only recipes I know) those this character's skill can
@@ -579,7 +576,7 @@ local function moneyRows()
         recipes = recipes,
         cost = function(id) return (cost:Unit(id)) end,
         value = function(r)
-            local v = cost:Value(r, Window.MoneySell())
+            local v = cost:Value(r, true)
             return v > 0 and v or nil
         end,
         listed = ns.Prices.Listed,
@@ -596,7 +593,8 @@ local function moneyRows()
         rows[#rows + 1] = { kind = "money", row = m, recipe = m.recipe, dim = not m.known, queueCount = 1,
             alts = not m.known and ns.Knowledge.Alts(m.recipe) or nil, where = wheres[m.recipe] }
     end
-    frame.Summary:SetText(("%d recipes · profit per craft after the 5%% AH cut %s(?)|r"):format(#rows, GREY))
+    frame.Summary:SetText(("%d recipes · profit per craft%s %s(?)|r"):format(#rows,
+        ns.settings.ahCut and " after the 5% AH cut" or "", GREY))
     return rows, #rows == 0 and "No recipe makes that much. Lower the minimum, or scan at the auction house." or nil
 end
 

@@ -1,26 +1,7 @@
 -- Options window: Esc > Options > AddOns > ProfessionPlan.
 local _, ns = ...
 
-ns.SOURCES = {
-    { "curLow", "Current low" },
-    { "curMed", "Current median" },
-    { "curHigh", "Current high" },
-    { "weekLow", "7-day low" },
-    { "weekMed", "7-day median" },
-    { "weekHigh", "7-day high" },
-}
-
-ns.REAGENT_SOURCES = { { "listings", "Buying now (the listings)" } }
-for _, s in ipairs(ns.SOURCES) do ns.REAGENT_SOURCES[#ns.REAGENT_SOURCES + 1] = s end
-
 ns.FLOOD_WARN = { { 0, "Off" }, { 10, "10%" }, { 25, "25%" }, { 50, "50%" }, { 100, "100%" } }
-
-ns.SELL_CHOICES = {
-    { "best", "Best of AH and vendor" },
-    { "ah", "On the auction house" },
-    { "vendor", "To a vendor" },
-    { "none", "Not counted" },
-}
 
 -- Which recipes leveling routes may use, besides known ones.
 ns.RECIPES_TIP = "Leveling routes always use the recipes this character knows. Trainer recipes adds those a trainer teaches (with the training cost); Recipe items adds those taught by a recipe item (a pattern, plans, ...) a vendor or the auction house has been seen selling, with its price."
@@ -133,10 +114,8 @@ ns.OnLoaded(function()
         "List only recipes this character knows.", refresh)
     o:Checkbox("aboveSkill", "Make money: include recipes above my skill",
         "Also list recipes you don't know and can't learn yet at your current skill.", refresh)
-    o:Dropdown("reagentSource", "Reagent price source", ns.REAGENT_SOURCES,
-        "Which price reagents are bought at (a vendor price is used when cheaper). Buying now: what buying the amount a route needs from the latest scan's listings costs, cheapest first; more than are listed cost the current high. High is the price three quarters of the listed quantity sells at or below.", refresh)
-    o:Dropdown("saleSource", "Crafted item price source", ns.SOURCES,
-        "Which auction price crafted items sell at. High is the price three quarters of the listed quantity sells at or below.", refresh)
+    ns.Price.BuyOptions(o, refresh)
+    ns.Price.SellOptions(o, refresh)
     o:Checkbox("craftReagents", "Craft reagents when cheaper",
         "A reagent this character can craft (a bolt of cloth, say) costs the cheaper of buying it and crafting it from its own reagents, any number of levels down.", refresh)
     local tip = "Count each craft as costing this much more when choosing recipes, so a route with fewer crafts wins over a slightly cheaper one with many. Totals still show real costs."
@@ -144,8 +123,7 @@ ns.OnLoaded(function()
     registerPerCraftPopup()
     o:Button("Routes: fewer crafts, exact amount", "Type amount...",
         function() StaticPopup_Show("PROFESSIONPLAN_PERCRAFT") end, "Type the fewer-crafts amount instead of dragging the slider.")
-    o:Dropdown("sellCrafted", "Routes: crafted items are sold", ns.SELL_CHOICES,
-        "Take what the crafted items fetch off a route's cost, so it picks recipes that sell well. The auction price is after the 5% cut; the vendor price is what a merchant pays. Make money uses the same choice (Best of both when this is Not counted).", refresh)
+    o:Checkbox("countSales", "Routes: count sales", "Take what the crafted items fetch off a route's cost, so it picks recipes that sell well. Make money always counts them.", refresh)
     o:Dropdown("floodWarn", "Routes: warn when selling more than", ns.FLOOD_WARN,
         "Mark a route step whose crafted items, counted as sold on the auction house, are more than this share of how many the latest scan listed. Selling that many would push the price down, so the step's sales are unlikely.", refresh)
     o:Button("Excluded recipes", "Choose...", function() ns.PickExcluded() end,

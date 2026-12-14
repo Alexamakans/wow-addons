@@ -218,6 +218,39 @@ test("money: profit per craft, sort, enchants and the minimum", function()
     eq(#rows, 1); eq(rows[1].recipe.n, "Pair")
 end)
 
+-- Settings migration -------------------------------------------------------------------
+
+test("settings: old price keys migrate to the shared ones", function()
+    local ns = load("Core")
+    local function migrate(sellCrafted, reagentSource, migrated)
+        local saved = { sellCrafted = sellCrafted, saleSource = "weekMed",
+            reagentSource = reagentSource or "listings", migrated = migrated or 4 }
+        ns.MigrateSettings(saved)
+        eq(saved.sellCrafted, nil); eq(saved.saleSource, nil); eq(saved.reagentSource, nil)
+        return saved
+    end
+    local s = migrate("best")
+    eq(s.vendorWhenHigher, true); eq(s.countSales, true); eq(s.sellSource, "weekMed"); eq(s.buySource, "listings")
+    s = migrate("ah")
+    eq(s.vendorWhenHigher, false); eq(s.countSales, true); eq(s.sellSource, "weekMed")
+    s = migrate("vendor")
+    eq(s.sellSource, "vendor"); eq(s.countSales, true)
+    s = migrate("none")
+    eq(s.countSales, false); eq(s.vendorWhenHigher, true); eq(s.sellSource, "weekMed")
+    s = migrate("best", "bogus")
+    eq(s.buySource, nil, "unknown buy source falls to the default")
+    s = migrate("bogus", "weekLow")
+    eq(s.buySource, "weekLow"); eq(s.vendorWhenHigher, nil); eq(s.countSales, nil)
+    s = migrate("best", "curHigh", 0)
+    eq(s.buySource, "listings", "version 1's default moves to listings")
+    local fresh = { saleSource = "nonsense" }
+    ns.MigrateSettings(fresh)
+    eq(fresh.sellSource, nil); eq(fresh.saleSource, nil)
+    local new = { buySource = "curMed", countSales = false }
+    ns.MigrateSettings(new)
+    eq(new.buySource, "curMed"); eq(new.countSales, false)
+end)
+
 -- Reagent costs and sale value ----------------------------------------------------------
 
 local function costs(extra)
@@ -232,8 +265,11 @@ local function costs(extra)
         recipesFor = function(id) return makes[id] or {} end,
         canCraft = function(r) return not (extra and extra.cannot == r.n) end,
         craft = not (extra and extra.noCraft),
-        sale = function(id) return extra and extra.sale and extra.sale[id] end,
-        sell = extra and extra.sell or "best",
+        sell = function(r)
+            local sale = extra and extra.sale
+            return sale and sale[r.o] and math.floor(sale[r.o] * 0.95), "ah"
+        end,
+        countSales = not (extra and extra.noSales),
     }), bolt, pair
 end
 
@@ -256,14 +292,22 @@ test("cost: buys when crafting is dearer, off, or not known", function()
     eq((c:Unit(10)), 100)
 end)
 
-test("cost: value by the sell setting", function()
+test("cost: value is what ctx.sell gives, times the yield, when sales count", function()
     local c = costs({ sale = { [20] = 100 } })
     local item = { o = 20, c = 2, v = 120 }
-    eq(c:Value(item, "best"), 240, "vendor 120 beats AH 95")
-    near(c:Value(item, "ah"), 190)
-    eq(c:Value(item, "vendor"), 240)
-    eq(c:Value(item, "none"), 0)
-    eq(c:Value({ c = 1 }, "best"), 0, "no item made")
+    eq(c:Value(item), 190, "2 x floor(100 x 0.95)")
+    eq(c:SoldTo(item), "ah")
+    eq(c:Value({ c = 1 }), 0, "no item made")
+    eq(c:SoldTo({ c = 1 }), nil)
+    eq(c:Value({ o = 99, c = 1 }), 0, "no price")
+    eq(c:SoldTo({ o = 99, c = 1 }), nil)
+    c = costs({ sale = { [20] = 100 }, noSales = true })
+    eq(c:Value(item), 0, "sales not counted")
+    eq(c:SoldTo(item), nil)
+    eq(c:Value(item, true), 190, "Make money counts them anyway")
+    eq(c:SoldTo(item, true), "ah")
+    c = costs({ sale = { [20] = 100 } })
+    eq(c:Value(item, false), 0, "a reagent crafted on the way is not sold")
 end)
 
 test("cost: expand to bought items, bags first", function()
@@ -318,7 +362,7 @@ local function shirtWorld(extra)
         buy = function(id) return buy[id] end,
         recipesFor = function(id) return id == 10 and { bolt } or {} end,
         canCraft = function() return not (extra and extra.unknown) end,
-        craft = true, sale = function() return nil end, sell = "none",
+        craft = true, sell = function() return nil end, countSales = false,
     })
     return c, bolt, shirt
 end
@@ -390,20 +434,6 @@ test("knowledge: the Recipes setting decides which unknown recipes routes may us
     assert(K.Info(trainer, true, false) and not K.Info(item, true, false), "trainer")
     assert(not K.Info(trainer, false, true) and K.Info(item, false, true).how == "item", "items, no trainer")
     assert(K.Info(trainer, true, true) and K.Info(item, true, true), "both")
-end)
-
-test("prices: buying from the listings walks them, then the rest and the vendor", function()
-    local P = load("Prices").Prices
-    -- 10 needed, the cheapest 10 cost 150 in all.
-    near(P.ListingUnit(10, 150, 40, 30, nil), 15)
-    -- 10 needed, 4 listed for 40: the other 6 at 30 each.
-    near(P.ListingUnit(10, 40, 4, 30, nil), (40 + 6 * 30) / 10)
-    -- No rest price: the rest at what the listed ones averaged.
-    near(P.ListingUnit(10, 40, 4, nil, nil), 10)
-    -- A cheaper vendor wins; no ladder falls back to the rest price.
-    near(P.ListingUnit(10, 150, 40, 30, 12), 12)
-    near(P.ListingUnit(5, nil, nil, 30, nil), 30)
-    eq(P.ListingUnit(5, nil, nil, nil, nil), nil)
 end)
 
 test("money: a step selling a large share of the listings is flagged", function()

@@ -30,8 +30,8 @@ The cheapest route from your current skill to the end of your rank (75, 150,
   and when to train the next rank.
 - The recipes dropdown picks what the route may use: your known recipes
   always, plus Trainer recipes and Recipe items when ticked.
-- The cost counts what you can sell the crafted items for (auction or vendor,
-  whichever pays more). A green + means that step makes a profit.
+- The cost counts what you can sell the crafted items for, at the Sell price
+  (Routes: count sales). A green + means that step makes a profit.
 - The bottom right shows the total cost and what you still need to buy.
 - A warning icon means the step makes a lot compared with how many are listed
   on the auction house (over 25% by default), so they may not all sell.
@@ -57,7 +57,8 @@ at what skill and for how much, and drops recipes that Forever doesn't teach.
 OPTIONS
 
 /pp options, or Esc > Options > AddOns > ProfessionPlan: which recipes
-routes use, which prices to use, whether to craft reagents when cheaper, how
+routes use, the Buy price for reagents and the Sell price for crafted items
+(vendor when higher, AH cut), whether to craft reagents when cheaper, how
 much routes favour fewer crafts (drag the slider, or Type amount... for an
-exact one such as 1g 50s), how crafted items are sold, and Excluded recipes:
+exact one such as 1g 50s), whether routes count sales, and Excluded recipes:
 untick one to let routes use it again, or clear them all.
