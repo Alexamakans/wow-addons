@@ -7,7 +7,7 @@ For working on MailStash in this repository. What it does is in [`MailStash/READ
 1. Attaching works: each stack is picked up (`C_Container.PickupContainerItem`) and dropped into its own attachment slot (`ClickSendMailItemButton(i)`). This assumes the drop happens at once. If everything ends up under Kept as "can't be mailed", it doesn't.
 2. With Disenchant (or an enchant, or a sharpening stone) waiting for a target, Mail items and the next mail after a send wait instead of picking anything up. Try it with a cheap item first.
 3. After Send, the next mail loads (recipient, subject and items) and isn't wiped by the game's own reset; To: doesn't keep the keyboard focus.
-4. **Send the next mail by itself** works (the game may require a click for every mail). If it doesn't, remove the option.
+4. **Send next mail by itself** works (the game may require a click for every mail). If it doesn't, remove the option.
 5. Recipients with surnames (`<first> <last>`) arrive, and mailing your own alt doesn't bring up the "send to a stranger?" confirmation. Declining that confirmation shows "failed" at once.
 6. With CraftPlanner installed, queued and requested reagents show under Kept as "queued for crafting" / "requested by First Last", and only enough stacks are held to cover the amount. Changing the queue while the mailbox is open updates the list, but not during a run.
 7. Conjured items are left out (read from the "Conjured Item" tooltip line); refundable ones are kept as "refundable" (`GetContainerItemPurchaseInfo().refundSeconds`). Any other item the game won't mail is skipped, and the run carries on.
@@ -44,7 +44,7 @@ The addon that adds a panel beside the Send Mail tab. It mails everything this c
   - Untick an item to skip it for this mailbox visit.
   - Right-click an item to **Always keep** it, **Send to…** another character, or **Send all <category> to…** another character (Herb (Trade Goods), say).
   - Right-click under Kept to **Always send** an item, or route it. An item routed here by a category rule offers to remove that rule; it says "(all characters)" because the rule is shared.
-  - Its X hides it until the mailbox closes; the arrow next to To: can bring it back. **Show the panel with the Send Mail tab** in the options turns it off for good.
+  - Its X hides it until the mailbox closes; the arrow next to To: can bring it back. **Show panel with Send Mail** in the options turns it off for good.
 - **Mail items**, the bottom button, labelled **Send to <name> (N)** (or **Send to 2 characters (N)** when items are routed to several): N is how many mails. It loads the first mail: recipient, subject `Stash 1/3` and up to 12 attachments. Press the normal **Send**. When the mail is out, the next one loads by itself.
 - **The arrow next to To:** pick a recipient from your default destination, your routing destinations and your other characters on this realm and faction. "Make … the default" sets the To: box as this character's default destination (each character has its own). It takes a full name ("First Last"), or a first name that only one of your characters has. A character shows up in the list once it has logged in with MailStash.
 - Typed gold or a C.O.D. amount is cleared when a run starts: gold is never sent.

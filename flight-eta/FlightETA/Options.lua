@@ -4,14 +4,14 @@ local _, ns = ...
 ns.OnLoaded(function()
     local o = ns.Options
     o:Begin()
-    o:Checkbox("showBar", "Show a countdown bar in flight",
+    o:Checkbox("showBar", "Countdown bar in flight",
         "Shows the destination and time left while flying. Drag to move.")
-    o:Checkbox("mapTooltips", "Show ETAs on the flight map",
+    o:Checkbox("mapTooltips", "ETAs on the flight map",
         "Adds the flight time to each destination's tooltip.")
-    o:Checkbox("showOnWorldMap", "Show flight masters on the world map",
+    o:Checkbox("showOnWorldMap", "Flight masters on the map",
         "Pins on continent and zone maps. Hover one for its name.",
         function() ns.WorldMap.Refresh() end)
-    o:Checkbox("showUndiscovered", "Show undiscovered flight masters",
+    o:Checkbox("showUndiscovered", "Show undiscovered masters",
         "Greyed out on the /flighteta map and the world map. Their routes aren't known.",
         function() ns.Planner:Refresh(); ns.WorldMap.Refresh() end)
     o:Button("Bar position", "Reset", function() ns.Bar:ResetPosition() end,

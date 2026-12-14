@@ -82,17 +82,17 @@ ns.OnLoaded(function()
 
     local o = ns.Options
     o:Begin()
-    o:Checkbox("prices", "Show reagent prices and the craft tree",
+    o:Checkbox("prices", "Show prices and craft tree",
         "Show prices on the profession window's reagent rows, with a buy/craft choice per reagent.", ns.Refresh)
-    o:Checkbox("reagentExtra", "Show (+x) on profession reagents",
+    o:Checkbox("reagentExtra", "Show (+x) on reagents",
         "Next to a reagent, show how many more copies this group owns in this character's bank and mail and in other characters' bags, bank and mail. Equipped items are not counted.", ns.Refresh)
-    o:Checkbox("recipeExtra", "Show (+x) in the recipe list",
+    o:Checkbox("recipeExtra", "Show (+x) in recipe list",
         "Next to a recipe, show how many more crafts your group's stock allows than this character can make.", ns.Refresh)
     ns.Price.BuyOptions(o, ns.Refresh)
     ns.Price.SellOptions(o, ns.Refresh)
     o:Dropdown("display", "Reagent display", { { "tree", "Tree" }, { "list", "Flat list" } },
         "Tree shows each crafted reagent's own reagents under it, folded until opened. Flat list shows only what you still need to buy, merged across every level.", ns.Refresh)
-    o:Checkbox("tracker", "Show the craft queue tracker",
+    o:Checkbox("tracker", "Show craft queue tracker",
         "Show the craft queue's tracker on screen.", ns.Refresh)
     o:Button("Draw from", "Choose...", pickUsable,
         "Choose which characters' bags, bank and mail the craft queues may use, and which of them may be picked to craft reagents. Hover a name for a choice that applies only to the character you're logged in as: Always or Never instead of the account setting.")

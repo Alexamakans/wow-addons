@@ -15,10 +15,10 @@ local HOOKS = {
 ns.OnLoaded(function()
     local o = ns.Options
     o:Begin()
-    o:Checkbox("enabled", "Change the cursor over enemy players",
+    o:Checkbox("enabled", "Cursor over enemy players",
         "While the mouse is over a player of the other faction, the cursor becomes the one you chose.", refresh)
     o:Button("Cursor", "Choose...", ns.Picker.Show, "Opens the cursor picker.")
-    o:Checkbox("noFlicker", "No flicker (game-drawn cursor)",
+    o:Checkbox("noFlicker", "No flicker (game cursor)",
         "Turns the game's hardware cursor off (HardwareCursor 0), so the game draws the cursor itself and yours stops flickering. "
         .. "The cursor may lag the mouse slightly at low frame rates. Unticking turns the hardware cursor back on.",
         ns.Swap.ApplyCursorDrawing)
@@ -29,7 +29,7 @@ ns.OnLoaded(function()
     for _, h in ipairs(HOOKS) do o:Checkbox(h[1], h[2], h[3] ..
         " The game puts its own cursor back every frame; more of these on means less flicker.", refresh) end
     o:Header("Testing")
-    o:Checkbox("anyUnit", "Every unit, not just enemy players",
+    o:Checkbox("anyUnit", "Any unit, not just enemies",
         "For testing: the cursor changes over every NPC, monster and friendly player too.", refresh)
     o:End()
 end)

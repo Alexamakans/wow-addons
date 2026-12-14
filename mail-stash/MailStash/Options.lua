@@ -64,9 +64,9 @@ ns.OnLoaded(function()
     o:Dropdown("destination", "Default destination", choices,
         "Where items go unless a routing rule says otherwise. Also settable from the arrow next to To:.",
         function() ns.Run:Refresh() end)
-    o:Checkbox("autofill", "Fill in the default destination",
+    o:Checkbox("autofill", "Auto-fill destination",
         "When the Send Mail tab opens with an empty To: box, put the default destination in it.")
-    o:Checkbox("showPanel", "Show the panel with the Send Mail tab",
+    o:Checkbox("showPanel", "Show panel with Send Mail",
         "The list of what would be mailed, with the Mail items button, docked next to the mailbox. When off, open it from the arrow next to To:.")
 
     o:Header("Always keep")
@@ -101,7 +101,7 @@ ns.OnLoaded(function()
     end, "Items or categories sent to someone other than the default destination.")
 
     o:Header("Sending")
-    o:Checkbox("autoSend", "Send the next mail by itself",
+    o:Checkbox("autoSend", "Send next mail by itself",
         "After you send the first mail, the rest go without a click. Only works if the game allows it.")
     o:End()
 end)

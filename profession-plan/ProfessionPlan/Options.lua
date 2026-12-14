@@ -106,25 +106,25 @@ end
 ns.OnLoaded(function()
     local o = ns.Options
     o:Begin()
-    o:Checkbox("useTrainer", "Routes: use trainer recipes", ns.RECIPES_TIP, refresh)
+    o:Checkbox("useTrainer", "Routes: trainer recipes", ns.RECIPES_TIP, refresh)
     o:Checkbox("useItems", "Routes: use recipe items", ns.RECIPES_TIP, refresh)
     o:Dropdown("minProfit", "Make money: minimum profit", ns.MIN_PROFITS,
         "Hide recipes that make less than this per craft.", refresh)
-    o:Checkbox("onlyKnown", "Make money: only recipes I know",
+    o:Checkbox("onlyKnown", "Make money: known only",
         "List only recipes this character knows.", refresh)
-    o:Checkbox("aboveSkill", "Make money: include recipes above my skill",
+    o:Checkbox("aboveSkill", "Make money: above my skill",
         "Also list recipes you don't know and can't learn yet at your current skill.", refresh)
     ns.Price.BuyOptions(o, refresh)
     ns.Price.SellOptions(o, refresh)
-    o:Checkbox("craftReagents", "Craft reagents when cheaper",
+    o:Checkbox("craftReagents", "Craft cheaper reagents",
         "A reagent this character can craft (a bolt of cloth, say) costs the cheaper of buying it and crafting it from its own reagents, any number of levels down.", refresh)
     local tip = "Count each craft as costing this much more when choosing recipes, so a route with fewer crafts wins over a slightly cheaper one with many. Totals still show real costs."
     perCraftSetting = o:Slider("perCraft", "Routes: fewer crafts", tip, 0, ns.PER_CRAFT_MAX, 10, perCraftLabel, refresh)
     registerPerCraftPopup()
-    o:Button("Routes: fewer crafts, exact amount", "Type amount...",
+    o:Button("Routes: type fewer crafts", "Type amount...",
         function() StaticPopup_Show("PROFESSIONPLAN_PERCRAFT") end, "Type the fewer-crafts amount instead of dragging the slider.")
     o:Checkbox("countSales", "Routes: count sales", "Take what the crafted items fetch off a route's cost, so it picks recipes that sell well. Make money always counts them.", refresh)
-    o:Dropdown("floodWarn", "Routes: warn when selling more than", ns.FLOOD_WARN,
+    o:Dropdown("floodWarn", "Routes: flood warning", ns.FLOOD_WARN,
         "Mark a route step whose crafted items, counted as sold on the auction house, are more than this share of how many the latest scan listed. Selling that many would push the price down, so the step's sales are unlikely.", refresh)
     o:Button("Excluded recipes", "Choose...", function() ns.PickExcluded() end,
         "Untick a recipe you excluded to let routes use it again, or clear them all (right-click a route step to exclude one).")

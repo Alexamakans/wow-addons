@@ -175,7 +175,7 @@ local function addMadeReason(d)
             0.6, 0.6, 0.6, true)
     else
         GameTooltip:AddLine("Grey by now, so crafted only because it's cheaper. Change the Buy price "
-            .. "in /pp options, or turn off \"Craft reagents when cheaper\".", 0.6, 0.6, 0.6, true)
+            .. "in /pp options, or turn off \"Craft cheaper reagents\".", 0.6, 0.6, 0.6, true)
     end
 end
 
@@ -953,7 +953,7 @@ local function create()
         GameTooltip:AddLine(NAIVE, 1, 1, 1, true)
         if state.tab == "level" then
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine(WARN_ICON .. "marks a step that makes many more than are listed (Routes: warn when selling more than, in /pp options).", 0.8, 0.8, 0.8, true)
+            GameTooltip:AddLine(WARN_ICON .. "marks a step that makes many more than are listed (Routes: flood warning, in /pp options).", 0.8, 0.8, 0.8, true)
         end
         GameTooltip:Show()
     end)

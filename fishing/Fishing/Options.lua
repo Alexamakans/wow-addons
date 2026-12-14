@@ -10,7 +10,7 @@ ns.OnLoaded(function()
     o:Checkbox("enabled", "One-key fishing",
         "While a fishing pole is equipped and you're out of combat, the fishing key casts and reels in. "
         .. "Change the key with /fish key <key>.", refresh)
-    o:Checkbox("lures", "Put on lures with the fishing key",
+    o:Checkbox("lures", "Lures with the fishing key",
         "When the pole has no lure, the next press puts on the best lure in your bags that your skill allows.", refresh)
     o:Checkbox("autoLoot", "Loot catches automatically", "Take everything from the bobber without clicking.", refresh)
     o:Checkbox("splashBoost", "Splash boost",

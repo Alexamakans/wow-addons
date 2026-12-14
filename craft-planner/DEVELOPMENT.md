@@ -50,7 +50,7 @@ This has only been checked offline. Things to check in game:
 26. Restore works for recraft, salvage, linked/guild/NPC lists and the minimized form.
 27. Craft counting: finishing a craft of a queued recipe lowers its remaining count by one. This assumes the UNIT_SPELLCAST_SUCCEEDED spell ID equals the recipeID; if it doesn't, use TRADE_SKILL_ITEM_CRAFTED_RESULT's data instead.
 28. Options > "Draw from" opens a menu with a checkbox per character (the account-wide choice), and the choice changes what the queues use. Untested in game: hovering a name opens a submenu (Account / Always / Never) for the logged-in character while clicking it still toggles the checkbox; picking one closes the menu, and on reopening the name shows " (always)" or " (never)".
-29. Options > "Show the craft queue tracker" is saved (see 34).
+29. Options > "Show craft queue tracker" is saved (see 34).
 30. CraftPlannerAPI.Needed(guid) returns what a character's own queue takes from its bags, and CraftPlannerAPI.Sends(guid) returns its sends with the recipient's name.
 31. The "Add to queue" row (box, -/+ arrows, button) in the form's bottom-left: placement, no overlap with the track-recipe or best-quality checkboxes or the totals table (which is lifted above it), hidden for recraft, NPC/guild/linked and the minimized window, and still shown (without overlapping Blizzard's own layout) with "Show reagent prices" off.
 32. Add to queue while Blizzard's craft box shows 0 (no reagents): the box defaults to the planned amount, takes 1-9999 with no bag limit, and the wheel steps by 1.

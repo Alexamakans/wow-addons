@@ -47,4 +47,4 @@ OPTIONS
 
 Esc > Options > AddOns > MailStash: your default character, filling in the To:
 box, showing the panel, which categories to keep, your keep and send lists,
-and Send the next mail by itself (off by default).
+and Send next mail by itself (off by default).

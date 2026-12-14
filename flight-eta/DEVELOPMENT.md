@@ -47,11 +47,11 @@ Routes are never guessed: the planner shows the route the game gave at the start
 
 Your discovered flight masters are only readable from the flight map, so open one once per continent per character, and again after discovering new ones.
 
-The option **Show undiscovered flight masters** adds them greyed out, on the planner and the world map; their routes aren't known.
+The option **Show undiscovered masters** adds them greyed out, on the planner and the world map; their routes aren't known.
 
 ### World map
 
-With **Show flight masters on the world map** (on by default), the world map's continent and zone maps get a pin for each of your faction's flight masters you've discovered, plus the undiscovered ones (greyed out) when that option is on. Hover a pin for its name. The world map has none of its own on Forever.
+With **Flight masters on the map** (on by default), the world map's continent and zone maps get a pin for each of your faction's flight masters you've discovered, plus the undiscovered ones (greyed out) when that option is on. Hover a pin for its name. The world map has none of its own on Forever.
 
 The game also lists stops with no flight master to discover (`CharacterBitNumber` 0 in TaxiNodes, marked `undiscoverable` in `Nodes.lua`), like the Eastern Plaguelands towers; these never get a pin. The exception is Nighthaven's druid-only flight masters (nodes 62 and 63, `FlightMasters.DRUID_STOPS`): druids always see them in druid orange, on the world map and the planner, with a tooltip saying they fly one way to Rut'theran Village (Alliance) or Thunder Bluff (Horde). Other classes never see them.
 

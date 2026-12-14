@@ -23,7 +23,7 @@ magic = setmetatable({}, {
 -- A fresh client: an environment for the addon's files, its events and settings UI.
 -- saved: names of saved variables, nil until the addon creates them.
 local function client(saved)
-    local env, scripts, printed, settings = {}, {}, {}, {}
+    local env, scripts, printed, settings = {}, {}, {}, { labels = {} }
     local errors = {} -- reported by event handlers (Common.lua runs each on its own)
     -- Frames get only the events they registered, as in the game. As in the game, a new
     -- frame is shown and Hide runs OnHide (so a window hidden while it's being built runs
@@ -58,6 +58,7 @@ local function client(saved)
         CreateFrame = frame,
         CreateSettingsButtonInitializer = function(name, text, click)
             settings.button = { name = name, text = text, click = click }
+            settings.labels[#settings.labels + 1] = name
             return {}
         end,
         hooksecurefunc = function() end,
@@ -92,7 +93,8 @@ local function client(saved)
                     settings.initializers = (settings.initializers or 0) + 1
                 end }
             end,
-            RegisterAddOnSetting = function(_, var, key, tbl, varType, _, default)
+            RegisterAddOnSetting = function(_, var, key, tbl, varType, label, default)
+                settings.labels[#settings.labels + 1] = label
                 settings[key] = { var = var, varType = varType, default = default, tbl = tbl }
                 return { SetValueChangedCallback = function(_, fn) settings[key].onChange = fn end }
             end,
@@ -719,6 +721,9 @@ for _, a in ipairs(ADDONS) do
         fire("PLAYER_LOGIN")
         eq(type(env[a.name .. "Settings"]), "table", "saved settings")
         eq(settings.registered, true, "options window registered")
+        for _, label in ipairs(settings.labels) do
+            if #label > 26 then error(a.name .. ": label too long (" .. #label .. "): " .. label) end
+        end
         for key, s in pairs(settings) do
             if type(s) == "table" and s.var then
                 eq(ns.DEFAULTS[key] ~= nil, true, "option " .. key .. " has a default")

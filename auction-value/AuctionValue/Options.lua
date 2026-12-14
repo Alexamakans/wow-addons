@@ -4,7 +4,7 @@ local _, ns = ...
 ns.OnLoaded(function()
     local o = ns.Options
     o:Begin()
-    o:Checkbox("autoScan", "Scan automatically when the auction house opens",
+    o:Checkbox("autoScan", "Scan when the AH opens",
         "Start a full scan when you open the auction house, if the scan cooldown is over.")
     o:Checkbox("keepLadders", "Keep price ladders",
         "Remember every price level of the latest scan, so other addons can price buying a given amount exactly.",

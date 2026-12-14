@@ -7,7 +7,7 @@ ns.OnLoaded(function()
     local o = ns.Options
     o:Begin()
     o:Header("Tracking")
-    o:Checkbox("switching", "Switch tracking automatically",
+    o:Checkbox("switching", "Auto-switch tracking",
         "Rotate between the tracking spells below. Only out of combat, never while casting, looting, dead or flying.")
     o:Slider("interval", "Seconds between switches", "How long each tracking spell stays on.", 2, 60, 1, seconds)
     o:Checkbox("onlyWhileMoving", "Only switch while moving", "Pause the rotation while you stand still.")
