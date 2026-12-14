@@ -17,5 +17,8 @@ ns.OnLoaded(function()
     o:Slider("expiringSeconds", "Glow when running out",
         "Start glowing when a buff has this long left. At 0 a button only glows once the buff is gone.",
         0, 600, 15, duration, update)
+    o:Button("Buff list", "Open",
+        function() ns.filter:Open() end,
+        "Choose which watched buffs glow, or switch to glowing only for the buffs you pick. Also /bfg list.")
     o:End()
 end)

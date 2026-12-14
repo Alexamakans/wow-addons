@@ -3,7 +3,7 @@
 ## Notes: Marks action bar spells that are not your highest known rank.
 ## Author: Alexamakans
 ## Version: 0.1.0
-## SavedVariables: RankCheckSettings
+## SavedVariables: RankCheckSettings, RankCheckData
 
 Common.lua
 Core.lua

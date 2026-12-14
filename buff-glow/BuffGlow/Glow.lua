@@ -9,7 +9,8 @@
 -- (stances, aspects) and short ones (Evasion) are never learned.
 --
 -- The blacklist: hover a button and press Ctrl+Alt+Shift (a click would also
--- cast it, and addons can't stop that), or /bfg ignore <name>.
+-- cast it, and addons can't stop that), /bfg ignore <name>, or the list window
+-- (/bfg list), which also has an allow-list mode (ns.Filter in Common.lua).
 --
 -- The glow is BuffGlow's own frame from Blizzard's proc-glow template, so the
 -- game's own proc alerts on the same button are left alone.
@@ -113,15 +114,14 @@ local function hideAll()
 end
 
 local function ignore(name)
-    ns.data.ignored[name] = true
-    ns.Print(("won't glow for %s any more (/bfg unignore %s to undo)."):format(name, name))
-    Glow.Update()
+    ns.filter:SetAllowed(name, false)
+    ns.Print(("won't glow for %s any more (/bfg list to undo)."):format(name))
 end
 
 local function onModifier()
     if not hovered or not (IsControlKeyDown() and IsAltKeyDown() and IsShiftKeyDown()) then return end
     local name = Glow.ActionBuffName(hovered.action)
-    if name and ns.data.learned[name] and not ns.data.ignored[name] then ignore(name) end
+    if name and ns.data.learned[name] and ns.filter:Allows(name) then ignore(name) end
 end
 
 local function hook(button)
@@ -130,7 +130,7 @@ local function hook(button)
     button:HookScript("OnEnter", function(self)
         hovered = self
         local name = ns.data and Glow.ActionBuffName(self.action)
-        if name and ns.data.learned[name] and not ns.data.ignored[name] and GameTooltip:IsOwned(self) then
+        if name and ns.data.learned[name] and ns.filter:Allows(name) and GameTooltip:IsOwned(self) then
             GameTooltip:AddLine("Ctrl+Alt+Shift: stop the buff glow for " .. name, 0.5, 0.5, 0.5)
             GameTooltip:Show()
         end
@@ -160,14 +160,14 @@ function Glow.Update()
     end
 
     local now, threshold = GetTime(), ns.settings.expiringSeconds
-    local learned, ignored = ns.data.learned, ns.data.ignored
+    local learned, filter = ns.data.learned, ns.filter
     for _, button in ipairs(buttons) do
         local name = button:IsVisible() and Glow.ActionBuffName(button.action)
         local buff = name and buffs[name]
         if buff and buff.expires ~= 0 and buff.duration >= ns.MIN_BUFF_DURATION then
             learned[name] = true
         end
-        if name and learned[name] and not ignored[name] and Glow.NeedsRecast(buff, now, threshold) then
+        if name and learned[name] and filter:Allows(name) and Glow.NeedsRecast(buff, now, threshold) then
             showGlow(button)
         else
             hideGlow(button)

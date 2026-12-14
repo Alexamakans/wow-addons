@@ -686,3 +686,249 @@ end
 function Options:Open()
     if self.category then Settings.OpenToCategory(self.category:GetID()) end
 end
+
+-- Allow/block lists --------------------------------------------------------------
+
+-- A saved list of names (spells, buffs, items: anything with a name) that an addon
+-- acts on, or leaves alone. "block" mode: everything except the listed names;
+-- "allow" mode: only the listed names. Names match case-insensitively; the list
+-- keeps the spelling they were added with.
+local Filter = {}
+Filter.__index = Filter
+ns.Filter = Filter
+
+-- data: the saved table, filled in: { mode = "block" | "allow", names = { [name] = true } }.
+-- opts (for the window): title, frameName (a global name, unique), checkLabel (the
+-- column over the ticks, e.g. "Glow"), blockText / allowText (what each mode means),
+-- candidates() (a list of { name = , note = } offered in the window besides the
+-- listed names) and onChange() (after any change).
+function Filter.New(data, opts)
+    data.mode = data.mode == "allow" and "allow" or "block"
+    data.names = data.names or {}
+    return setmetatable({ data = data, opts = opts or {} }, Filter)
+end
+
+-- The name in text: trimmed, and the [Name] of a pasted spell or item link.
+function Filter.ParseName(text)
+    if type(text) ~= "string" then return nil end
+    text = text:match("|h%[(.-)%]|h") or text:match("^%s*%[(.-)%]%s*$") or text
+    text = text:match("^%s*(.-)%s*$")
+    return text ~= "" and text or nil
+end
+
+-- The listed spelling of name, or nil.
+function Filter:Find(name)
+    if type(name) ~= "string" then return nil end
+    if self.data.names[name] then return name end
+    local lower = name:lower()
+    for listed in pairs(self.data.names) do
+        if listed:lower() == lower then return listed end
+    end
+end
+
+function Filter:Listed(name)
+    return self:Find(name) ~= nil
+end
+
+-- Whether the addon acts on name.
+function Filter:Allows(name)
+    if self.data.mode == "allow" then return self:Listed(name) end
+    return not self:Listed(name)
+end
+
+local function changed(self)
+    if self.opts.onChange then self.opts.onChange() end
+    if self.Refresh then self:Refresh() end
+end
+
+function Filter:SetListed(name, listed)
+    local found = self:Find(name)
+    if listed and not found then
+        self.data.names[name] = true
+    elseif not listed and found then
+        self.data.names[found] = nil
+    else
+        return
+    end
+    changed(self)
+end
+
+-- Makes the addon act on name (allowed) or not, whichever mode the list is in.
+function Filter:SetAllowed(name, allowed)
+    self:SetListed(name, (self.data.mode == "allow") == (allowed and true or false))
+end
+
+function Filter:SetMode(mode)
+    if mode ~= "allow" then mode = "block" end
+    if self.data.mode == mode then return end
+    self.data.mode = mode
+    changed(self)
+end
+
+-- The listed names, sorted.
+function Filter:Names()
+    local list = {}
+    for name in pairs(self.data.names) do list[#list + 1] = name end
+    table.sort(list, function(a, b) return a:lower() < b:lower() end)
+    return list
+end
+
+-- Rows for the window: listed names and candidates, once each, sorted by name.
+-- { name, note, listed, allowed }.
+function Filter:Rows()
+    local rows, byLower = {}, {}
+    local function add(name, note)
+        local lower = name:lower()
+        local row = byLower[lower]
+        if not row then
+            row = { name = self:Find(name) or name }
+            byLower[lower] = row
+            rows[#rows + 1] = row
+        end
+        row.note = row.note or note
+    end
+    for name in pairs(self.data.names) do add(name) end
+    if self.opts.candidates then
+        for _, c in ipairs(self.opts.candidates() or {}) do
+            if c.name then add(c.name, c.note) end
+        end
+    end
+    for _, row in ipairs(rows) do
+        row.listed = self:Listed(row.name)
+        row.allowed = self:Allows(row.name)
+    end
+    table.sort(rows, function(a, b) return a.name:lower() < b.name:lower() end)
+    return rows
+end
+
+-- The window: the mode, a box to add a name, and every listed and offered name with a
+-- tick for whether the addon acts on it.
+local FILTER_W, FILTER_ROWS, FILTER_ROW_H = 360, 14, 22
+
+local function filterRow(self, row, d)
+    if not row.Check then
+        row.Check = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+        row.Check:SetSize(22, 22)
+        row.Check:SetPoint("LEFT", 2, 0)
+        row.Remove = CreateFrame("Button", nil, row, "UIPanelCloseButtonNoScripts")
+        row.Remove:SetSize(20, 20)
+        row.Remove:SetPoint("RIGHT", -2, 0)
+        row.Note = row:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+        row.Note:SetPoint("RIGHT", row.Remove, "LEFT", -4, 0)
+        row.Name = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        row.Name:SetPoint("LEFT", row.Check, "RIGHT", 4, 0)
+        row.Name:SetPoint("RIGHT", row.Note, "LEFT", -6, 0)
+        row.Name:SetJustifyH("LEFT")
+        row.Name:SetWordWrap(false)
+    end
+    row.Check:SetChecked(d.allowed)
+    row.Check:SetScript("OnClick", function(b) self:SetAllowed(d.name, b:GetChecked()) end)
+    row.Name:SetText(d.name)
+    row.Note:SetText(d.note or (d.listed and "listed" or ""))
+    row.Remove:SetShown(d.listed)
+    row.Remove:SetScript("OnClick", function() self:SetListed(d.name, false) end)
+    row.Remove:SetScript("OnEnter", function(b)
+        GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Take off the list")
+        GameTooltip:Show()
+    end)
+    row.Remove:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+function Filter:CreateWindow()
+    local opts = self.opts
+    local f = CreateFrame("Frame", opts.frameName, UIParent, "ButtonFrameTemplate")
+    ButtonFrameTemplate_HidePortrait(f)
+    ButtonFrameTemplate_HideButtonBar(f)
+    f:SetTitle(opts.title or ADDON)
+    f:SetSize(FILTER_W, 150 + FILTER_ROWS * FILTER_ROW_H)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("HIGH")
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:Hide()
+    if opts.frameName then table.insert(UISpecialFrames, opts.frameName) end
+
+    f.Mode = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    f.Mode:SetSize(FILTER_W - 24, 22)
+    f.Mode:SetPoint("TOPLEFT", 12, -30)
+    f.Mode:SetScript("OnClick", function()
+        self:SetMode(self.data.mode == "allow" and "block" or "allow")
+    end)
+    f.Explain = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    f.Explain:SetPoint("TOPLEFT", f.Mode, "BOTTOMLEFT", 2, -6)
+    f.Explain:SetPoint("RIGHT", f, "RIGHT", -14, 0)
+    f.Explain:SetJustifyH("LEFT")
+
+    f.Input = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+    f.Input:SetSize(FILTER_W - 110, 20)
+    f.Input:SetPoint("TOPLEFT", f.Mode, "BOTTOMLEFT", 6, -40)
+    f.Input:SetAutoFocus(false)
+    f.Add = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    f.Add:SetSize(80, 22)
+    f.Add:SetPoint("LEFT", f.Input, "RIGHT", 8, 0)
+    f.Add:SetText("Add")
+    local function add()
+        local name = Filter.ParseName(f.Input:GetText())
+        if name then self:SetListed(name, true) end
+        f.Input:SetText("")
+        f.Input:ClearFocus()
+    end
+    f.Add:SetScript("OnClick", add)
+    f.Input:SetScript("OnEnterPressed", add)
+    f.Input:SetScript("OnEscapePressed", f.Input.ClearFocus)
+
+    f.Inset:ClearAllPoints()
+    f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -122)
+    f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 8)
+    f.Head = f:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    f.Head:SetPoint("BOTTOMLEFT", f.Inset, "TOPLEFT", 6, 3)
+    f.Head:SetText(opts.checkLabel or "On")
+
+    local box = CreateFrame("Frame", nil, f.Inset, "WowScrollBoxList")
+    box:SetPoint("TOPLEFT", 4, -4)
+    box:SetPoint("BOTTOMRIGHT", -22, 4)
+    local bar = CreateFrame("EventFrame", nil, f.Inset, "MinimalScrollBar")
+    bar:SetPoint("TOPLEFT", box, "TOPRIGHT", 6, 0)
+    bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", 6, 0)
+    local view = CreateScrollBoxListLinearView()
+    view:SetElementExtent(FILTER_ROW_H)
+    view:SetElementInitializer("Frame", function(row, d) filterRow(self, row, d) end)
+    ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)
+    f.List = box
+
+    f.Empty = f.Inset:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+    f.Empty:SetPoint("CENTER")
+    f.Empty:SetWidth(FILTER_W - 60)
+    f.Empty:SetText("Nothing here yet. Type a name above to add it.")
+
+    f:SetScript("OnShow", function() self:Refresh() end)
+    self.frame = f
+end
+
+function Filter:Refresh()
+    local f = self.frame
+    if not (f and f:IsShown()) then return end
+    local allow = self.data.mode == "allow"
+    f.Mode:SetText(allow and "Mode: only the ticked ones (click to switch)"
+        or "Mode: all except the unticked ones (click to switch)")
+    f.Explain:SetText((allow and self.opts.allowText or self.opts.blockText) or "")
+    local rows = self:Rows()
+    f.List:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
+    f.Empty:SetShown(#rows == 0)
+end
+
+function Filter:Open()
+    if not self.frame then self:CreateWindow() end
+    self.frame:Show()
+    self.frame:Raise()
+end
+
+function Filter:Toggle()
+    if not self.frame then self:CreateWindow() end
+    self.frame:SetShown(not self.frame:IsShown())
+end

@@ -28,6 +28,7 @@ function Scanner.OutdatedSpellInSlot(slot)
     local actionType, id = GetActionInfo(slot)
     if ns.IsSecret(actionType) or ns.IsSecret(id) then return nil end
     if actionType ~= "spell" or not id then return nil end
+    if ns.filter and not ns.filter:Allows(C_Spell.GetSpellName(id)) then return nil end
     if C_ActionBar.IsHighestSpellRank(id) then return nil end
     return id
 end
@@ -37,6 +38,28 @@ function Scanner.SpellLabel(spellID)
     local rank = C_Spell.GetSpellSubtext(spellID)
     if rank and rank ~= "" then return ("%s (%s)"):format(name, rank) end
     return name
+end
+
+-- Every spell name on the action bars, once, for the spell list window:
+-- { name = , note = "lower rank" when one is outdated }.
+function Scanner.BarSpells()
+    local list, byName = {}, {}
+    for slot = 1, MAX_ACTION_SLOT do
+        local actionType, id = GetActionInfo(slot)
+        if not (ns.IsSecret(actionType) or ns.IsSecret(id)) and actionType == "spell" and id then
+            local name = C_Spell.GetSpellName(id)
+            if name and not ns.IsSecret(name) then
+                local row = byName[name]
+                if not row then
+                    row = { name = name, note = "on bars" }
+                    byName[name] = row
+                    list[#list + 1] = row
+                end
+                if not C_ActionBar.IsHighestSpellRank(id) then row.note = "lower rank" end
+            end
+        end
+    end
+    return list
 end
 
 -- Outdated spells in every action slot, deduplicated, in slot order.

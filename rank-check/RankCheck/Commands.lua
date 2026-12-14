@@ -14,6 +14,7 @@ end
 local function help()
     ns.PrintHelp({
         "/rankcheck — list spells on your bars that have a higher rank",
+        "/rankcheck spells — choose which spells are checked",
         "/rankcheck options — open the options window",
         "/rankcheck marker — toggle the button markers",
         "/rankcheck announce — toggle chat messages",
@@ -27,6 +28,8 @@ SlashCmdList.RANKCHECK = function(msg)
     local cmd = msg:lower():match("^%s*(%S*)")
     if cmd == "" or cmd == "list" then
         list()
+    elseif cmd == "spells" or cmd == "filter" then
+        ns.filter:Toggle()
     elseif cmd == "options" or cmd == "config" then
         ns.Options:Open()
     elseif cmd == "marker" or cmd == "announce" then

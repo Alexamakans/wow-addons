@@ -304,6 +304,32 @@ test("common: SplitLeadingName takes the first two words as the name", function(
     eq(ns.SplitLeadingName("Ana"), nil)
 end)
 
+test("common: Filter allows by mode, case-insensitively, keeping the listed spelling", function()
+    local ns = common("FilterTest", {})
+    local changes = 0
+    local data = {}
+    local f = ns.Filter.New(data, { onChange = function() changes = changes + 1 end,
+        candidates = function() return { { name = "arcane intellect", note = "watched" }, { name = "Frost Armor" } } end })
+    eq(data.mode, "block")
+    eq(f:Allows("Frost Armor"), true, "block mode, empty: everything")
+    f:SetAllowed("frost armor", false)
+    eq(f:Allows("FROST ARMOR"), false)
+    eq(f:Names()[1], "frost armor")
+    f:SetAllowed("Frost Armor", false) -- already blocked: no change
+    eq(changes, 1)
+    local rows = f:Rows()
+    eq(#rows, 2, "listed and candidate names merge")
+    eq(rows[2].name, "frost armor"); eq(rows[2].allowed, false); eq(rows[2].listed, true)
+    eq(rows[1].note, "watched")
+    f:SetMode("allow")
+    eq(f:Allows("Frost Armor"), true, "allow mode: the listed name")
+    eq(f:Allows("Arcane Intellect"), false)
+    f:SetAllowed("Frost Armor", false)
+    eq(#f:Names(), 0)
+    eq(ns.Filter.ParseName("  |cff71d5ff|Hspell:1459|h[Arcane Intellect]|h|r "), "Arcane Intellect")
+    eq(ns.Filter.ParseName("   "), nil)
+end)
+
 test("events: a handler that errors doesn't stop the ones after it", function()
     local ns, env, fire = common("Demo", {})
     local reported, ran

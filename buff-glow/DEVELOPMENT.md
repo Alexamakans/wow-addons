@@ -22,5 +22,6 @@ The addon: out of combat, action buttons glow when the buff they cast is missing
 - **What's never watched:** buffs shorter than a minute (Evasion, shields) and buffs that don't expire (stances, aspects, auras).
 - **When it glows:** when the buff is gone, or has 1 minute or less left (**Glow when running out** in the options: 0 to 10 minutes; at 0 it only glows once the buff is gone). Out of combat and while alive only.
 - **Blacklist:** hover a button and press **Ctrl+Alt+Shift** to stop it glowing for that buff, for example one of two armour spells you only use one of. The button's tooltip says so. A click isn't used because it would also cast the spell. Or use `/bfg ignore <buff>`.
+- **Buff list** (`/bfg list`, Options button): the shared `ns.Filter` window over `BuffGlowData.filter`. Block mode (default): every watched buff glows except listed ones. Allow mode: only listed buffs glow. Candidates are the learned buffs. The old `BuffGlowData.ignored` set is moved into the block list on load. Untested in game: the window (ticks, remove button, add box, mode button).
 
 The glow is the game's own proc glow, drawn on a frame of BuffGlow's own, so the game's proc highlights on the same buttons are unaffected.
