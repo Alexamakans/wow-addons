@@ -32,11 +32,11 @@ local function chooseItem(ctx, slot)
     return slot.itemIDs[1]
 end
 
--- Cheapest known buy price among the slot's accepted items.
-local function buyUnit(ctx, slot)
+-- Cheapest known unit buy price, for buying amount, among the slot's accepted items.
+local function buyUnit(ctx, slot, amount)
     local best
     for _, id in ipairs(slot.itemIDs) do
-        local p = ctx.buy(id)
+        local p = ctx.buy(id, amount)
         if p and (not best or p < best) then best = p end
     end
     return best
@@ -70,7 +70,7 @@ local function buildRows(ctx, slots, mult, depth, path)
             end
         end
         if node.mode == "buy" then
-            node.unit = buyUnit(ctx, slot)
+            node.unit = buyUnit(ctx, slot, amount)
             node.cost = node.unit and node.unit * amount
         end
         rows[#rows + 1] = node
@@ -219,8 +219,8 @@ function Plan.Value(price, qmin, qmax)
 end
 
 -- Cost, value and profit per crafted item and for `crafts` crafts. costPerCraft is the plan's
--- cost, price the item's net sell price per item, after any AH cut (nil when unknown); a craft yields qmin–qmax, counted
--- at the average. Unknown parts are nil.
+-- cost, price the item's net sell price per item, after any AH cut (nil when unknown); a
+-- craft yields qmin–qmax, counted at the average. Unknown parts are nil.
 function Plan.Summary(costPerCraft, price, qmin, qmax, crafts)
     qmin = minYield(qmin)
     local yield = (qmin + math.max(qmin, qmax or qmin)) / 2

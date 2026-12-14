@@ -200,7 +200,7 @@ end
 
 -- input: queues (queue:All()), recipe(recipeID), ctxFor(ownerGuid) (a Plan ctx whose recipeFor
 -- returns the crafter GUID), holdings(itemID) (GlobalInventoryAPI.Holdings shape), usable(guid),
--- unit(itemID) -> copper|nil, costFor(itemID, n) -> copper|nil, available (may be nil),
+-- unit(itemID, n) -> copper|nil (per unit, buying n), costFor(itemID, n) -> copper|nil, available (may be nil),
 -- nameOf(guid). Returns { byChar = { [guid] = { entries, crafts, collect, requests, sends,
 -- buys, items, fromBags } } }; see the craft queue plan, Task 4, for each row's fields.
 function Needs.Compute(input)
@@ -219,13 +219,13 @@ function Needs.Compute(input)
                 row.available = available
                 -- The ladder may list fewer than needed: the rest at the unit price.
                 if type(available) == "number" and available < row.count then
-                    local u = input.unit(row.itemID)
+                    local u = input.unit(row.itemID, row.count)
                     row.cost = u and cost + (row.count - available) * u
                 else
                     row.cost = cost
                 end
             else
-                local unit = input.unit(row.itemID)
+                local unit = input.unit(row.itemID, row.count)
                 row.cost = unit and unit * row.count
             end
         end

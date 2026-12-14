@@ -116,4 +116,6 @@ While the auction house is open and there are things to buy, a "Craft Queue" pan
 - Recrafting, salvaging, guild, linked and NPC crafting, and the minimized window keep Blizzard's layout.
 - Settings from before the split are not carried over: AuctionValue's tooltip and price-source options and GlobalInventory's "(+x)" toggles start again at their defaults here and in AuctionTooltip.
 
-- Prices come from the shared `ns.Price`: reagents use `buySource` (`ns.Price.Buy`, one unit at a time; the bulk ladder cost still comes from AuctionValue's `CostFor`), crafted items use `sellSource`, `vendorWhenHigher` and `ahCut` (`ns.Price.Sell`). `Plan.Value` and `Plan.Summary` take the net per-item value and no longer apply the 5% cut themselves. Old `source`/`outputSource` settings are converted by `ns.MigrateSettings` in Core.lua (unknown values fall to the default). Untested in game: the new options and migration on a real saved profile.
+### Prices
+
+- Prices come from the shared `ns.Price`: reagents use `buySource` (`ns.Price.Buy`, passed the amount needed and returning the unit price for it; the bulk ladder cost still comes from AuctionValue's `CostFor`), crafted items use `sellSource`, `vendorWhenHigher` and `ahCut` (`ns.Price.Sell`). `Plan.Value` and `Plan.Summary` take the net per-item value and no longer apply the 5% cut themselves. Old `source`/`outputSource` settings are converted by `ns.MigrateSettings` in Core.lua (unknown values fall to the default). Untested in game: the new options and migration on a real saved profile.

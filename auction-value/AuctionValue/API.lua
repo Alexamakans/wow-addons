@@ -30,7 +30,7 @@ function API.Install()
         Price = function(k, source)
             local g = ns.Group()
             if not g or k == nil then return nil end
-            return ns.Price.Source(ns.db, g, key(k), source, ns.Now())
+            return ns.AHPrice.Source(ns.db, g, key(k), source, ns.Now())
         end,
 
         -- The latest scan's entry (a table), "none" (the scan missed it) or nil.
@@ -61,7 +61,7 @@ function API.Install()
         UnitCost = function(itemID, source)
             local g = ns.Group()
             if not g or itemID == nil then return nil end
-            return ns.Price.Unit(ns.db, g, tonumber(itemID), source, ns.Now())
+            return ns.AHPrice.Unit(ns.db, g, tonumber(itemID), source, ns.Now())
         end,
 
         -- Copper to buy the cheapest count units of the latest scan, and how many

@@ -691,5 +691,19 @@ test("needs: the shopping list merges my buys with others' per item", function()
     eq(ns.Needs.ShoppingList(result, B, soulbound)[1].cost, nil, "unpriced")
 end)
 
+test("plan: a listings buy price is for the amount needed", function()
+    local ns = load("Plan")
+    -- 2 listed at 10 each (cost 20), the rest at 100 (Now high): needing 4 costs more than 10 each.
+    AuctionValueAPI = {
+        CostFor = function(_, n) return math.min(n, 2) * 10, 2 end,
+        Price = function() return 100 end,
+    }
+    local ctx = ctxOf({}, {}, {})
+    ctx.buy = function(id, n) return ns.Price.Buy(id, "listings", n) end
+    local plan = ns.Plan.Build(ctx, { { itemIDs = { 5 }, qty = 4 } })
+    AuctionValueAPI = nil
+    eq(plan.rows[1].unit, (20 + 2 * 100) / 4)
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

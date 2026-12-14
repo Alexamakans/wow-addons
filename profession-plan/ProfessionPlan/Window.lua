@@ -134,11 +134,11 @@ local function addReagents(recipe, crafts, count)
     GameTooltip:AddLine(crafts and ("Reagents for %d crafts"):format(crafts) or "Reagents per craft")
     local n = crafts or 1
     for i = 1, #recipe.r, 2 do
-        local id, count = recipe.r[i], recipe.r[i + 1] * n
+        local id, amount = recipe.r[i], recipe.r[i + 1] * n
         local unit, via = cost:Unit(id)
         local source = via and "craft" or ns.Prices.ReagentSource(id)
-        GameTooltip:AddDoubleLine(("%d × %s"):format(count, itemName(id)),
-            (unit and money(unit * count) .. " " .. GREY .. "(" .. (source or "?") .. ")|r") or money(nil),
+        GameTooltip:AddDoubleLine(("%d × %s"):format(amount, itemName(id)),
+            (unit and money(unit * amount) .. " " .. GREY .. "(" .. (source or "?") .. ")|r") or money(nil),
             1, 1, 1, 1, 1, 1)
     end
     local value = cost:Value(recipe, count)
@@ -594,7 +594,7 @@ local function moneyRows()
             alts = not m.known and ns.Knowledge.Alts(m.recipe) or nil, where = wheres[m.recipe] }
     end
     frame.Summary:SetText(("%d recipes · profit per craft%s %s(?)|r"):format(#rows,
-        ns.settings.ahCut and " after the 5% AH cut" or "", GREY))
+        (ns.settings.ahCut and ns.settings.sellSource ~= "vendor") and " after the 5% AH cut" or "", GREY))
     return rows, #rows == 0 and "No recipe makes that much. Lower the minimum, or scan at the auction house." or nil
 end
 

@@ -3,7 +3,7 @@
 local _, ns = ...
 
 local Price = {}
-ns.Price = Price
+ns.AHPrice = Price
 
 -- source -> { "cur" or "week", field }. "High" is the quantity-weighted 75th percentile.
 local SOURCES = {

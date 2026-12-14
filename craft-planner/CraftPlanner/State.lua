@@ -24,8 +24,8 @@ local function holdings(itemID)
     return { { guid = myGuid(), bags = C_Item.GetItemCount(itemID) or 0, bank = 0, mail = 0 } }
 end
 
-local function unit(itemID)
-    return ns.Price.Buy(itemID, ns.settings.buySource, 1)
+local function unit(itemID, n)
+    return ns.Price.Buy(itemID, ns.settings.buySource, n)
 end
 
 local function costFor(itemID, n)

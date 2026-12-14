@@ -836,7 +836,7 @@ function Price.Buy(item, source, n)
     if not a then return nil end
     local ok, vendor = true, nil
     if type(a.VendorBuy) == "function" then ok, vendor = pcall(a.VendorBuy, item) end
-    vendor = ok and vendor or nil
+    vendor = ok and copper(vendor) or nil
     local ah = ahGetter(item)
     if source ~= "listings" then return Price.PickBuy(source, vendor, ah) end
     n = math.max(1, math.ceil(n or 1))

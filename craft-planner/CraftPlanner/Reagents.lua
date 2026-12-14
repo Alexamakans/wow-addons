@@ -135,7 +135,7 @@ end
 
 local function ctx(output)
     return {
-        buy = function(id) return ns.Price.Buy(id, ns.settings.buySource, 1) end,
+        buy = function(id, n) return ns.Price.Buy(id, ns.settings.buySource, n) end,
         costFor = function(id, n) return AuctionValueAPI and AuctionValueAPI.CostFor and AuctionValueAPI.CostFor(id, n) end,
         have = function(id) return C_Item.GetItemCount(id) end,
         recipeFor = function(id) return ns.recipes:For(id, ns.Group(), UnitGUID("player")) end,
