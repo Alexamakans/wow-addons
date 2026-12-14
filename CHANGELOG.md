@@ -4,15 +4,32 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
-## Unreleased
+## Version 16 (2026-12-14)
 
-- **KillOnSight**: one list per ruleset and faction. Your old list goes to the first character you log in with; `/kos import-old` copies it to another. Battle.net friends on the other faction no longer swap lists with you. Works alongside friends still on older versions.
+New controls are listed under **New controls** in each addon's entry.
+
+- **LootTracker** (new): keeps every loot window you open, per mob, chest, herb, fishing spot or container, with item counts, drop chances and value (vendor or AuctionValue prices). Filter by item type (the auction house's own categories, every one listed, plus Other for items it has none for), quality, source kind and money, and weigh any auction price against the vendor price.
+  - **New controls**:
+    - `/lt` opens the window. Search by source or item in its search box.
+    - Filter menus for item type, quality, source kind and money, and a price-source menu, in the window.
+    - **Right-click a source** to forget it.
+    - **Right-click an item** to remove it from that source's drops.
+- **BuffGlow**: a buff list. Untick buffs that shouldn't glow, or switch to glowing only for the ones you pick. Buffs you ignored before carry over.
+  - **New controls**:
+    - `/bfg list`, or the **Buff list** button in Options, opens the list.
+    - In the list: a **Glow** tick per buff, a name box with an **Add** button (Enter works too; a pasted spell link is fine), a **Remove** button per name, and a button switching between "all except unticked" and "only ticked".
+- **RankCheck**: a spell list. Leave spells unchecked, or check only the ones you pick.
+  - **New controls**:
+    - `/rankcheck spells`, or the button in Options, opens the list. It works like BuffGlow's (tick, Add, Remove, mode button).
+- **FlightETA**: flight masters on the world map's continent and zone maps. Undiscovered ones show greyed out when "Show undiscovered flight masters" is on. Druids also see Nighthaven's druid-only flight masters, in orange. Stops the game lists with no flight master to discover (the Eastern Plaguelands towers, and Nighthaven for non-druids) are left out.
+  - **New controls**:
+    - **Show flight masters on the world map** option (on by default).
+    - **Hover a pin** for its name, and whether it's undiscovered or druid-only.
+- **KillOnSight**: one list per ruleset and faction. Your old list goes to the first character you log in with. Battle.net friends on the other faction no longer swap lists with you. Works alongside friends still on older versions.
+  - **New controls**:
+    - `/kos import-old` copies the old list to another character.
 - **PvPLog**: kills, deaths and assists, and the log window, are per ruleset and faction. Past fights are sorted into theirs automatically.
 - **Notes**: same-named characters on different rulesets no longer share a character note. Existing notes carry over.
-
-- **BuffGlow**: a buff list (`/bfg list` or the Options button): untick buffs that shouldn't glow, or switch to glowing only for the ones you pick. Ignored buffs carry over.
-- **RankCheck**: a spell list (`/rankcheck spells` or the Options button) to leave spells unchecked, or check only the ones you pick.
-- **LootTracker** (new): keeps every loot window you open, per mob, chest, herb, fishing spot or container, with item counts, drop chances and value (vendor or AuctionValue prices). `/lt` opens it; search by source or item. Filter by item type (the auction house's own categories, every one listed, plus Other for items it has none for), quality, source kind and money; pick the price source from the window, and weigh any auction price against the vendor price. Right-click a source to forget it, or an item to remove it from that source's drops.
 
 ## Version 15 (2026-12-13)
 
