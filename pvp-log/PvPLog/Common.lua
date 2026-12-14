@@ -634,6 +634,7 @@ end
 ns.On("ADDON_LOADED", function(name)
     if name ~= ADDON then return end
     local global = ADDON .. "Settings"
+    if _G[global] and ns.MigrateSettings then ns.MigrateSettings(_G[global]) end
     _G[global] = ns.MergeSettings(_G[global] or {}, ns.DEFAULTS or {})
     ns.settings = _G[global]
     for _, fn in ipairs(onLoaded) do fn() end

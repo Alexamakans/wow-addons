@@ -518,6 +518,23 @@ test("settings: defaults filled in, old settings dropped, then OnLoaded in order
     eq(ns.settings.a, true); eq(ns.settings.gone, nil)
 end)
 
+test("settings: MigrateSettings sees old keys before the merge", function()
+    local ns, env, fire = common("Demo", { new = "d" })
+    env.DemoSettings = { old = "x" }
+    ns.MigrateSettings = function(saved) saved.new = saved.old end
+    fire("ADDON_LOADED", "Demo")
+    eq(ns.settings.new, "x")
+    eq(ns.settings.old, nil)
+end)
+
+test("settings: MigrateSettings isn't called without saved settings", function()
+    local ns, env, fire = common("Demo", { new = "d" })
+    eq(env.DemoSettings, nil, "no saved settings")
+    ns.MigrateSettings = function() error("called without saved settings") end
+    fire("ADDON_LOADED", "Demo")
+    eq(ns.settings.new, "d")
+end)
+
 test("chat: prefix in the addon's colour, debug only when on", function()
     local ns, _, fire, printed = common("Demo", { debug = false })
     ns.COLOR = "ff0000"
