@@ -27,8 +27,10 @@ ROBE, CHEST = 20, 5
 SKIP_CLASSES = {18}
 # Must match ItemFilter.lua's MATERIAL_SLOTS.
 MATERIAL_SLOTS = {1, 3, 5, 6, 7, 8, 9, 10}
-# One-handed, two-handed, ranged, other.
-WEAPON_ORDER = [0, 4, 7, 15, 13, 19, 1, 5, 8, 6, 10, 17, 2, 18, 3, 16, 20, 14]
+# Weapon groups 1 one-handed, 2 two-handed, 3 ranged, 4 miscellaneous, as Forever's AH.
+# Must match ItemFilter.lua's WEAPON_GROUP.
+WEAPON_GROUPS = [(1, [0, 4, 7, 15, 13, 19]), (2, [1, 5, 8, 6, 10, 17]), (3, [2, 18, 3, 16]),
+                 (4, [20, 14])]
 ARMOR_SLOTS = [1, 2, 3, 16, 5, 4, 19, 9, 10, 6, 7, 8, 11, 12, 14, 23, 28, 17, 0]
 ARMOR_MATERIALS = [1, 2, 3, 4, 5, 0]
 CLASS_ORDER = [0, 1, 11, 7, 6, 9, 5, 3, 8, 12, 13, 15]
@@ -62,8 +64,13 @@ def main(directory):
         return {k[1] for k, n in counter.items() if k[0] == first and n >= MIN_ITEMS}
 
     nodes = ["equip", "equip/c2"]
-    for s in ordered(kept(subs, WEAPON), WEAPON_ORDER, "weapon subclasses"):
-        nodes.append("equip/c2/s%d" % s)
+    weapons = kept(subs, WEAPON)
+    ordered(weapons, [s for _, ss in WEAPON_GROUPS for s in ss], "weapon subclasses")
+    for g, ss in WEAPON_GROUPS:
+        found = [s for s in ss if s in weapons]
+        if found:
+            nodes.append("equip/c2/g%d" % g)
+            nodes += ["equip/c2/g%d/s%d" % (g, s) for s in found]
     nodes.append("equip/c4")
     slots = {inv for (inv, _), n in armor.items() if n >= MIN_ITEMS}
     for inv in ordered(slots, ARMOR_SLOTS, "armor slots"):

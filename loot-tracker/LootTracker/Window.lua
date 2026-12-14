@@ -75,14 +75,23 @@ local function itemInfo(itemKey)
     return info
 end
 
+-- Weapon group labels: the AH's own strings (used by Forever's Camelot AH), English if absent.
+local WEAPON_GROUPS = {
+    AUCTION_SUBCATEGORY_ONE_HANDED or "One-Handed",
+    AUCTION_SUBCATEGORY_TWO_HANDED or "Two-Handed",
+    AUCTION_SUBCATEGORY_RANGED or "Ranged",
+    AUCTION_SUBCATEGORY_MISCELLANEOUS or "Miscellaneous",
+}
+
 -- A tree node's label: "equip/c4/t1/s2" is Armor > Head > Leather; names from the client.
 local function nodeName(node)
     if node == "equip" then return "Equippable" end
     local class = tonumber(node:match("c(%d+)"))
-    local last, id = node:match("([tsc])(%d+)$")
+    local last, id = node:match("([tscg])(%d+)$")
     id = tonumber(id)
     local name
-    if last == "c" then name = C_Item.GetItemClassInfo(id)
+    if last == "g" then name = WEAPON_GROUPS[id]
+    elseif last == "c" then name = C_Item.GetItemClassInfo(id)
     elseif last == "t" then name = C_Item.GetItemInventorySlotInfo(id)
     else name = C_Item.GetItemSubClassInfo(class, id) end
     if (not name or name == "") and last == "t" and id == 0 then name = "Other" end

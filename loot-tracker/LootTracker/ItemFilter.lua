@@ -1,6 +1,6 @@
 -- Loot filters, pure Lua. Items sit in a tree like the auction house's categories:
 --   equip                       Equippable
---   equip/c2/s<sub>             Weapon > axe, sword, bow...
+--   equip/c2/g<group>/s<sub>    Weapon > One-Handed > axe, sword... (groups as the AH's)
 --   equip/c4/t<slot>/s<sub>     Armor > Head > Cloth, Leather...
 --   equip/c4/t<slot>            Armor > Neck, Finger, Cloak... (no material level)
 --   c<class>/s<sub>             everything else: Trade Goods > Cloth, Quest...
@@ -18,11 +18,32 @@ local WEAPON, ARMOR = 2, 4
 local MATERIAL_SLOTS = { [1] = true, [3] = true, [5] = true, [6] = true, [7] = true,
     [8] = true, [9] = true, [10] = true }
 local ROBE, CHEST = 20, 5
+-- Weapon subclass -> group, as Forever's AH (Blizzard_AuctionHouseUI/Camelot): 1 one-handed,
+-- 2 two-handed, 3 ranged, 4 miscellaneous. scripts/gen-item-tree.py has the same groups.
+local WEAPON_GROUP = { [0] = 1, [4] = 1, [7] = 1, [15] = 1, [13] = 1, [19] = 1,
+    [1] = 2, [5] = 2, [8] = 2, [6] = 2, [10] = 2, [17] = 2,
+    [2] = 3, [18] = 3, [3] = 3, [16] = 3, [20] = 4, [14] = 4 }
+ItemFilter.WEAPON_GROUP = WEAPON_GROUP
+
+local function weaponNode(sub)
+    return "equip/c2/g" .. (WEAPON_GROUP[sub] or 4), "equip/c2/g" .. (WEAPON_GROUP[sub] or 4) .. "/s" .. sub
+end
 
 function ItemFilter.New(data)
     data.hidden = data.hidden or {}
     data.quality = data.quality or {}
     data.kinds = data.kinds or {}
+    -- Weapon rules saved before the one-/two-handed level move under their group.
+    local moved = {}
+    for node, rule in pairs(data.hidden) do
+        local sub = tonumber(node:match("^equip/c2/s(%d+)$"))
+        if sub then moved[node] = rule end
+    end
+    for node, rule in pairs(moved) do
+        data.hidden[node] = nil
+        local _, leaf = weaponNode(tonumber(node:match("(%d+)$")))
+        data.hidden[leaf] = rule
+    end
     return data
 end
 
@@ -32,7 +53,8 @@ function ItemFilter.Path(classID, subclassID, invType)
     if not classID then return nil end
     subclassID = subclassID or 0
     if classID == WEAPON then
-        return { "equip", "equip/c2", "equip/c2/s" .. subclassID }
+        local group, leaf = weaponNode(subclassID)
+        return { "equip", "equip/c2", group, leaf }
     elseif classID == ARMOR then
         local slot = invType == ROBE and CHEST or (invType or 0)
         local t = "equip/c4/t" .. slot

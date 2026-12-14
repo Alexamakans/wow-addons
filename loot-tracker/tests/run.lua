@@ -86,7 +86,9 @@ test("item paths follow the auction house tree", function()
     local p = IF.Path(4, 2, 20) -- leather robe files under Chest
     eq(table.concat(p, " "), "equip equip/c4 equip/c4/t5 equip/c4/t5/s2")
     eq(table.concat(IF.Path(4, 0, 11), " "), "equip equip/c4 equip/c4/t11", "rings have no material")
-    eq(table.concat(IF.Path(2, 7), " "), "equip equip/c2 equip/c2/s7")
+    eq(table.concat(IF.Path(2, 7), " "), "equip equip/c2 equip/c2/g1 equip/c2/g1/s7")
+    eq(IF.Path(2, 2)[3], "equip/c2/g3", "bows are ranged")
+    eq(IF.Path(2, 99)[3], "equip/c2/g4", "an unknown weapon is miscellaneous")
     eq(table.concat(IF.Path(7, 5), " "), "c7 c7/s5")
     eq(IF.Path(nil), nil)
 end)
@@ -160,12 +162,26 @@ test("the filter tree lists every category, looted or not", function()
             for _, n in ipairs(path) do ok = ok or n == node end
             eq(ok, true, "reachable: " .. node)
         end
+        local wsub = node:match("^equip/c2/g%d+/s(%d+)$")
+        if wsub then
+            local path = IF.Path(2, tonumber(wsub))
+            eq(path[#path], node, "weapon group matches ItemFilter: " .. node)
+        end
         local t, sub = node:match("^equip/c4/t(%d+)/s(%d+)$")
         if t then
             local path = IF.Path(4, tonumber(sub), tonumber(t))
             eq(path[#path], node, "material slot matches ItemFilter: " .. node)
         end
     end
+end)
+
+test("weapon rules saved before the hand groups move under them", function()
+    local f = IF.New({ hidden = { ["equip/c2/s7"] = true, ["equip/c2/s2"] = false, ["equip/c4"] = true } })
+    eq(f.hidden["equip/c2/s7"], nil, "old path gone")
+    eq(f.hidden["equip/c2/g1/s7"], true, "one-handed sword")
+    eq(f.hidden["equip/c2/g3/s2"], false, "ranged bow")
+    eq(f.hidden["equip/c4"], true, "other rules kept")
+    eq(IF.Shows(f, IF.Path(2, 7)[4]), false, "still hidden")
 end)
 
 test("price sources", function()
