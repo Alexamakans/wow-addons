@@ -12,6 +12,7 @@ end
 -- Loads the named modules (files under AuctionValue/) into a fresh ns.
 local function loadModules(...)
     local ns = {}
+    CreateFrame = CreateFrame or function() return { RegisterEvent = function() end, SetScript = function() end } end
     for _, file in ipairs({ ... }) do
         assert(loadfile("AuctionValue/" .. file .. ".lua"))("AuctionValue", ns)
     end
@@ -22,7 +23,7 @@ local DAY = 86400
 local NOW = 5 * DAY + 200
 
 test("key: link with and without suffix", function()
-    local K = loadModules("Key").Key
+    local K = loadModules("Common", "Key").Key
     eq(K.FromLink("|cff1eff00|Hitem:15215::::::588:123:60|h[x]|h|r"), "15215:588")
     eq(K.FromLink("item:2589::::::::"), "2589")
     eq(K.FromLink("not a link"), nil)

@@ -4,6 +4,10 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
+## Unreleased
+
+- **LootTracker** (new): keeps every loot window you open, per mob, chest, herb, fishing spot or container, with item counts, drop chances and value (vendor or AuctionValue prices). `/lt` opens it; search by source or item.
+
 ## Version 15 (2026-12-13)
 
 - **PvPLog** (new): keeps a log of your world PvP fights. Hover an enemy player to see your kills, deaths and assists against them and when you last fought; `/pvplog` opens the log. Nothing is recorded inside instances.

@@ -322,6 +322,30 @@ function ns.FuzzyScore(query, name)
     return SUBSEQUENCE + 0.5 / (pos - first + 1)
 end
 
+-- Item keys -------------------------------------------------------------------
+
+-- "<itemID>", or "<itemID>:<suffix>" for random-suffix items, so "of the Eagle" and
+-- "of the Bear" variants stay apart (AuctionValue prices by these keys).
+function ns.ItemKey(itemID, suffix)
+    if suffix and suffix ~= 0 then return itemID .. ":" .. suffix end
+    return tostring(itemID)
+end
+
+-- The item key of a link or item string: item:<id>:<enchant>:<g1>:<g2>:<g3>:<g4>:<suffix>;
+-- empty fields count as 0. nil for anything else.
+function ns.ItemKeyFromLink(link)
+    if type(link) ~= "string" then return nil end
+    local body = link:match("item:([%-%d:]*)")
+    if not body or body == "" then return nil end
+    local fields = {}
+    for field in (body .. ":"):gmatch("([^:]*):") do
+        fields[#fields + 1] = tonumber(field) or 0
+    end
+    local id = fields[1]
+    if not id or id == 0 then return nil end
+    return ns.ItemKey(id, fields[7] or 0)
+end
+
 -- Chat ------------------------------------------------------------------------
 
 function ns.Print(msg)

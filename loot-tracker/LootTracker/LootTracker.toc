@@ -1,0 +1,17 @@
+## Interface: 16001
+## Title: LootTracker
+## Notes: Keeps every loot you open: per mob, chest, herb or fishing spot, with item counts, drop chances and value. /lt
+## Author: Alexamakans
+## Version: 0.1.0
+## OptionalDeps: AuctionValue
+## SavedVariables: LootTrackerSettings, LootTrackerDB
+
+Common.lua
+Core.lua
+Store.lua
+Source.lua
+Price.lua
+Loot.lua
+Window.lua
+Options.lua
+Commands.lua
