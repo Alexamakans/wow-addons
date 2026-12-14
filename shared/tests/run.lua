@@ -570,6 +570,86 @@ test("options: setting types follow the defaults, callbacks fire", function()
     eq(settings.opened, "Demo")
 end)
 
+local function priceAH(t) return function(f) return t[f] end end
+
+test("price: PickSell", function()
+    local P = common("Demo", {}).Price
+    local ah = priceAH({ curMed = 100, weekLow = 80 })
+    local a, b = P.PickSell("curMed", false, false, nil, ah); eq(a, 100); eq(b, "ah")
+    eq((P.PickSell("curMed", false, true, nil, ah)), 95)
+    eq((P.PickSell("weekMed", false, false, nil, ah)), 100, "7d falls back to now")
+    eq((P.PickSell("weekLow", false, false, nil, ah)), 80)
+    a, b = P.PickSell("curHigh", false, true, 30, ah); eq(a, 30); eq(b, "vendor")
+    a, b = P.PickSell("curMed", true, true, 96, ah); eq(a, 96); eq(b, "vendor")
+    a, b = P.PickSell("curMed", true, true, 95, ah); eq(a, 95); eq(b, "ah", "a tie stays AH")
+    a, b = P.PickSell("vendor", true, true, 30, ah); eq(a, 30); eq(b, "vendor")
+    a, b = P.PickSell("curMed", true, true, 0, ah); eq(a, 95); eq(b, "ah")
+    eq(P.PickSell("curHigh", true, true, nil, ah), nil)
+    a, b = P.PickSell("curMed", true, true, 50, nil); eq(a, 50); eq(b, "vendor")
+    eq(P.PickSell("vendor", true, true, 0, ah), nil)
+end)
+
+test("price: PickBuy", function()
+    local P = common("Demo", {}).Price
+    local ah = priceAH({ curMed = 100, weekLow = 80 })
+    eq(P.PickBuy("curMed", nil, ah), 100)
+    eq(P.PickBuy("curMed", 60, ah), 60)
+    eq(P.PickBuy("weekMed", nil, ah), 100)
+    eq(P.PickBuy("curHigh", 60, ah), 60)
+    eq(P.PickBuy("curHigh", nil, ah), nil)
+end)
+
+test("price: ListingUnit", function()
+    local P = common("Demo", {}).Price
+    local function near(got, want) if math.abs(got - want) > 1e-9 then error("expected " .. want .. ", got " .. tostring(got), 2) end end
+    near(P.ListingUnit(10, 150, 40, 30, nil), 15)
+    near(P.ListingUnit(10, 40, 4, 30, nil), (40 + 6 * 30) / 10)
+    near(P.ListingUnit(10, 40, 4, nil, nil), 10)
+    near(P.ListingUnit(10, 150, 40, 30, 12), 12)
+    near(P.ListingUnit(5, nil, nil, 30, nil), 30)
+    eq(P.ListingUnit(5, nil, nil, nil, nil), nil)
+end)
+
+test("price: Sell and Buy read AuctionValueAPI", function()
+    local ns, env = common("Demo", {})
+    local P = ns.Price
+    env.AuctionValueAPI = {
+        Price = function(_, f) return ({ curMed = 100, curHigh = 40 })[f] end,
+        VendorBuy = function() return 55 end,
+        CostFor = function(_, n) return 120, 4 end,
+    }
+    local settings = { sellSource = "curMed", vendorWhenHigher = true, ahCut = true }
+    eq((P.Sell(5, settings, 10)), 95)
+    eq(P.Buy(5, "listings", 3), P.ListingUnit(3, 120, 4, 40, 55))
+    env.AuctionValueAPI = nil
+    local v, w = P.Sell(5, settings, 10); eq(v, 10); eq(w, "vendor")
+    eq(P.Buy(5, "curMed"), nil)
+end)
+
+test("price: Valid", function()
+    local P = common("Demo", {}).Price
+    eq(P.Valid(P.SELL_SOURCES, "curMed"), true)
+    eq(P.Valid(P.SELL_SOURCES, "listings"), false)
+    eq(P.Valid(P.BUY_SOURCES, "listings"), true)
+    eq(P.Valid(P.BUY_SOURCES, nil), false)
+end)
+
+test("price: options add the shared controls", function()
+    local ns, _, fire, _, settings = common("Demo",
+        { sellSource = "curMed", vendorWhenHigher = true, ahCut = true, buySource = "curHigh" })
+    ns.OnLoaded(function()
+        ns.Options:Begin()
+        ns.Price.SellOptions(ns.Options)
+        ns.Price.BuyOptions(ns.Options)
+        ns.Options:End()
+    end)
+    fire("ADDON_LOADED", "Demo")
+    eq(settings.sellSource.varType, "string")
+    eq(settings.vendorWhenHigher.varType, "boolean")
+    eq(settings.ahCut.varType, "boolean")
+    eq(settings.buySource.varType, "string")
+end)
+
 test("options: dropdown choices can be a function, read each time the list opens", function()
     local ns, _, fire, _, settings = common("Demo", { who = "" })
     local names = { { "", "(none)" } }

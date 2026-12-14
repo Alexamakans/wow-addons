@@ -710,6 +710,168 @@ function Options:Open()
     if self.category then Settings.OpenToCategory(self.category:GetID()) end
 end
 
+-- Prices -----------------------------------------------------------------------
+
+-- How addons value items: what one sells for, what one costs to buy. Auction prices
+-- come from AuctionValue's global AuctionValueAPI when that addon is loaded; without
+-- it only vendor prices exist. A "missing" price is nil or not a number; a vendor
+-- price of 0 (unsellable) counts as missing too.
+local Price = {}
+ns.Price = Price
+
+Price.SELL_SOURCES = {
+    { "vendor", "Vendor" },
+    { "curLow", "Now low" }, { "curMed", "Now median" }, { "curHigh", "Now high" },
+    { "weekLow", "7d low" }, { "weekMed", "7d median" }, { "weekHigh", "7d high" },
+}
+Price.BUY_SOURCES = {
+    { "listings", "Listings" },
+    { "curLow", "Now low" }, { "curMed", "Now median" }, { "curHigh", "Now high" },
+    { "weekLow", "7d low" }, { "weekMed", "7d median" }, { "weekHigh", "7d high" },
+}
+Price.AH_CUT = 0.95
+
+local WEEK_FALLBACK = { weekLow = "curLow", weekMed = "curMed", weekHigh = "curHigh" }
+local LISTING_REST = "curHigh" -- what units beyond the listed ones cost
+
+local function number(v) return type(v) == "number" and v or nil end
+local function copper(v) return type(v) == "number" and v > 0 and v or nil end
+
+-- The AH price for a field (ah(field) -> copper or nil); a 7-day field with no price
+-- falls back to the same field now.
+local function ahPrice(ah, field)
+    if not ah then return nil end
+    local v = number(ah(field))
+    if v == nil and WEEK_FALLBACK[field] then v = number(ah(WEEK_FALLBACK[field])) end
+    return v
+end
+
+-- Pure. Copper and "vendor" | "ah" for selling one item, or nil. vendor: what a
+-- merchant pays; ah(field): AH price. A source with no AH price uses the vendor price.
+-- With vendorWhenHigher the vendor wins when it beats the (cut) AH price; a tie is AH.
+function Price.PickSell(source, vendorWhenHigher, ahCut, vendor, ah)
+    vendor = copper(vendor)
+    if source == "vendor" then
+        if vendor then return vendor, "vendor" end
+        return nil
+    end
+    local a = ahPrice(ah, source)
+    if not a then
+        if vendor then return vendor, "vendor" end
+        return nil
+    end
+    if ahCut then a = math.floor(a * Price.AH_CUT) end
+    if vendorWhenHigher and vendor and vendor > a then return vendor, "vendor" end
+    return a, "ah"
+end
+
+-- Pure. Copper to buy one item at an AH source (not "listings"), the vendor price
+-- when that is cheaper, or nil.
+function Price.PickBuy(source, vendor, ah)
+    vendor = copper(vendor)
+    local a = ahPrice(ah, source)
+    if a and vendor and vendor < a then return vendor end
+    return a or vendor
+end
+
+-- Copper per unit for buying n from the listings: `cost` buys the cheapest `available`
+-- (the ladder walk, nil without a ladder), what is short costs `rest` each, and a vendor
+-- price below that is used instead. nil when nothing prices it. Pure.
+function Price.ListingUnit(n, cost, available, rest, vendor)
+    local unit
+    if type(cost) == "number" and type(available) == "number" and available > 0 then
+        local short = math.max(0, n - available)
+        local extra = rest or cost / available
+        unit = (cost + short * extra) / math.max(n, 1)
+    else
+        unit = rest
+    end
+    if vendor and (not unit or vendor < unit) then unit = vendor end
+    return unit
+end
+
+local function itemID(item)
+    return tonumber(tostring(item):match("^(%d+)"))
+end
+
+local function api()
+    return type(AuctionValueAPI) == "table" and AuctionValueAPI or nil
+end
+
+local function ahGetter(item)
+    local a = api()
+    if not a or type(a.Price) ~= "function" then return nil end
+    return function(field)
+        local ok, v = pcall(a.Price, item, field)
+        return ok and v or nil
+    end
+end
+
+local vendorSell = {}
+
+-- What a merchant pays for an item id (copper), nil when unknown or 0. Known prices
+-- are cached for the session.
+function Price.VendorSell(id)
+    if vendorSell[id] then return vendorSell[id] end
+    local ok, price = pcall(function() return select(11, C_Item.GetItemInfo(id)) end)
+    price = ok and copper(price) or nil
+    vendorSell[id] = price
+    return price
+end
+
+-- What one item sells for under settings (sellSource, vendorWhenHigher, ahCut):
+-- copper and "vendor" | "ah", or nil. vendor overrides the merchant price lookup.
+function Price.Sell(item, settings, vendor)
+    if vendor == nil then
+        local id = itemID(item)
+        vendor = id and Price.VendorSell(id) or nil
+    end
+    return Price.PickSell(settings.sellSource, settings.vendorWhenHigher, settings.ahCut, vendor, ahGetter(item))
+end
+
+-- Copper per unit for buying n (default 1) of an item from a BUY_SOURCES value, or nil.
+-- Needs AuctionValueAPI.
+function Price.Buy(item, source, n)
+    local a = api()
+    if not a then return nil end
+    local ok, vendor = true, nil
+    if type(a.VendorBuy) == "function" then ok, vendor = pcall(a.VendorBuy, item) end
+    vendor = ok and vendor or nil
+    local ah = ahGetter(item)
+    if source ~= "listings" then return Price.PickBuy(source, vendor, ah) end
+    n = math.max(1, math.ceil(n or 1))
+    local cost, available
+    if type(a.CostFor) == "function" then
+        local okc, c, av = pcall(a.CostFor, item, n)
+        if okc then cost, available = c, av end
+    end
+    return Price.ListingUnit(n, cost, available, ah and number(ah(LISTING_REST)), vendor)
+end
+
+-- Whether value is one of the { value, label } choices in list.
+function Price.Valid(list, value)
+    for _, c in ipairs(list) do
+        if c[1] == value then return true end
+    end
+    return false
+end
+
+-- The sell settings (needs sellSource, vendorWhenHigher, ahCut in ns.DEFAULTS).
+function Price.SellOptions(o, onChange)
+    o:Dropdown("sellSource", "Sell price", Price.SELL_SOURCES,
+        "What an item is worth when you sell it. Now: the latest scan. 7d: the 7-day average; without one, the same price now. High is what three quarters of the listed quantity sells at or below.", onChange)
+    o:Checkbox("vendorWhenHigher", "Use vendor when higher",
+        "Use what a merchant pays when that is more than the auction price.", onChange)
+    o:Checkbox("ahCut", "Take off the AH cut",
+        "Count auction prices after the auction house's 5% cut.", onChange)
+end
+
+-- The buy setting (needs buySource in ns.DEFAULTS).
+function Price.BuyOptions(o, onChange)
+    o:Dropdown("buySource", "Buy price", Price.BUY_SOURCES,
+        "What buying an item costs (a vendor price is used when cheaper). Listings: buying the amount needed from the latest scan's listings, cheapest first; more than are listed cost Now high. Listings needs AuctionValue's Keep price ladders; without it everything costs Now high.", onChange)
+end
+
 -- Allow/block lists --------------------------------------------------------------
 
 -- A saved list of names (spells, buffs, items: anything with a name) that an addon
