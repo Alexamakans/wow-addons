@@ -95,15 +95,17 @@ local function addLines(tooltip)
         add(tooltip, "AH 7d", triple(week.l, week.m, week.h) .. GREY .. "  (" .. week.n .. "d)|r")
     end
 
-    -- Value at the 7-day median (the current one without it): "1s 45c", or for a stack
-    -- "AH value ×20   29s (1s 45c each)".
-    local med = api.Price(key, "weekMed") or api.Price(key, "curMed")
-    if med then
+    -- Value of one item under the shared sell options: "1s 45c", or for a stack
+    -- "Value ×20   29s (1s 45c each)". "(vendor)" when a merchant's price is used.
+    local value, from = ns.Price.Sell(key, ns.settings)
+    if value then
+        local tag = from == "vendor" and (GREY .. "  (vendor)|r") or ""
         local count = stackCount(tooltip.processingInfo)
         if count and count > 1 then
-            add(tooltip, "AH value \195\151" .. count, money(med * count) .. GREY .. "  (" .. money(med) .. " each)|r")
+            add(tooltip, "Value \195\151" .. count,
+                money(value * count) .. GREY .. "  (" .. money(value) .. " each)|r" .. tag)
         else
-            add(tooltip, "AH value", money(med))
+            add(tooltip, "Value", money(value) .. tag)
         end
     end
 end

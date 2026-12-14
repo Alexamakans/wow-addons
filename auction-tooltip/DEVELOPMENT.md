@@ -16,6 +16,6 @@ The addon that adds auction house prices to item tooltips. It needs the **Auctio
 
 - **AH now**: the latest scan's low / median / high unit price, with how old the scan is and the quantity seen. If the latest full scan did not see the item it says `none listed` and the scan's age.
 - **AH 7d**: the same three figures averaged over the days with data in the last seven, with the number of days.
-- **AH value**: one item's value at the 7-day median (the current median if there is no 7-day figure). For a stack of more than one in your bags or bank it reads **AH value ×N** with the stack's value, then the per-item value in grey: `29s (1s 45c each)`.
+- **Value**: one item's value from `ns.Price.Sell(key, ns.settings)`, using the shared sell options (`sellSource` default `weekMed`, `vendorWhenHigher`, `ahCut`; `ns.Price.SellOptions` in the options window). For a stack of more than one in your bags or bank it reads **Value ×N** with the stack's value, then the per-item value in grey: `29s (1s 45c each)`. `  (vendor)` in grey is appended when the vendor price was used. Items never seen at the AH still get no lines.
 
 A `?` means there is no value for that figure. Items with no auction data get no lines.
