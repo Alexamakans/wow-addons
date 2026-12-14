@@ -3,7 +3,20 @@
 local _, ns = ...
 ns.COLOR = "ffd23f"
 
-ns.DEFAULTS = { prices = true, reagentExtra = true, recipeExtra = true, source = "curHigh", outputSource = "curLow", display = "tree", tracker = true }
+ns.DEFAULTS = { prices = true, reagentExtra = true, recipeExtra = true, buySource = "curHigh", sellSource = "curLow", vendorWhenHigher = true, ahCut = true, display = "tree", tracker = true }
+
+-- Settings from before the shared prices: source (reagents) and outputSource (crafted item).
+-- An unknown value is cleared, so the default applies.
+function ns.MigrateSettings(saved)
+    if saved.source ~= nil then
+        saved.buySource = ns.Price.Valid(ns.Price.BUY_SOURCES, saved.source) and saved.source or nil
+        saved.source = nil
+    end
+    if saved.outputSource ~= nil then
+        saved.sellSource = ns.Price.Valid(ns.Price.SELL_SOURCES, saved.outputSource) and saved.outputSource or nil
+        saved.outputSource = nil
+    end
+end
 
 ns.Now = time
 

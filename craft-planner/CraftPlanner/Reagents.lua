@@ -135,7 +135,7 @@ end
 
 local function ctx(output)
     return {
-        buy = function(id) return AuctionValueAPI and AuctionValueAPI.UnitCost(id, ns.settings.source) end,
+        buy = function(id) return ns.Price.Buy(id, ns.settings.buySource, 1) end,
         costFor = function(id, n) return AuctionValueAPI and AuctionValueAPI.CostFor and AuctionValueAPI.CostFor(id, n) end,
         have = function(id) return C_Item.GetItemCount(id) end,
         recipeFor = function(id) return ns.recipes:For(id, ns.Group(), UnitGUID("player")) end,
@@ -530,7 +530,7 @@ local function totalsTooltip(self)
     GameTooltip:SetText("Crafting totals")
     GameTooltip:AddLine("Per item: for one crafted item. A recipe that makes several counts at its average.", 1, 1, 1, true)
     GameTooltip:AddLine("Total: for the crafts in the amount box.", 1, 1, 1, true)
-    GameTooltip:AddLine("Value is the auction price after the 5% cut. To buy is the cost left after the reagents in your bags.", 1, 1, 1, true)
+    GameTooltip:AddLine("Value is the sell price you chose in the options (by default after the 5% auction cut). To buy is the cost left after the reagents in your bags.", 1, 1, 1, true)
     GameTooltip:AddLine("? means an auction price is missing.", 0.5, 0.5, 0.5, true)
     GameTooltip:Show()
 end
@@ -585,8 +585,7 @@ end
 
 local function drawTotals(form, width, plan, c, schematic)
     local n = Reagents.Crafts()
-    local price = AuctionValueAPI and schematic.outputItemID
-        and AuctionValueAPI.Price(schematic.outputItemID, ns.settings.outputSource)
+    local price = schematic.outputItemID and ns.Price.Sell(schematic.outputItemID, ns.settings)
     local sum = ns.Plan.Summary(plan.cost, price, schematic.quantityMin or 1,
         schematic.quantityMax or schematic.quantityMin or 1, n)
     local toBuy = ns.Plan.ToBuy(c, plan, n)

@@ -152,7 +152,21 @@ test("plan: to-buy uses bags first and whole crafts", function()
     eq(ns.Plan.ToBuy(ctx, plan, 3), 150)
     eq(ns.Plan.CraftsNeeded(6, 3, 2), 2)
     eq(ns.Plan.CraftsNeeded(4, 9, 1), 1)
-    eq(ns.Plan.Value(100, 1, 3), 190)
+    eq(ns.Plan.Value(100, 1, 3), 200)
+end)
+
+test("settings: old price keys migrate to the shared ones", function()
+    local ns = load("Core")
+    local saved = { source = "curLow", outputSource = "weekMed" }
+    ns.MigrateSettings(saved)
+    eq(saved.buySource, "curLow"); eq(saved.sellSource, "weekMed")
+    eq(saved.source, nil); eq(saved.outputSource, nil)
+    saved = { source = "junk", outputSource = "vendor" }
+    ns.MigrateSettings(saved)
+    eq(saved.buySource, nil); eq(saved.sellSource, "vendor")
+    saved = { prices = true }
+    ns.MigrateSettings(saved)
+    eq(saved.buySource, nil); eq(saved.sellSource, nil)
 end)
 
 test("plan: summary per item and in total", function()
@@ -160,8 +174,8 @@ test("plan: summary per item and in total", function()
     -- 3 crafts yielding 1–3 (2 on average) at 100 per craft, the item selling at 80.
     local s = ns.Plan.Summary(100, 80, 1, 3, 3)
     eq(s.items, 6)
-    eq(s.each.cost, 50); eq(s.each.value, 76); eq(s.each.profit, 26)
-    eq(s.total.cost, 300); eq(s.total.value, 456); eq(s.total.profit, 156)
+    eq(s.each.cost, 50); eq(s.each.value, 80); eq(s.each.profit, 30)
+    eq(s.total.cost, 300); eq(s.total.value, 480); eq(s.total.profit, 180)
     -- A missing price leaves value and profit unknown; the cost stays.
     local u = ns.Plan.Summary(100, nil, 1, 1, 2)
     eq(u.each.cost, 100); eq(u.each.value, nil); eq(u.total.profit, nil)
@@ -212,7 +226,7 @@ test("plan: qmin guard, ceil epsilon, top output seeds the cycle path", function
     local ns = load("Plan")
     eq(ns.Plan.CraftsNeeded(3, 0, 0), 3)
     eq(ns.Plan.CraftsNeeded(0.3 * 3 * 10, 0, 1), 9) -- 9.000000000000002 is 9 crafts
-    eq(ns.Plan.Value(100, nil, nil), 95)
+    eq(ns.Plan.Value(100, nil, nil), 100)
     local recipes = {
         [1] = { qmin = 1, qmax = 1, slots = { { itemIDs = { 2 }, qty = 1 } } },
         [2] = { qmin = 0, qmax = 0, slots = { { itemIDs = { 1 }, qty = 1 } } },

@@ -25,7 +25,7 @@ local function holdings(itemID)
 end
 
 local function unit(itemID)
-    return AuctionValueAPI and AuctionValueAPI.UnitCost and AuctionValueAPI.UnitCost(itemID, ns.settings.source)
+    return ns.Price.Buy(itemID, ns.settings.buySource, 1)
 end
 
 local function costFor(itemID, n)

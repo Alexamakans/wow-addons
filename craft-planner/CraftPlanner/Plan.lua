@@ -4,7 +4,6 @@ local _, ns = ...
 local Plan = {}
 ns.Plan = Plan
 
-local AH_CUT = 0.95
 local EPS = 1e-9 -- float noise allowed below a whole number before rounding up
 
 -- The average items one craft of `recipe` makes; always positive, so dividing by it is safe.
@@ -216,11 +215,11 @@ end
 function Plan.Value(price, qmin, qmax)
     if not price then return nil end
     qmin = minYield(qmin)
-    return price * (qmin + math.max(qmin, qmax or qmin)) / 2 * AH_CUT
+    return price * (qmin + math.max(qmin, qmax or qmin)) / 2
 end
 
 -- Cost, value and profit per crafted item and for `crafts` crafts. costPerCraft is the plan's
--- cost, price the item's auction price (nil when unknown); a craft yields qmin–qmax, counted
+-- cost, price the item's net sell price per item, after any AH cut (nil when unknown); a craft yields qmin–qmax, counted
 -- at the average. Unknown parts are nil.
 function Plan.Summary(costPerCraft, price, qmin, qmax, crafts)
     qmin = minYield(qmin)
@@ -228,7 +227,7 @@ function Plan.Summary(costPerCraft, price, qmin, qmax, crafts)
     local function row(cost, value)
         return { cost = cost, value = value, profit = cost and value and value - cost }
     end
-    local each = row(costPerCraft and costPerCraft / yield, price and price * AH_CUT)
+    local each = row(costPerCraft and costPerCraft / yield, price)
     local total = row(costPerCraft and costPerCraft * crafts, each.value and each.value * yield * crafts)
     return { items = yield * crafts, each = each, total = total }
 end

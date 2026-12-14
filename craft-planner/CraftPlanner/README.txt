@@ -12,7 +12,7 @@ IN THE PROFESSION WINDOW
 
 - Prices: each reagent shows how many you need, the price per item and the
   total.
-- Totals: above the Create button: cost, value (after the 5% auction cut),
+- Totals: above the Create button: cost, value (your chosen sell price),
   profit, and what you still need to buy after what's in your bags.
 - Buy or craft: reagents one of your characters can craft get a coin/hammer
   button. Set it to craft and that reagent's own reagents show underneath,
@@ -49,4 +49,5 @@ OPTIONS
 /cp, or Esc > Options > AddOns > CraftPlanner: prices and tree on or off, the
 (+x) counts, tree or flat list, the queue tracker, which characters to draw
 items and crafters from (hover a name to choose differently for just the
-character you're on), and which prices to use for reagents and crafted items.
+character you're on), the buy price for reagents, and the sell price for
+crafted items (with vendor-when-higher and the auction cut).
