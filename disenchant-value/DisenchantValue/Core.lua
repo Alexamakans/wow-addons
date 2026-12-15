@@ -11,7 +11,21 @@ ns.DEFAULTS = {
     ahCut = true,            -- count AH prices after the AH cut
     learnMinExact = 0,       -- a typed value the slider can't show (0 = none); wins over learnMin
     learnMin = 10,           -- your own disenchants replace Classic odds from this many
+    compareWith = "value",   -- ns.COMPARE_CHOICES: what the disenchant value is weighed against
 }
+
+ns.COMPARE_CHOICES = {
+    { "value", "Item's sell price" },
+    { "vendor", "Vendor price" },
+    { "off", "Nothing" },
+}
+
+-- Disenchant value minus the item's price (copper; negative is a loss), or nil when
+-- either is unknown.
+function ns.Compare(value, price)
+    if not value or not price then return nil end
+    return value - price
+end
 
 ns.OnLoaded(function()
     DisenchantValueDB = DisenchantValueDB or {}

@@ -132,5 +132,13 @@ test("record tracks amounts", function()
     eq(o[2].chance, 0.5)
 end)
 
+test("compare gives the difference or nil", function()
+    eq(ns.Compare(2355, 2468), -113)
+    eq(ns.Compare(2355, 1500), 855)
+    eq(ns.Compare(100, 100), 0)
+    eq(ns.Compare(nil, 100), nil)
+    eq(ns.Compare(100, nil), nil)
+end)
+
 print(string.format("%d passed, %d failed", passed, failures))
 os.exit(failures == 0 and 0 or 1)

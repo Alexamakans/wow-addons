@@ -12,6 +12,9 @@ WHAT IT SHOWS
 - + after the value means some materials have no price yet. They count as
   nothing, so the real value is higher.
 - ? means no material has a price.
+- After the value, in brackets: how much more (green, +) or less (red, -)
+  disenchanting gives than selling the item. The Disenchant label turns
+  green or red too. "even" means the same.
 - The breakdown lists each material: its chance, the amount, and its price
   each. A grey line says where the odds come from.
 
@@ -29,6 +32,9 @@ Esc > Options > AddOns > DisenchantValue:
 - Show in item tooltips, and whether it needs a key held (Alt, Ctrl or
   Shift).
 - Show the breakdown: the material lines under the value.
+- Compare with: what disenchanting is weighed against. The item's sell
+  price (the default, worked out with the sell options below), its vendor
+  price, or nothing.
 - Sell price: where prices come from (Vendor, or Now / 7d low, median or
   high), whether the vendor price is used when higher, and whether the
   auction house cut is taken off.

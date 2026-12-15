@@ -10,7 +10,7 @@ For working on DisenchantValue in this repository. What it does is in [`Disencha
 4. The `UNIT_SPELLCAST_SENT` target being the item's name for an item (used to reject a mismatched click), and the cast GUID possibly being secret (GUIDs are compared only when both are known).
    Disenchanting an equipped item is not recorded (no bag click).
 5. Real odds versus the Classic estimates in `Odds.lua`.
-6. Tooltip and options fit: line widths, the `+`, the breakdown.
+6. Tooltip and options fit: line widths, the `+`, the breakdown, the coloured difference and the green or red label.
 7. A typed value persisting (`learnMinExact`) while the slider shows the nearest ten, and moving the slider clearing it.
 
 ## Install
@@ -54,4 +54,5 @@ The generator also checks that every material in `Odds.lua` has Forever's item n
 - Prices use the shared sell options (`sellSource` default `weekMed`, `vendorWhenHigher`, `ahCut`).
 - A loot window is recorded only after a finished Disenchant cast on a known item (within 1.5 s), so corpses and chests are never counted.
 - Tooltip: the `Disenchant` line, then with `breakdown` one line per material (`pct  amount name`, price each) and a grey `Classic odds` or `Your N disenchants`. Learned amounts are rounded.
+- Profit or loss: `compareWith` (`value` default, `vendor`, `off`). `value` is `ns.Price.Sell` of one item under the sell options, keyed by `AuctionValueAPI.KeyFromLink` when present (as AuctionTooltip's Value line); `vendor` is `ns.Price.VendorSell`. `ns.Compare(value, price)` is the difference, shown as ` (+X)` in green or ` (-X)` in red after the value, with the `Disenchant` label coloured the same; 0 is `(even)`. A partial value adds `+` to the difference. Nothing when either side is unknown. The grey footer gets `, vs. Value` or `, vs. vendor`.
 - Options: `learnMin` slider 10 to 1000 in tens; "Type a number" accepts 1 to 99999 and stores it in `learnMinExact` (0 = unset) while moving the slider to the nearest ten; moving the slider away clears it; `ns.LearnMin()` is the effective value; "Forget my disenchants" empties `learned`.
