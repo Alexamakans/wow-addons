@@ -74,5 +74,54 @@ test("DE_ITEMS gives the bracket", function()
     assert(b.minLevel <= 60 and 60 <= b.maxLevel)
 end)
 
+test("classic expected value", function()
+    local rows = ns.ODDS[4][2][5]  -- armor green 5: dust .8 1-2, essence .2 1-2
+    local o, src = ns.Outcomes(4, nil, 10)
+    eq(src, "classic")
+    local prices = { [10940] = 100, [10938] = 300 }
+    local v, partial = ns.ExpectedValue(o, function(id) return prices[id] end)
+    eq(v, math.floor(0.8 * 1.5 * 100 + 0.2 * 1.5 * 300)); eq(partial, false)
+end)
+
+test("missing price is partial", function()
+    local o = ns.Outcomes(4, nil, 10)
+    local v, partial = ns.ExpectedValue(o, function(id) if id == 10940 then return 100 end end)
+    eq(v, 120); eq(partial, true)
+end)
+
+test("no prices gives nil", function()
+    local o = ns.Outcomes(4, nil, 10)
+    eq(ns.ExpectedValue(o, function() return nil end), nil)
+end)
+
+test("learned odds take over at learnMin, not one below", function()
+    for _, min in ipairs({ 10, 25 }) do
+        local learned = {}
+        for i = 1, min do
+            local _, src0 = ns.Outcomes(4, learned, min)
+            eq(src0, "classic", "cast " .. i)
+            ns.Record(learned, 4, { [10940] = 2 })
+        end
+        local o, src, n = ns.Outcomes(4, learned, min)
+        eq(src, "learned"); eq(n, min); eq(#o, 1); eq(o[1].chance, 1)
+    end
+    local learned = {}
+    for i = 1, 9 do ns.Record(learned, 4, { [10940] = 1 }) end
+    eq(select(2, ns.Outcomes(4, learned, 10)), "classic")
+end)
+
+test("record tracks amounts", function()
+    local learned = {}
+    ns.Record(learned, 4, { [10940] = 1 })
+    ns.Record(learned, 4, { [10940] = 3, [10938] = 1 })
+    local d = learned[4]
+    eq(d.n, 2)
+    eq(d.drops[10940].times, 2); eq(d.drops[10940].total, 4)
+    eq(d.drops[10940].lo, 1); eq(d.drops[10940].hi, 3)
+    local o = ns.Outcomes(4, learned, 2)
+    eq(o[1].itemID, 10940); eq(o[1].chance, 1); eq(o[1].avg, 2); eq(o[1].min, 1); eq(o[1].max, 3)
+    eq(o[2].chance, 0.5)
+end)
+
 print(string.format("%d passed, %d failed", passed, failures))
 os.exit(failures == 0 and 0 or 1)

@@ -11,3 +11,79 @@ ns.DEFAULTS = {
     ahCut = true,            -- count AH prices after the AH cut
     learnMin = 10,           -- your own disenchants replace Classic odds from this many
 }
+
+ns.OnLoaded(function()
+    DisenchantValueDB = DisenchantValueDB or {}
+    DisenchantValueDB.learned = DisenchantValueDB.learned or {}
+end)
+
+-- The bracket (ns.DE_BRACKETS id) a disenchantable item belongs to, or nil.
+function ns.BracketOf(itemID)
+    return ns.DE_ITEMS[itemID]
+end
+
+local function byChance(a, b)
+    if a.chance ~= b.chance then return a.chance > b.chance end
+    return a.itemID < b.itemID
+end
+
+-- What a bracket gives: { { chance, itemID, min, max, avg }, ... }, most likely first,
+-- then "classic" or "learned" and, when learned, how many disenchants it is from.
+-- learned is DisenchantValueDB.learned (may be nil); it is used from learnMin disenchants.
+function ns.Outcomes(bracketID, learned, learnMin)
+    local mine = learned and learned[bracketID]
+    local out = {}
+    if mine and mine.n >= learnMin then
+        for itemID, d in pairs(mine.drops) do
+            out[#out + 1] = { chance = d.times / mine.n, itemID = itemID, min = d.lo, max = d.hi,
+                avg = d.total / d.times }
+        end
+        table.sort(out, byChance)
+        return out, "learned", mine.n
+    end
+    local b = ns.DE_BRACKETS[bracketID]
+    local rows = b and ns.ODDS[b.class] and ns.ODDS[b.class][b.quality] and ns.ODDS[b.class][b.quality][b.minLevel]
+    for _, r in ipairs(rows or {}) do
+        out[#out + 1] = { chance = r[1], itemID = r[2], min = r[3], max = r[4], avg = (r[3] + r[4]) / 2 }
+    end
+    table.sort(out, byChance)
+    return out, "classic"
+end
+
+-- Expected copper of one disenchant. priceOf(itemID) gives copper or nil. An unpriced
+-- material counts 0 and makes the value partial; with no prices at all the value is nil.
+function ns.ExpectedValue(outcomes, priceOf)
+    local sum, partial, any = 0, false, false
+    for _, o in ipairs(outcomes) do
+        local price = priceOf(o.itemID)
+        if price then
+            any = true
+            sum = sum + o.chance * o.avg * price
+        else
+            partial = true
+        end
+    end
+    if not any then return nil end
+    return math.floor(sum), partial
+end
+
+-- Adds one disenchant to learned; drops = { [itemID] = quantity }.
+function ns.Record(learned, bracketID, drops)
+    local b = learned[bracketID]
+    if not b then
+        b = { n = 0, drops = {} }
+        learned[bracketID] = b
+    end
+    b.n = b.n + 1
+    for itemID, quantity in pairs(drops) do
+        local d = b.drops[itemID]
+        if not d then
+            d = { times = 0, total = 0, lo = quantity, hi = quantity }
+            b.drops[itemID] = d
+        end
+        d.times = d.times + 1
+        d.total = d.total + quantity
+        if quantity < d.lo then d.lo = quantity end
+        if quantity > d.hi then d.hi = quantity end
+    end
+end
