@@ -1,5 +1,5 @@
--- The search window (/av): every item with auction data for this realm and faction, best
--- fuzzy match first, with its current low and median and its 7-day median. Rows come from
+-- The search window (/av): every item with auction data for this realm and faction (or,
+-- with the Neutral AH box ticked, the realm's neutral auction house), best fuzzy match first, with its current low and median and its 7-day median. Rows come from
 -- Search.Rows; this file only draws them. Laid out like GlobalInventory's window.
 local _, ns = ...
 local Window = {}
@@ -12,7 +12,7 @@ local COL_W = 92 -- each price column, right-aligned
 local GREY = "|cff808080"
 local COLUMNS = { { "low", "Low" }, { "med", "Median" }, { "week", "7-day median" } }
 
-local frame, scrollBox, searchBox
+local frame, scrollBox, searchBox, neutralToggle
 local pending = false
 -- A name that wasn't loaded has arrived: redraw (only while the window is shown).
 local function namesLoaded() Window:QueueRefresh() end
@@ -192,16 +192,37 @@ local function create()
     frame.Footer = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     frame.Footer:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 12, 9)
     frame.Footer:SetJustifyH("LEFT")
+
+    -- Bottom right, opposite the footer: list the neutral auction house's prices instead.
+    neutralToggle = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+    neutralToggle:SetSize(22, 22)
+    neutralToggle.label = neutralToggle:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    neutralToggle.label:SetText("Neutral AH")
+    neutralToggle.label:SetPoint("RIGHT", neutralToggle, "LEFT", -2, 0)
+    neutralToggle:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -8, 3)
+    local labelW = tonumber(neutralToggle.label:GetStringWidth()) or 60
+    neutralToggle:SetHitRectInsets(-(labelW + 4), 0, 0, 0) -- the label clicks too
+    neutralToggle:SetScript("OnClick", function() Window:Refresh() end)
+    neutralToggle:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Neutral AH")
+        GameTooltip:AddLine("List the prices of the neutral auction houses (Booty Bay, Gadgetzan, Everlook) instead of your faction's. Both factions' characters share them.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    neutralToggle:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    frame.Footer:SetPoint("RIGHT", neutralToggle.label, "LEFT", -8, 0)
 end
 
 function Window:Refresh()
     if not (frame and frame:IsShown()) then return end
-    local group = ns.Group()
+    local neutral = neutralToggle:GetChecked()
+    local group = ns.MarketGroup(neutral)
     local query = searchBox:GetText()
     local rows = group and ns.Search.Rows(ns.db, group, query, nameOf, ns.Now()) or {}
     scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
     if #rows == 0 then
-        frame.Empty:SetText(query == "" and "No auction data yet. Scan at the auction house." or "Nothing matches.")
+        frame.Empty:SetText(query == "" and (neutral and "No neutral auction data yet. Scan at a neutral auction house."
+            or "No auction data yet. Scan at the auction house.") or "Nothing matches.")
     end
     frame.Empty:SetShown(#rows == 0)
     local last = group and ns.db.data.groups[group] and ns.db.data.groups[group].lastScan

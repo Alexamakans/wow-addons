@@ -3,6 +3,7 @@
 -- automatically when the window opens. Everything it reads is processed in
 -- chunks across frames so the client never freezes, and recorded once at the end.
 -- Browse results you see while searching are recorded too ("seen" prices).
+-- Everything goes in the open auction house's group: yours, or the neutral one.
 local _, ns = ...
 
 local Scanner = {}
@@ -18,6 +19,16 @@ local RETRY = 10     -- cooldown left after a scan the server never answered
 
 local button, bar, ticker
 local ahOpen = false
+-- The group of the open auction house: yours, or the neutral one. nil when closed.
+local ahGroup
+
+-- The auctioneer's faction says which auction house this is: nil at a neutral one
+-- (Gadgetzan), the faction at a faction one (Undercity). Without an auctioneer
+-- unit, assume your faction's.
+local function openGroup()
+    if UnitExists("npc") and not UnitFactionGroup("npc") then return ns.NeutralGroup() end
+    return ns.Group()
+end
 -- nil when idle; otherwise the running scan:
 --   phase "waiting" (replicate requested), "read", "resolve" (loading items), "save"
 --   done/total: progress within the phase; since: when the phase began
@@ -51,7 +62,7 @@ local function updateBar()
 end
 
 local function remaining()
-    local group = ns.Group()
+    local group = ahGroup
     local last = group and ns.db and ns.db:LastScanRequest(group)
     if not last then return 0 end
     return math.max(0, last + COOLDOWN - ns.Now())
@@ -119,7 +130,7 @@ local function summarize(s, cutShort)
         if stats then byKey[key] = stats; any = true end
     end, function()
         if any then
-            local group, now = ns.Group(), ns.Now()
+            local group, now = s.group, ns.Now()
             ns.db:RecordScan(group, byKey, now, partial)
             -- Items the scan did not list have no ladder: "none listed".
             if not partial and ns.settings and ns.settings.keepLadders then
@@ -245,7 +256,7 @@ end
 
 function Scanner:Start()
     if scan or not ahOpen or not ns.db then return end
-    local group = ns.Group()
+    local group = ahGroup
     if not group or remaining() > 0 then return end
     scan = { group = group, lists = {}, pending = {} }
     setPhase(scan, "waiting")
@@ -298,6 +309,7 @@ end
 
 ns.On("AUCTION_HOUSE_SHOW", function()
     ahOpen = true
+    ahGroup = openGroup()
     createButton()
     updateButton()
     if ticker then ticker:Cancel() end
@@ -312,6 +324,7 @@ end)
 -- hadn't answered yet); after that, what was read is recorded.
 ns.On("AUCTION_HOUSE_CLOSED", function()
     ahOpen = false
+    ahGroup = nil
     if ticker then ticker:Cancel(); ticker = nil end
     local s = scan
     if s then
@@ -331,7 +344,7 @@ end)
 
 -- Passive capture of the prices shown while browsing.
 local function seen(results)
-    local group = ns.Group()
+    local group = ahGroup
     if not group or not ns.db or type(results) ~= "table" then return end
     local now = ns.Now()
     local any = false
@@ -355,7 +368,7 @@ end)
 -- Ladders from a search for one item: only when the client has the whole result
 -- list, since a partial list would understate what is for sale.
 local function keepLadder(key, levels)
-    local group = ns.Group()
+    local group = ahGroup
     if not group or not ns.db or not ns.settings or not ns.settings.keepLadders or #levels == 0 then return end
     ns.db:RecordLadder(group, key, levels, ns.Now())
     ns.API.Changed()

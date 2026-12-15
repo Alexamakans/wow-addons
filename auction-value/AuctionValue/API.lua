@@ -1,6 +1,7 @@
 -- The public API other addons read prices through: the global AuctionValueAPI.
 -- Every function answers for the current realm+faction group and returns nil
--- when there is no data (or no group yet).
+-- when there is no data (or no group yet). Price, Current, Week and LastScan take
+-- a last argument neutral: true answers for the realm's neutral auction house.
 local _, ns = ...
 
 local API = {}
@@ -27,28 +28,28 @@ function API.Install()
         AH_CUT = 0.95,
 
         -- source: "curLow", "curMed", "curHigh", "weekLow", "weekMed" or "weekHigh".
-        Price = function(k, source)
-            local g = ns.Group()
+        Price = function(k, source, neutral)
+            local g = ns.MarketGroup(neutral)
             if not g or k == nil then return nil end
             return ns.AHPrice.Source(ns.db, g, key(k), source, ns.Now())
         end,
 
         -- The latest scan's entry (a table), "none" (the scan missed it) or nil.
-        Current = function(k)
-            local g = ns.Group()
+        Current = function(k, neutral)
+            local g = ns.MarketGroup(neutral)
             if not g or k == nil then return nil end
             return ns.db:Current(g, key(k))
         end,
 
-        Week = function(k)
-            local g = ns.Group()
+        Week = function(k, neutral)
+            local g = ns.MarketGroup(neutral)
             if not g or k == nil then return nil end
             return ns.db:Week(g, key(k), ns.Now())
         end,
 
         -- Time of the latest complete scan.
-        LastScan = function()
-            local g = ns.Group()
+        LastScan = function(neutral)
+            local g = ns.MarketGroup(neutral)
             local group = g and ns.db.data.groups[g]
             return group and group.lastScan
         end,

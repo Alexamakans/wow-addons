@@ -15,8 +15,10 @@ SCANNING
 - Prices you see while searching are recorded too.
 - Opening a vendor records what it sells for gold.
 
-Each realm and faction has its own prices. Auction prices older than 7 days
-are deleted.
+Each realm and faction has its own prices. The neutral auction houses
+(Booty Bay, Gadgetzan, Everlook) are kept apart from your faction's, and
+both factions' characters on a realm share their prices. Auction prices
+older than 7 days are deleted.
 
 PRICES
 
@@ -32,7 +34,7 @@ SEARCH WINDOW
 /av opens it, /av <text> opens it with a search.
 
 - Lists every item with prices, with the current low and median and the 7-day
-  median.
+  median. Tick Neutral AH (bottom right) for the neutral auction houses'.
 - Type to search. Hover an item for its tooltip, Shift-click to link it.
 - The bottom shows how many items there are and when you last did a full scan.
 

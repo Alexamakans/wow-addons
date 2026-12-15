@@ -10,6 +10,10 @@ WHAT IT SHOWS
   the scan is and how many were listed. none listed means the last full scan
   didn't find any.
 - AH 7d: the same prices averaged over the last seven days.
+- Neutral now, Neutral 7d: the same for the neutral auction houses (Booty
+  Bay, Gadgetzan, Everlook), shown once you've scanned or searched at one.
+- AH now and AH 7d are your own faction's auction house. Value always uses
+  your faction's prices.
 - Value: what one item is worth to you, set by the three options below. For
   a stack it shows the stack's value, then the price each in grey:
   29s (1s 45c each). When the vendor price is the one used, the line ends

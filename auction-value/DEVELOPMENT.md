@@ -4,7 +4,7 @@ For working on AuctionValue in this repository. What it does is in [`AuctionValu
 
 ## AuctionValueAPI
 
-A global table for other addons. Everything answers for the current realm and faction, and returns nil when there is no data.
+A global table for other addons. Everything answers for the current realm and faction, and returns nil when there is no data. `Price`, `Current`, `Week` and `LastScan` take an optional last argument `neutral`: `true` answers for the realm's neutral auction house instead. `UnitCost` and `CostFor` are always your faction's.
 
 | Function | Returns |
 |---|---|
@@ -30,7 +30,7 @@ luajit tests/run.lua          # from auction-value/
 luajit shared/tests/run.lua   # from the repository root
 ```
 
-Not covered by tests: a ladder recorded after a full scan and after a commodity search, and `CostFor` matching the auction house's quoted total for a commodity. Check those in game.
+Not checked in game: prices from a neutral auction house landing in the neutral group, and the window's Neutral AH box. Not covered by tests: a ladder recorded after a full scan and after a commodity search, and `CostFor` matching the auction house's quoted total for a commodity. Check those in game.
 
 ## Detailed behaviour
 
@@ -46,7 +46,7 @@ The addon that records auction house prices from your own scans and vendor buy p
 - Price ladders (the **keepLadders** option, on by default). Each item also keeps every price level of the latest scan: how many units are listed at each unit price. A complete full scan replaces all ladders, so an item the scan didn't list has none. Searching for one item at the auction house also records its ladder, but only when the client has the full result list (commodities, and items by buyout price). Ladders older than 7 days are removed. Turning the option off clears them.
 - Vendor buy prices. Opening a merchant records the gold price of items with unlimited stock. Items with limited stock or an extended cost (tokens, honor and so on) are skipped.
 
-Prices are grouped by realm ID plus faction, so each realm and faction has its own data. Auction data older than 7 days is removed; vendor prices are kept indefinitely.
+Prices are grouped by realm ID plus faction, so each realm and faction has its own data. A neutral auction house (Booty Bay, Gadgetzan, Everlook) has its own group, `<realm id>-Neutral`, shared by both factions. Which one is open is read when the window opens: `UnitFactionGroup("npc")` is nil at a neutral auctioneer and the faction at a faction one (both checked in game, see `docs/forever-notes.md`). Without an `npc` unit it assumes your faction's. Scans, browse results and ladders go to that group, and the scan cooldown is kept per group. Prices recorded before this split (2026-12-15) stay in the faction group, neutral ones included. Auction data older than 7 days is removed; vendor prices are kept indefinitely.
 
 ### Values
 
@@ -61,7 +61,7 @@ Prices are grouped by realm ID plus faction, so each realm and faction has its o
 
 `/av`, or `/av <text>` to open it with a search. It works like GlobalInventory's and VendorFinder's windows.
 
-- It lists every item with auction data for this realm and faction, by name. Typing narrows it down with the same fuzzy matching (exact, prefix, word start, substring, subsequence), best match first.
+- It lists every item with auction data for this realm and faction, by name. The **Neutral AH** box at the bottom right lists the realm's neutral auction house instead (not saved; it starts unticked). Typing narrows it down with the same fuzzy matching (exact, prefix, word start, substring, subsequence), best match first.
 - Each row shows the current **Low** and **Median** and the **7-day median**. "none listed" means the latest full scan didn't see the item.
 - Hover an item for its tooltip (with AuctionTooltip's price lines when that addon is on). Shift-click links it.
 - The footer counts the items listed and says when the last full scan was.

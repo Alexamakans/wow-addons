@@ -1,5 +1,5 @@
--- Item tooltip price lines from AuctionValueAPI: the current AH low/median/high, the
--- 7-day averages and one value line: per item, and for a stack in your bags or bank the
+-- Item tooltip price lines from AuctionValueAPI: the current AH low/median/high and the
+-- 7-day averages, the same for the neutral auction house when it has data, and one value line: per item, and for a stack in your bags or bank the
 -- stack's value too.
 local _, ns = ...
 
@@ -68,6 +68,20 @@ local function add(tooltip, left, right)
     tooltip:AddDoubleLine(left, right, LABEL[1], LABEL[2], LABEL[3], WHITE[1], WHITE[2], WHITE[3])
 end
 
+-- "<label> now" and "<label> 7d" for one auction house; neutral asks for the neutral one.
+local function addMarket(tooltip, api, label, neutral, cur, week, now)
+    if cur == "none" then
+        local scanned = api.LastScan(neutral)
+        add(tooltip, label .. " now", "none listed" .. (scanned and (GREY .. "  (" .. age(now, scanned) .. ")|r") or ""))
+    elseif cur then
+        add(tooltip, label .. " now", triple(cur.l, cur.m, cur.h)
+            .. GREY .. "  (" .. age(now, cur.t) .. ", " .. (cur.q or "?") .. ")|r")
+    end
+    if week then
+        add(tooltip, label .. " 7d", triple(week.l, week.m, week.h) .. GREY .. "  (" .. week.n .. "d)|r")
+    end
+end
+
 local function addLines(tooltip)
     local api = AuctionValueAPI
     if not (api and ns.settings and ns.settings.tooltips) then return end
@@ -77,23 +91,15 @@ local function addLines(tooltip)
     if not key then return end
 
     local now = time()
-    local cur = api.Current(key)
-    local week = api.Week(key)
-    if not cur and not week then return end
+    local cur, week = api.Current(key), api.Week(key)
+    local nCur, nWeek = api.Current(key, true), api.Week(key, true)
+    if not cur and not week and not nCur and not nWeek then return end
     if not ns.ModifierHeld(ns.settings.tooltipModifier) then
         return ns.AddModifierHint(tooltip, ns.settings.tooltipModifier)
     end
 
-    if cur == "none" then
-        local scanned = api.LastScan()
-        add(tooltip, "AH now", "none listed" .. (scanned and (GREY .. "  (" .. age(now, scanned) .. ")|r") or ""))
-    elseif cur then
-        add(tooltip, "AH now", triple(cur.l, cur.m, cur.h)
-            .. GREY .. "  (" .. age(now, cur.t) .. ", " .. (cur.q or "?") .. ")|r")
-    end
-    if week then
-        add(tooltip, "AH 7d", triple(week.l, week.m, week.h) .. GREY .. "  (" .. week.n .. "d)|r")
-    end
+    addMarket(tooltip, api, "AH", false, cur, week, now)
+    addMarket(tooltip, api, "Neutral", true, nCur, nWeek, now)
 
     -- Value of one item under the shared sell options: "1s 45c", or for a stack
     -- "Value ×20   29s (1s 45c each)". "(vendor)" when a merchant's price is used.
