@@ -1,8 +1,8 @@
 ## Interface: 16001
-## Title: TrackedQuestMap
-## Notes: Shows world map quest markers only for the quests you track.
+## Title: QuestMap
+## Notes: Quest markers on the zoomed-out world maps, and optionally only for the quests you track.
 ## Author: Alexamakans
-## Version: 0.1.0
+## Version: 0.2.0
 ## SavedVariables: TrackedQuestMapSettings
 
 Common.lua

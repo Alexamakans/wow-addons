@@ -5,6 +5,8 @@
 -- The addon's Core.lua sets:
 --   ns.DEFAULTS  every setting and its default, saved in <AddonName>Settings
 --   ns.COLOR     the chat prefix colour as "rrggbb" (optional)
+--   ns.TITLE     the name players see in chat and the options, when it isn't
+--                the folder name (optional; settings stay keyed by the folder)
 local ADDON, ns = ...
 ns.ADDON = ADDON
 
@@ -371,7 +373,7 @@ end
 -- Chat ------------------------------------------------------------------------
 
 function ns.Print(msg)
-    print(("|cff%s%s:|r %s"):format(ns.COLOR or "7fbfff", ADDON, msg))
+    print(("|cff%s%s:|r %s"):format(ns.COLOR or "7fbfff", ns.TITLE or ADDON, msg))
 end
 
 -- Printed only while the addon's `debug` setting is on.
@@ -661,7 +663,7 @@ local function register(key, label, onChange)
 end
 
 function Options:Begin()
-    self.category, self.layout = Settings.RegisterVerticalLayoutCategory(ADDON)
+    self.category, self.layout = Settings.RegisterVerticalLayoutCategory(ns.TITLE or ADDON)
 end
 
 function Options:End()

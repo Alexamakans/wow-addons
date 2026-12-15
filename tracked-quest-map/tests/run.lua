@@ -1,4 +1,5 @@
--- luajit tests/run.lua (from tracked-quest-map/): the map filter against a stubbed world map.
+-- luajit tests/run.lua (from tracked-quest-map/): the map filter and the
+-- zoomed-out markers against a stubbed world map.
 local passed, failed = 0, 0
 local realPrint = print
 local function test(name, fn)
@@ -13,20 +14,44 @@ end
 
 local ns, game, menu, provider, pins
 
--- Quest 1 is watched, 2 isn't, 3 is super-tracked, 4 is focused in the quest log.
+local ZONE, CONTINENT = 1, 2
+local function newPin(id, x, y)
+    return { id = id, x = x, y = y, shown = true, pinTemplate = "QuestPinTemplate",
+        GetQuestID = function(self) return self.id end,
+        SetShown = function(self, v) self.shown = v and true or false end,
+        SetPosition = function(self, px, py) self.x, self.y = px, py end }
+end
+
+-- Quest 1 is watched, 2 isn't, 3 is super-tracked, 4 is focused in the quest log
+-- (unless noFocus: while a quest is focused, only it gets zoomed-out markers).
+-- On the zone map Blizzard pins quests 1 to 5. On the continent map it pins only
+-- the super-tracked quest 3; zones 10 and 11 sit side by side on it.
 local function setup(opts)
     opts = opts or {}
-    game = { watched = { [1] = true }, superTracked = 3, focused = 4 }
-    pins = {}
-    for id = 1, 5 do
-        pins[id] = { id = id, shown = true,
-            GetQuestID = function(self) return self.id end,
-            SetShown = function(self, v) self.shown = v and true or false end }
-    end
-    _G.QuestDataProviderMixin = {
-        RefreshAllData = function() for _, p in ipairs(pins) do p.shown = true end end,
+    game = { watched = { [1] = true }, superTracked = 3, focused = (not opts.noFocus) and 4 or nil, mapID = opts.mapID or ZONE,
+        questPOI = true, noData = {} }
+    game.zoneQuests = {
+        [10] = { { questID = 1, x = 0.5, y = 0.5 }, { questID = 2, x = 0, y = 1 },
+                 { questID = 3, x = 0.2, y = 0.2 }, { questID = 6, x = 0.1, y = 0.1, isMapIndicatorQuest = true } },
+        [11] = { { questID = 4, x = 1, y = 0 }, { questID = 5, x = 0.5, y = 0.5 } },
     }
-    provider = { RefreshAllData = QuestDataProviderMixin.RefreshAllData }
+    pins = {}
+    _G.QuestDataProviderMixin = {
+        RemoveAllData = function() pins = {} end,
+        RefreshAllData = function(self)
+            self:RemoveAllData()
+            if game.mapID == ZONE then
+                for id = 1, 5 do pins[#pins + 1] = newPin(id, 0.5, 0.5) end
+            else
+                pins[#pins + 1] = newPin(3, 0.9, 0.9)
+            end
+        end,
+    }
+    provider = { RemoveAllData = QuestDataProviderMixin.RemoveAllData,
+        RefreshAllData = QuestDataProviderMixin.RefreshAllData,
+        AddQuest = function(_, id, x, y)
+            local p = newPin(id, x, y); pins[#pins + 1] = p; return p
+        end }
     -- Another provider whose methods error: the scan mustn't call them.
     local other = { GetPinTemplate = function() error("don't call me") end, RefreshAllData = function() end }
     menu = nil
@@ -35,11 +60,36 @@ local function setup(opts)
         WorldMapTrackingOptionsButton = (not opts.noMenu) and {} or nil,
         EnumeratePinsByTemplate = function(_, t)
             assert(t == "QuestPinTemplate")
-            local i = 0
-            return function() i = i + 1; return pins[i] end
+            local list, i = { unpack(pins) }, 0
+            return function() i = i + 1; return list[i] end
         end,
+        RemovePin = function(_, pin)
+            for i, p in ipairs(pins) do if p == pin then table.remove(pins, i) return end end
+            error("removed a pin that isn't on the map")
+        end,
+        GetMapID = function() return game.mapID end,
+        IsShown = function() return true end,
+        DenormalizeHorizontalSize = function() return 1000 end,
+        DenormalizeVerticalSize = function() return 700 end,
         GetCanvasContainer = function() return {} end,
     }
+    _G.Enum = { UIMapType = { Continent = 2, Zone = 3 } }
+    _G.MapUtil = { ShouldMapTypeShowQuests = function(t) return t ~= 2 end }
+    _G.C_Map = {
+        GetMapInfo = function(id) return { mapType = id == CONTINENT and 2 or 3 } end,
+        GetMapChildrenInfo = function(id, mapType, all)
+            assert(mapType == 3 and all == true)
+            if id ~= CONTINENT then return {} end
+            return { { mapID = 10 }, { mapID = 11 } }
+        end,
+        GetMapRectOnMap = function(zone)
+            if zone == 10 then return 0, 0.5, 0, 0.5 end -- left, right, top, bottom
+            return 0.5, 1, 0.5, 1
+        end,
+    }
+    _G.GetCVarBool = function(cvar) assert(cvar == "questPOI"); return game.questPOI end
+    _G.GetQuestsOnMapCached = function(id) return game.zoneQuests[id] end
+    _G.HaveQuestData = function(id) return not game.noData[id] end
     _G.C_QuestLog = { GetQuestWatchType = function(id) return game.watched[id] and 0 or nil end }
     _G.C_SuperTrack = { GetSuperTrackedQuestID = function() return game.superTracked end }
     _G.QuestMapFrame_GetFocusedQuestID = function() return game.focused end
@@ -74,56 +124,68 @@ local function setup(opts)
     assert(loadfile("TrackedQuestMap/Core.lua"))("TrackedQuestMap", ns)
     assert(loadfile("TrackedQuestMap/Map.lua"))("TrackedQuestMap", ns)
     handler(nil, "ADDON_LOADED", "TrackedQuestMap")
+    provider:RefreshAllData()
 end
 
-local function shown()
+-- The shown pins as "id" or, with positions, "id@x,y".
+local function shown(withPos)
     local list = {}
-    for _, p in ipairs(pins) do if p.shown then list[#list + 1] = p.id end end
-    return table.concat(list, ",")
+    for _, p in ipairs(pins) do
+        if p.shown then
+            list[#list + 1] = withPos and ("%d@%g,%g"):format(p.id, p.x, p.y) or tostring(p.id)
+        end
+    end
+    table.sort(list)
+    return table.concat(list, " ")
 end
 
 test("only tracked, super-tracked and focused quests show", function()
     setup()
-    eq(shown(), "1,3,4")
+    eq(shown(), "1 3 4")
 end)
 
 test("every map refresh filters again", function()
     setup()
     game.watched[2] = true
     provider:RefreshAllData()
-    eq(shown(), "1,2,3,4")
+    eq(shown(), "1 2 3 4")
     game.watched = {}; game.superTracked = nil; game.focused = nil
     provider:RefreshAllData()
     eq(shown(), "")
 end)
 
-test("the map's filter menu gets a checkbox that toggles it", function()
+test("the map's filter menu gets both toggles", function()
     setup()
     eq(menu.tag, "MENU_WORLD_MAP_TRACKING")
-    local box
+    local boxes = {}
     local root = {
         CreateDivider = function() end,
         CreateCheckbox = function(_, label, isSelected, toggle)
-            box = { label = label, isSelected = isSelected, toggle = toggle,
+            local box = { label = label, isSelected = isSelected, toggle = toggle,
                 SetOnEnter = function() end, SetOnLeave = function() end }
+            boxes[label] = box
             return box
         end,
     }
     menu.fn(nil, root)
     eq(ns.Map.debug.menuCalls, 1); eq(ns.Map.debug.menuError, nil); eq(ns.Map.debug.hooked, 1)
-    eq(box.label, "Only tracked quests")
+    local box = boxes["Only tracked quests"]
     eq(box.isSelected(), true)
     box.toggle()
     eq(box.isSelected(), false)
-    eq(shown(), "1,2,3,4,5", "filter off shows every pin")
+    eq(shown(), "1 2 3 4 5", "filter off shows every pin")
     box.toggle()
-    eq(shown(), "1,3,4")
+    eq(shown(), "1 3 4")
+    local zoomed = boxes["Quests on zoomed-out maps"]
+    eq(zoomed.isSelected(), true)
+    zoomed.toggle()
+    eq(ns.settings.zoomedOut, false)
 end)
 
 test("an install error is reported instead of swallowed", function()
     setup({ brokenMap = true })
     eq(ns.Map.debug.installed, true)
-    assert(ns.Map.debug.installError, "error kept for /tqm debug")
+    assert(ns.Map.debug.installError, "error kept for /qm debug")
 end)
 
 test("a menu error is reported instead of swallowed", function()
@@ -140,15 +202,69 @@ test("without the filter menu, a checkbox on the map toggles it", function()
     cb.checked = false
     cb.OnClick(cb)
     eq(ns.settings.enabled, false)
-    eq(shown(), "1,2,3,4,5")
+    eq(shown(), "1 2 3 4 5")
 end)
 
 test("the setting is saved and restored", function()
     setup({ saved = { enabled = false, stale = 1 } })
     eq(ns.settings.stale, nil, "unknown keys pruned")
-    eq(shown(), "1,2,3,4,5")
+    eq(ns.settings.zoomedOut, true, "new setting gets its default")
+    eq(shown(), "1 2 3 4 5")
     ns.Map.SetEnabled(true)
     eq(TrackedQuestMapSettings.enabled, true)
+end)
+
+test("zoomed out, every zone's quests are placed on the continent", function()
+    setup({ mapID = CONTINENT, noFocus = true, saved = { enabled = false } })
+    -- Quest 3 is Blizzard's own pin; 6 is a map indicator.
+    eq(shown(true), "1@0.25,0.25 2@0,0.5 3@0.9,0.9 4@1,0.5 5@0.75,0.75")
+    eq(ns.Map.debug.zones, 2); eq(ns.Map.debug.added, 4)
+end)
+
+test("zoomed out, only tracked quests get markers when the filter is on", function()
+    setup({ mapID = CONTINENT, noFocus = true })
+    eq(shown(), "1 3")
+    eq(#pins, 2, "untracked quests get no pin at all")
+    ns.Map.SetEnabled(false)
+    eq(shown(), "1 2 3 4 5")
+    ns.Map.SetEnabled(true)
+    eq(shown(), "1 3"); eq(#pins, 2)
+end)
+
+test("zoomed out, the setting adds and removes the markers", function()
+    setup({ mapID = CONTINENT, noFocus = true, saved = { enabled = false } })
+    ns.Map.SetZoomedOut(false)
+    eq(shown(), "3", "only Blizzard's own pin stays")
+    ns.Map.SetZoomedOut(true)
+    eq(shown(), "1 2 3 4 5")
+    provider:RefreshAllData()
+    eq(shown(), "1 2 3 4 5", "a refresh doesn't double them")
+end)
+
+test("zoomed out, the focused quest alone, and quests without data skipped", function()
+    setup({ mapID = CONTINENT, noFocus = true, saved = { enabled = false } })
+    game.noData[5] = true
+    provider:RefreshAllData()
+    eq(shown(), "1 2 3 4")
+    game.focused = 2
+    provider:RefreshAllData()
+    eq(shown(), "2 3", "Blizzard's super-tracked pin is its own")
+end)
+
+test("zoomed out, nothing while quest markers are off", function()
+    setup({ mapID = CONTINENT, noFocus = true, saved = { enabled = false } })
+    game.questPOI = false
+    provider:RefreshAllData()
+    eq(shown(), "3")
+end)
+
+test("one quest in two overlapping zones gets one marker", function()
+    setup({ mapID = CONTINENT, noFocus = true, saved = { enabled = false } })
+    -- Both at 0.5,0.5 on the continent: zone 10's bottom right corner, zone 11's top left.
+    game.zoneQuests[10][1] = { questID = 1, x = 1, y = 1 }
+    game.zoneQuests[11] = { { questID = 1, x = 0, y = 0 } }
+    provider:RefreshAllData()
+    eq(shown(), "1 2 3")
 end)
 
 realPrint(("%d passed, %d failed"):format(passed, failed))

@@ -4,6 +4,13 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
+## Unreleased
+
+- **QuestMap** (was TrackedQuestMap; the folder keeps its old name, so your settings carry over): quest markers now show on the continent maps and the map of the whole world too, not only on zone maps. Hover one for its objectives, click it to follow the quest. With **Only tracked quests** on, only those quests get markers there too.
+  - **New controls**:
+    - **Quests on zoomed-out maps** in the world map's filter menu and the options (on by default).
+    - `/qm` replaces `/tqm` (which still works); `/qm zoomed` toggles the new option.
+
 ## Version 17 (2026-12-15)
 
 - **DisenchantValue** (new): shows what an item is expected to be worth if you disenchant it, in its tooltip. Hold the details key for each material's chance, amount and price. A `+` means some materials have no price yet; `?` means none do. Odds start as Classic's community table and switch to your own results once you've disenchanted enough items of a kind. Prices come from AuctionValue.
