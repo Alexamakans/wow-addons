@@ -18,7 +18,7 @@ local function load(...)
     return ns
 end
 
-local ns = load("Core", "Odds")
+local ns = load("Core", "Odds", "Data")
 
 local GREEN_BLUE = { 5, 16, 21, 26, 31, 36, 41, 46, 51, 56, 61 }
 local PURPLE = { 40, 46, 51, 56, 61 }
@@ -56,6 +56,22 @@ test("weapons swap dust and essence", function()
     eq(chance(ns.ODDS[2][2][5], 10938), 0.8)
     eq(chance(ns.ODDS[2][2][5], 10940), 0.2)
     eq(chance(ns.ODDS[4][2][5], 10940), 0.8)
+end)
+
+test("DE_ITEMS gives the bracket", function()
+    assert(ns.DE_ITEM_COUNT > 3000, "count " .. tostring(ns.DE_ITEM_COUNT))
+    local n = 0
+    for _, b in pairs(ns.DE_ITEMS) do
+        assert(ns.DE_BRACKETS[b], "no bracket " .. tostring(b))
+        n = n + 1
+        if n >= 20 then break end
+    end
+    eq(n, 20)
+    -- Whitesoul Helm: armor, rare, item level 60
+    local b = ns.DE_BRACKETS[ns.DE_ITEMS[12633]]
+    assert(b, "Whitesoul Helm missing")
+    eq(b.class, 4); eq(b.quality, 3)
+    assert(b.minLevel <= 60 and 60 <= b.maxLevel)
 end)
 
 print(string.format("%d passed, %d failed", passed, failures))
