@@ -10,6 +10,13 @@ version from the first one.
   - **New controls**:
     - **Quests on zoomed-out maps** in the world map's filter menu and the options (on by default).
     - `/qm` replaces `/tqm` (which still works); `/qm zoomed` toggles the new option.
+- **DisenchantValue**: the Disenchant line shows how much more or less disenchanting gives than selling the item, e.g. `(-1g 13s)`. The label and the difference are green for profit and red for loss.
+  - **New controls**:
+    - **Compare with** option: the item's sell price (the default, using the addon's sell options), its vendor price, or nothing.
+- **AuctionValue**: the neutral auction houses (Booty Bay, Gadgetzan, Everlook) keep their own prices, apart from your faction's.
+  - **New controls**:
+    - **Neutral AH** tick, bottom right of the `/av` window, shows the neutral prices.
+- **AuctionTooltip**: Neutral now and Neutral 7d lines, once you've scanned or searched at a neutral auction house.
 
 ## Version 17 (2026-12-15)
 
