@@ -9,6 +9,7 @@ ns.DEFAULTS = {
     sellSource = "weekMed",  -- see ns.Price.SELL_SOURCES
     vendorWhenHigher = true, -- use the vendor price when it beats the AH price
     ahCut = true,            -- count AH prices after the AH cut
+    learnMinExact = 0,       -- a typed value the slider can't show (0 = none); wins over learnMin
     learnMin = 10,           -- your own disenchants replace Classic odds from this many
 }
 
@@ -16,6 +17,18 @@ ns.OnLoaded(function()
     DisenchantValueDB = DisenchantValueDB or {}
     DisenchantValueDB.learned = DisenchantValueDB.learned or {}
 end)
+
+-- The slider's value for a typed number: rounded to tens, 10 to 1000.
+function ns.SliderLearnMin(n)
+    return math.max(10, math.min(1000, math.floor(n / 10 + 0.5) * 10))
+end
+
+-- How many disenchants of a kind before your own odds are used.
+function ns.LearnMin()
+    local s = ns.settings
+    if s.learnMinExact and s.learnMinExact > 0 then return s.learnMinExact end
+    return s.learnMin
+end
 
 -- The bracket (ns.DE_BRACKETS id) a disenchantable item belongs to, or nil.
 function ns.BracketOf(itemID)

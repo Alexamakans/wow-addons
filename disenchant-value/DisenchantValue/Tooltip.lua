@@ -22,7 +22,6 @@ end
 
 local function amount(o, source)
     local lo, hi = o.min, o.max
-    if source == "learned" then lo, hi = math.floor(lo + 0.5), math.floor(hi + 0.5) end
     return lo == hi and tostring(lo) or (lo .. "-" .. hi)
 end
 
@@ -42,7 +41,7 @@ local function addLines(tooltip)
     end
 
     local outcomes, source, n = ns.Outcomes(bracket, DisenchantValueDB and DisenchantValueDB.learned,
-        ns.settings.learnMin)
+        ns.LearnMin())
     local value, partial = ns.ExpectedValue(outcomes, priceOf)
     add(tooltip, "Disenchant", value and (money(value) .. (partial and "+" or "")) or "?")
 

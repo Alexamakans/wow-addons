@@ -4,7 +4,7 @@ local _, ns = ...
 -- never counted. Which item was cast on comes from the bag click during targeting.
 
 local DISENCHANT = 13262
-local PAIR_WINDOW = 2   -- seconds between the targeting click and the cast being sent
+local PAIR_WINDOW = 0.5 -- seconds between the targeting click and the cast being sent
 local LOOT_WINDOW = 1.5 -- seconds from a finished cast to its loot window
 
 local function clean(v)
@@ -17,21 +17,28 @@ local click -- the latest bag click while targeting: { itemID, time }
 local done  -- a finished Disenchant: { itemID, time }
 
 -- Joins the click and the cast (either may have come first) when they are close enough
--- and, if both names are known, the clicked item's name is the cast's target.
+-- and, if both names are known, the clicked item's name is the cast's target. Without a
+-- target name only a click that came before the cast is accepted. The click is used up
+-- either way, so it is never paired twice.
 local function pair()
     if not sent or sent.itemID or not click then return end
-    if math.abs(sent.time - click.time) > PAIR_WINDOW then return end
-    local name = C_Item.GetItemInfo(click.itemID)
-    if name and sent.name and name ~= sent.name then
-        sent = nil
+    local c = click
+    if math.abs(sent.time - c.time) > PAIR_WINDOW then return end
+    local name = ns.ItemName(c.itemID)
+    if name and sent.name then
+        if name ~= sent.name then
+            sent = nil
+            click = nil
+            return
+        end
+    elseif not sent.name and c.time > sent.time then
         return
     end
-    sent.itemID = click.itemID
+    sent.itemID = c.itemID
     click = nil
 end
 
 hooksecurefunc(C_Container, "UseContainerItem", function(bag, slot)
-    if not SpellIsTargeting() then return end
     local id = clean(C_Container.GetContainerItemID(bag, slot))
     if not id then return end
     click = { itemID = id, time = GetTime() }
@@ -42,19 +49,21 @@ ns.On("UNIT_SPELLCAST_SENT", function(unit, target, castGUID, spellID)
     if unit ~= "player" or clean(spellID) ~= DISENCHANT then return end
     sent = { castGUID = clean(castGUID), name = clean(target), time = GetTime() }
     pair()
+    click = nil
 end)
 
 ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, castGUID, spellID)
     if unit ~= "player" or clean(spellID) ~= DISENCHANT then return end
     castGUID = clean(castGUID)
-    if not sent or sent.castGUID ~= castGUID then return end
+    if not sent or (castGUID and sent.castGUID and sent.castGUID ~= castGUID) then return end
     if sent.itemID then done = { itemID = sent.itemID, time = GetTime() } end
     sent = nil
 end)
 
-local function failed(unit, castGUID)
-    if unit ~= "player" then return end
-    if sent and sent.castGUID == clean(castGUID) then sent = nil end
+local function failed(unit, castGUID, spellID)
+    if unit ~= "player" or clean(spellID) ~= DISENCHANT then return end
+    castGUID = clean(castGUID)
+    if sent and not (castGUID and sent.castGUID and sent.castGUID ~= castGUID) then sent = nil end
 end
 ns.On("UNIT_SPELLCAST_FAILED", failed)
 ns.On("UNIT_SPELLCAST_INTERRUPTED", failed)

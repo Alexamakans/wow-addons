@@ -42,6 +42,7 @@ def main(d):
         sys.exit(1)
 
     lists = {}
+    unbracketed = []
     for item_id, r in sorted(sparse.items()):
         cls = classes.get(item_id)
         if cls not in (2, 4):
@@ -55,6 +56,8 @@ def main(d):
             if bc == cls and bq == quality and lo <= level <= hi:
                 lists.setdefault(bid, []).append(item_id)
                 break
+        else:
+            unbracketed.append(item_id)
     count = sum(len(v) for v in lists.values())
     lines = [
         "-- Disenchantable weapons and armor: ns.DE_BRACKETS[bracketID] = { class, quality,",
@@ -86,7 +89,7 @@ def main(d):
     ]
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
-    print("items:", count)
+    print("items:", count, "no bracket:", len(unbracketed), unbracketed[:10])
     for bid in sorted(lists):
         c, q, lo, hi = brackets[bid]
         print("  bracket %d class %d quality %d %d-%d: %d" % (bid, c, q, lo, hi, len(lists[bid])))

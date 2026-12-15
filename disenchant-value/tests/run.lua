@@ -110,6 +110,15 @@ test("learned odds take over at learnMin, not one below", function()
     eq(select(2, ns.Outcomes(4, learned, 10)), "classic")
 end)
 
+test("LearnMin prefers the typed value", function()
+    ns.settings = { learnMin = 10, learnMinExact = 0 }
+    eq(ns.LearnMin(), 10)
+    ns.settings.learnMinExact = 37
+    eq(ns.LearnMin(), 37)
+    eq(ns.SliderLearnMin(37), 40); eq(ns.SliderLearnMin(3), 10); eq(ns.SliderLearnMin(99999), 1000)
+    ns.settings = nil
+end)
+
 test("record tracks amounts", function()
     local learned = {}
     ns.Record(learned, 4, { [10940] = 1 })

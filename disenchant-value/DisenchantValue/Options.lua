@@ -9,7 +9,9 @@ local learn -- the "Use mine after" setting, for the typed number
 
 local function setFromBox(dialog)
     local n = math.floor(tonumber(editBoxOf(dialog):GetText()) or 0)
-    if n >= 1 and n <= 99999 and learn then learn:SetValue(n) end
+    if n < 1 or n > 99999 then return end
+    ns.settings.learnMinExact = n
+    if learn then learn:SetValue(ns.SliderLearnMin(n)) end
 end
 
 local function registerPopup()
@@ -22,7 +24,7 @@ local function registerPopup()
         OnShow = function(dialog)
             local box = editBoxOf(dialog)
             box:SetNumeric(true)
-            box:SetText(tostring(ns.settings.learnMin))
+            box:SetText(tostring(ns.LearnMin()))
             box:HighlightText()
         end,
         OnAccept = function(dialog) setFromBox(dialog) end,
@@ -50,7 +52,16 @@ ns.OnLoaded(function()
         "List each material under the value: its chance, amount and price, and whether the odds are Classic estimates or yours.")
     ns.Price.SellOptions(o)
     local tooltip = "The odds are Classic community estimates until you have disenchanted this many items of one kind (same type, quality and item level range). Then your own results are used. The slider moves in tens; the button below takes any number."
-    learn = o:Slider("learnMin", "Use mine after", tooltip, 10, 1000, 10, function(v) return tostring(v) end)
+    learn = o:Slider("learnMin", "Use mine after", tooltip, 10, 1000, 10, function(v)
+            local exact = ns.settings.learnMinExact
+            if exact and exact > 0 and ns.SliderLearnMin(exact) == v then return tostring(exact) end
+            return tostring(v)
+        end, function()
+            local exact = ns.settings.learnMinExact
+            if exact and exact > 0 and ns.SliderLearnMin(exact) ~= ns.settings.learnMin then
+                ns.settings.learnMinExact = 0
+            end
+        end)
     o:Button("Type a number", "Type a number", function()
         StaticPopup_Show("DISENCHANTVALUE_LEARNMIN")
     end, tooltip)
