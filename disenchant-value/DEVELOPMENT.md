@@ -1,0 +1,56 @@
+# DisenchantValue: development
+
+For working on DisenchantValue in this repository. What it does is in [`DisenchantValue/README.txt`](DisenchantValue/README.txt), which ships with the addon. Design: [`docs/superpowers/specs/2026-12-15-disenchant-value-design.md`](../docs/superpowers/specs/2026-12-15-disenchant-value-design.md).
+
+## Untested in game
+
+1. The `0x8000` item flag used to decide what can be disenchanted (`Data.lua`).
+2. The loot window after a Disenchant: `LOOT_OPENED`, `GetLootSlotInfo`/`GetLootSlotLink` quantities.
+3. The bag-click hook (`C_Container.UseContainerItem` while `SpellIsTargeting()`) and its order versus `UNIT_SPELLCAST_SENT`; `Learn.lua` accepts either order within 2 seconds.
+4. The `UNIT_SPELLCAST_SENT` target being the item's name (used to reject a mismatched click).
+5. Real odds versus the Classic estimates in `Odds.lua`.
+6. Tooltip and options fit: line widths, the `+`, the breakdown.
+7. The slider showing a typed value that is not a multiple of 10 (the "Type a number" popup sets it through `setting:SetValue`).
+
+## Install
+
+`DisenchantValue` is symlinked into the game's `_forever_/Interface/AddOns/`.
+
+## Tests
+
+```sh
+luajit tests/run.lua          # from disenchant-value/
+luajit shared/tests/run.lua   # from the repository root
+```
+
+## Regenerate data
+
+`Data.lua` (which items can be disenchanted and their bracket) is generated. Download the tables into an empty scratch directory, then run the generator:
+
+```sh
+d=$(mktemp -d)
+for t in ItemDisenchantLoot ItemSparse Item; do
+  curl -L -o "$d/$t.csv" "https://wago.tools/db2/$t/csv?build=1.60.1.70938"
+done
+python3 -I scripts/gen-disenchant.py "$d"
+```
+
+The generator also checks that every material in `Odds.lua` has Forever's item name in its comment. `Odds.lua` is hand-written Classic odds per bracket.
+
+## APIs used
+
+- `TooltipDataProcessor.AddTooltipPostCall`, `C_Item.GetItemInfoInstant`, `GetMoneyString`.
+- `ns.Price.Sell`/`SellOptions`, `ns.ModifierHeld`, `ns.AddModifierHint`, `ns.RefreshTooltipOnModifier`, `ns.TooltipItemLink`, `ns.ItemName` (shared).
+- Learning: `hooksecurefunc(C_Container, "UseContainerItem")`, `C_Container.GetContainerItemID`, `SpellIsTargeting`, `UNIT_SPELLCAST_SENT`/`SUCCEEDED`, `LOOT_OPENED`, `GetNumLootItems`, `GetLootSlotType`, `GetLootSlotLink`, `GetLootSlotInfo`.
+- Options: `StaticPopupDialogs` / `StaticPopup_Show` (as in CraftPlanner).
+
+## Detailed behaviour
+
+- Disenchant is spell 13262 (Forever's SpellName, build 70938).
+- `ns.DE_ITEMS[itemID]` gives the bracket (an `ItemDisenchantLoot` row) of a disenchantable item. `ns.ODDS[class][quality][minLevel]` lists `{ chance, itemID, min, max }` rows, each bracket's chances adding up to 1.
+- `ns.Outcomes` uses your recorded disenchants for a bracket once it has `learnMin` or more (exactly that number, not one more), else Classic odds. Saved in `DisenchantValueDB.learned[bracket] = { n, drops = { [itemID] = { times, total, lo, hi } } }`.
+- `ns.ExpectedValue`: sum of `chance * average amount * price`. A material without a price counts 0 and marks the value partial (`+`); with no prices at all it is nil (`?`).
+- Prices use the shared sell options (`sellSource` default `weekMed`, `vendorWhenHigher`, `ahCut`).
+- A loot window is recorded only after a finished Disenchant cast on a known item (within 1.5 s), so corpses and chests are never counted.
+- Tooltip: the `Disenchant` line, then with `breakdown` one line per material (`pct  amount name`, price each) and a grey `Classic odds` or `Your N disenchants`. Learned amounts are rounded.
+- Options: `learnMin` slider 10 to 1000 in tens; "Type a number" accepts 1 to 99999; "Forget my disenchants" empties `learned`.
