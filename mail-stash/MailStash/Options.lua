@@ -66,6 +66,8 @@ ns.OnLoaded(function()
         function() ns.Run:Refresh() end)
     o:Checkbox("autofill", "Auto-fill destination",
         "When the Send Mail tab opens with an empty To: box, put the default destination in it.")
+    o:Checkbox("keepRecipient", "Keep last recipient",
+        "After a mail goes out, put the name you just mailed back in the To: box, selected, so the next mail goes to them too or typing replaces it.")
     o:Checkbox("showPanel", "Show panel with Send Mail",
         "The list of what would be mailed, with the Mail items button, docked next to the mailbox. When off, open it from the arrow next to To:.")
 

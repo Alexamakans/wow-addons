@@ -21,6 +21,8 @@ USING IT
   another character.
 - Right-click an item under Kept to always send it.
 - Gold and C.O.D. are never sent.
+- After you send a mail, the name you mailed stays in the To: box (selected,
+  so typing replaces it).
 
 WHAT STAYS
 
@@ -46,5 +48,6 @@ WITH CRAFTPLANNER
 OPTIONS
 
 Esc > Options > AddOns > MailStash: your default character, filling in the To:
-box, showing the panel, which categories to keep, your keep and send lists,
-and Send next mail by itself (off by default).
+box, keeping the last recipient after sending, showing the panel, which
+categories to keep, your keep and send lists, and Send next mail by itself
+(off by default).

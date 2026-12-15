@@ -4,6 +4,12 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
+## Unreleased
+
+- **MailStash**: after you send a mail, the To: box keeps the name you just mailed (selected, so typing a new name replaces it).
+  - **New controls**:
+    - **Keep last recipient** in the options (on by default).
+
 ## Version 18 (2026-12-15)
 
 - **QuestMap** (was TrackedQuestMap; the folder keeps its old name, so your settings carry over): quest markers now show on the continent maps and the map of the whole world too, not only on zone maps. Hover one for its objectives, click it to follow the quest. With **Only tracked quests** on, only those quests get markers there too.

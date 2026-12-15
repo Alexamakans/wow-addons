@@ -20,6 +20,7 @@ For working on MailStash in this repository. What it does is in [`MailStash/READ
 14. Send requested: the split (`C_Container.SplitContainerItem`, then `C_Container.PickupContainerItem` on a free slot) puts exactly n in a free slot; each mail holds the exact requested counts; the request disappears from both characters' trackers after sending; one recipient's mails follow another's.
 15. Withdraw requested: the button sits left of Deposit in the Forever bank frame's bottom bar; `C_Container.UseContainerItem` moves a bank stack to the bags; a split lands in a free bag slot; no taint.
 16. Each character keeps its own default destination (`MailStashCharacter`, per character): set different ones on two characters, log between them, and each keeps its own. A character with none yet starts from the last account-wide value.
+17. After any mail of your own goes out, To: shows the name just mailed, selected, with the keyboard focus (`hooksecurefunc("SendMailFrame_Reset")`, which the game calls only on `MAIL_SEND_SUCCESS`; the name comes from a `SendMail` hook). Typing replaces it. During a run the next mail's recipient still loads.
 
 ## Install
 
@@ -48,6 +49,7 @@ The addon that adds a panel beside the Send Mail tab. It mails everything this c
 - **Mail items**, the bottom button, labelled **Send to <name> (N)** (or **Send to 2 characters (N)** when items are routed to several): N is how many mails. It loads the first mail: recipient, subject `Stash 1/3` and up to 12 attachments. Press the normal **Send**. When the mail is out, the next one loads by itself.
 - **The arrow next to To:** pick a recipient from your default destination, your routing destinations and your other characters on this realm and faction. "Make … the default" sets the To: box as this character's default destination (each character has its own). It takes a full name ("First Last"), or a first name that only one of your characters has. A character shows up in the list once it has logged in with MailStash.
 - Typed gold or a C.O.D. amount is cleared when a run starts: gold is never sent.
+- **Keep last recipient** (on by default): the game empties To: after every successful send; MailStash puts the name just mailed back, selected, so the next mail goes to the same character or typing replaces it. It is forgotten when the mailbox closes.
 - A send the game doesn't answer within 15 seconds counts as failed. If the success arrives later, the run carries on.
 - Editing the recipient or the attachments yourself stops the run. Press Mail items again to start over from your current bags.
 - Mail items is disabled while a mail is being sent, from a Reply, and when the default destination is empty or this character.

@@ -5,6 +5,7 @@ local _, ns = ...
 ns.DEFAULTS = {
     destination = "",
     autofill = true,
+    keepRecipient = true,
     keepPotions = true,
     keepElixirs = true,
     keepFlasks = true,

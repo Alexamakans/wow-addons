@@ -1,5 +1,6 @@
--- The Send Mail tab: a destination picker (the arrow next to "To:") and the default
--- destination filled in when the tab opens. The Mail items button is in the panel.
+-- The Send Mail tab: a destination picker (the arrow next to "To:"), the default
+-- destination filled in when the tab opens, and the last recipient put back after a
+-- send. The Mail items button is in the panel.
 local _, ns = ...
 
 local picker
@@ -72,8 +73,24 @@ local function autofill()
     end
 end
 
+-- The game empties To: after every successful send (SendMailFrame_Reset, called only on
+-- MAIL_SEND_SUCCESS). Put the name just mailed back, selected, so typing replaces it.
+-- A run loads its own recipient afterwards.
+local lastSent
+
+local function keepRecipient()
+    if not ns.settings.keepRecipient or not lastSent or lastSent == "" then return end
+    if (SendMailNameEditBox:GetText() or "") ~= "" then return end
+    SendMailNameEditBox:SetText(lastSent)
+    SendMailNameEditBox:HighlightText()
+end
+
 ns.OnLoaded(function()
     if not SendMailFrame then return end
     build()
     SendMailFrame:HookScript("OnShow", autofill)
+    hooksecurefunc("SendMail", function(name) lastSent = strtrim(name or "") end)
+    if SendMailFrame_Reset then hooksecurefunc("SendMailFrame_Reset", keepRecipient) end
 end)
+
+ns.On("MAIL_CLOSED", function() lastSent = nil end)
