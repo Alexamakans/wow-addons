@@ -4,6 +4,22 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
+## Version 17 (2026-12-15)
+
+- **DisenchantValue** (new): shows what an item is expected to be worth if you disenchant it, in its tooltip. Hold the details key for each material's chance, amount and price. A `+` means some materials have no price yet; `?` means none do. Odds start as Classic's community table and switch to your own results once you've disenchanted enough items of a kind. Prices come from AuctionValue.
+  - **New controls**:
+    - Options: **Show in item tooltips**, **Show prices** (always, or only while Alt, Ctrl or Shift is held), **Show the breakdown**, and the price options below.
+    - **Use mine after**: how many of your own disenchants of a kind before your results replace the Classic odds (10 to 1000 in tens). **Type a number** sets any number.
+    - **Forget my disenchants** clears what it has learned.
+- **Prices, every addon that values items**: AuctionTooltip, LootTracker, CraftPlanner and ProfessionPlan now offer the same price options. Your old choices carry over.
+  - **New controls**:
+    - **Sell price**: vendor, or the auction house's current or 7-day low, median or high.
+    - **Use vendor when higher** and **Take off the AH cut** (both on by default). With the cut on, auction values are 5% lower than before.
+    - **Buy price** (CraftPlanner, ProfessionPlan): the same auction prices, or the actual listings for the amount you need. CraftPlanner gains the listings choice.
+    - **Routes: count sales** (ProfessionPlan) replaces the old "crafted items are sold" choice.
+- **AuctionTooltip**: the "AH value" line is now "Value" and follows the price options above (it used to always be the 7-day median). A grey "(vendor)" shows when the vendor price is used.
+- **Options pages**: long option names were shortened so the game no longer cuts them off with "...". The full explanation is in each option's tooltip.
+
 ## Version 16 (2026-12-14)
 
 New controls are listed under **New controls** in each addon's entry.
