@@ -97,8 +97,8 @@ Saved account-wide in `DisenchantValueDB.learned[bracketID] =
 average amount = total / times. Disenchant results don't depend on the
 character, faction or ruleset, so it is not split by `ns.Group()`.
 
-Once a bracket has 10 or more of your own disenchants, those replace the
-Classic odds for that bracket. Below that, the Classic odds are used.
+Once a bracket has at least the set number of your own disenchants (default
+10, see Options), those replace the Classic odds for that bracket. Below that, the Classic odds are used.
 
 Nothing here can be tested without an enchanter. It does nothing until one
 disenchants.
@@ -152,6 +152,12 @@ Esc > Options > AddOns > DisenchantValue. Labels 26 characters or fewer.
 - Show the breakdown (`breakdown`, on)
 - `ns.Price.SellOptions(o)`: Sell price (`sellSource`, default `weekMed`,
   like AuctionTooltip), Use vendor when higher (on), Take off the AH cut (on)
+- Use mine after (`learnMin`, default 10): how many of your own disenchants
+  of a kind replace the Classic odds. A slider from 10 to 1000 in steps of
+  10, plus a button row "Type a number" that opens a popup with a numeric
+  box (the CraftPlanner `Tracker.lua` StaticPopup pattern) taking any whole
+  number from 1 to 99999; it sets the slider's setting, so the slider
+  shows the typed value.
 - Button: Forget my disenchants (clears `learned`)
 
 ## Decisions from the builder check
@@ -185,7 +191,8 @@ Esc > Options > AddOns > DisenchantValue. Labels 26 characters or fewer.
 ## Tests (minimal)
 
 - Expected value of a bracket from Classic odds, and with a missing price.
-- Learned odds replace Classic odds at 10 disenchants, not at 9.
+- Learned odds replace Classic odds at the set number, not one below it
+  (checked at 10 and at a typed value such as 25).
 - `DE_ITEMS` expansion gives the right bracket for a known item.
 - Every bracket's chances add up to 1 within 0.001.
 - A missing material price gives the `+` value; no prices gives `?`.

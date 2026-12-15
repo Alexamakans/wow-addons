@@ -15,8 +15,8 @@
 - WoW Forever only (interface 16001). Use only APIs the repo already calls: `TooltipDataProcessor.AddTooltipPostCall`, `ns.TooltipItemLink`, `ns.ModifierHeld`/`AddModifierHint`/`RefreshTooltipOnModifier`, `ns.ItemName`, `ns.Price.Sell`/`SellOptions`, `hooksecurefunc(C_Container, "UseContainerItem")`, `C_Container.GetContainerItemID`, `SpellIsTargeting`, `UNIT_SPELLCAST_SENT`/`SUCCEEDED`, `LOOT_OPENED`, `GetNumLootItems`, `GetLootSlotType`, `GetLootSlotLink`, `GetLootSlotInfo`, `GetMoneyString` (see `loot-tracker/LootTracker/Loot.lua`, `auction-tooltip/AuctionTooltip/Tooltip.lua`).
 - Disenchant is spell 13262 (checked in Forever's SpellName at 1.60.1.70938).
 - Addon dir `disenchant-value/DisenchantValue/`; `.toc` lists `Common.lua` first. `## SavedVariables: DisenchantValueSettings, DisenchantValueDB`. Never hand-edit `Common.lua` copies; run `scripts/sync-shared.sh` to create/refresh it.
-- Setting keys and labels exactly: `tooltips` "Show in item tooltips" (true), `tooltipModifier` "Show prices" (`"none"`), `breakdown` "Show the breakdown" (true), `ns.Price.SellOptions(o)` (defaults `sellSource = "weekMed"`, `vendorWhenHigher = true`, `ahCut = true`), button "Forget my disenchants". Labels at most 26 characters.
-- Learned odds replace Classic odds for a bracket at `n >= 10` (constant `ns.LEARN_MIN = 10`).
+- Setting keys and labels exactly: `tooltips` "Show in item tooltips" (true), `tooltipModifier` "Show prices" (`"none"`), `breakdown` "Show the breakdown" (true), `ns.Price.SellOptions(o)` (defaults `sellSource = "weekMed"`, `vendorWhenHigher = true`, `ahCut = true`), `learnMin` "Use mine after" (10; slider 10-1000 step 10, plus a "Type a number" button for any whole number 1-99999), button "Forget my disenchants". Labels at most 26 characters.
+- Learned odds replace Classic odds for a bracket at `n >= ns.settings.learnMin` (default 10).
 - No chat output for results. README.txt plain text, lines at most 78 columns.
 - Commit straight to `main`, one commit per task, message ending `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - Done for every task: `luajit shared/tests/run.lua` (repo root), `(cd disenchant-value && luajit tests/run.lua)`, `scripts/sync-shared.sh --check`.
@@ -24,7 +24,7 @@
 ## Review Focus
 
 - Expected value with a missing material price must count it as 0 and mark the value partial; no prices at all gives nil (`?`), never 0: Task 3 tests.
-- Learned odds take over at exactly 10 disenchants, not 9: Task 3 test.
+- Learned odds take over at exactly the set number, not one below: Task 3 test (10 and 25).
 - Every bracket's chances add up to 1 (within 0.001) and every DB2 bracket has odds: Task 1 test.
 - A loot window not caused by a Disenchant cast (a corpse, a chest) must never be recorded: Task 4 (logic reviewed by reading; client-only).
 - Material item IDs in `Odds.lua` match Forever's item names: Task 2 generator check.
@@ -113,7 +113,7 @@ Material check: parse `disenchant-value/DisenchantValue/Odds.lua` lines matching
 
 Header lines: what it is, "Generated from the ItemDisenchantLoot, ItemSparse and Item DB2s of build 1.60.1.70938 by scripts/gen-disenchant.py; don't edit.", the item count. Print the count (expect about 5,500).
 
-- [ ] **Step 1: Write failing test** "DE_ITEMS gives the bracket": pick one item from the generated output after Step 3 isn't possible first, so write the test against a known Classic green: Ironforge... — instead assert structural facts: `ns.DE_ITEM_COUNT > 4000`; for 20 entries of `DE_ITEMS`, `DE_BRACKETS[b]` exists; plus one concrete item chosen by the implementer from the CSV (state its ID, class, quality, ilvl in the report) maps to the bracket with matching class/quality/range.
+- [ ] **Step 1: Write failing test** "DE_ITEMS gives the bracket": `ns.DE_ITEM_COUNT > 4000`; for 20 entries of `DE_ITEMS`, `DE_BRACKETS[b]` exists; plus one concrete item the implementer picks from ItemSparse before writing the test (state its ID, class, quality and item level in the report) maps to the bracket with that class, quality and range.
 - [ ] **Step 2: Run**: FAIL (Data.lua is a stub).
 - [ ] **Step 3: Implement** the generator; download the CSVs; run it; confirm the material check passes (fix `Odds.lua` IDs only if Forever's data says otherwise, and report any change).
 - [ ] **Step 4: Run** the three done checks: PASS.
@@ -128,13 +128,12 @@ Header lines: what it is, "Generated from the ItemDisenchantLoot, ItemSparse and
 **Interfaces:**
 - Consumes: `ns.ODDS`, `ns.DE_BRACKETS`, `ns.DE_ITEMS`, `ns.Price.Sell(itemID, settings)`.
 - Produces:
-  - `ns.LEARN_MIN = 10`
   - `ns.BracketOf(itemID)` -> bracketID or nil.
-  - `ns.Outcomes(bracketID, learned)` -> list of `{ chance, itemID, min, max, avg }` sorted by chance descending, and source `"classic"` or `"learned"`, plus `n` when learned. `learned` is `DisenchantValueDB.learned` (may be nil). Learned: `chance = times / n`, `avg = total / times`, `min`/`max` the smallest/largest single amount seen. Classic: `avg = (min + max) / 2`.
+  - `ns.Outcomes(bracketID, learned, learnMin)` -> list of `{ chance, itemID, min, max, avg }` sorted by chance descending, and source `"classic"` or `"learned"`, plus `n` when learned. `learned` is `DisenchantValueDB.learned` (may be nil); learned odds are used when `n >= learnMin`. Learned: `chance = times / n`, `avg = total / times`, `min`/`max` the smallest/largest single amount seen. Classic: `avg = (min + max) / 2`.
   - `ns.ExpectedValue(outcomes, priceOf)` -> `value, partial` where `priceOf(itemID)` returns copper or nil. Unpriced outcomes count 0 and set `partial = true`; if none is priced, returns nil. Value is `math.floor` of the sum.
   - `ns.Record(learned, bracketID, drops)` where `drops = { [itemID] = quantity }`: `n += 1`; per item `times += 1`, `total += quantity`, `lo`/`hi` updated. Saved shape: `learned[bracketID] = { n = 0, drops = { [itemID] = { times, total, lo, hi } } }` (named fields).
 
-- [ ] **Step 1: Write failing tests**: "classic expected value" (a bracket with priceOf returning fixed prices; check exact copper); "missing price is partial" (one material nil gives value from the others and `partial == true`); "no prices gives nil"; "learned odds take over at 10, not 9" (record 9 casts: source classic; 10th: learned, chances from counts); "record tracks amounts" (two records, `avg`, `min`, `max`).
+- [ ] **Step 1: Write failing tests**: "classic expected value" (a bracket with priceOf returning fixed prices; check exact copper); "missing price is partial" (one material nil gives value from the others and `partial == true`); "no prices gives nil"; "learned odds take over at learnMin, not one below" (learnMin 10: 9 casts classic, 10th learned with chances from counts; learnMin 25: 24 classic, 25 learned); "record tracks amounts" (two records, `avg`, `min`, `max`).
 - [ ] **Step 2: Run**: FAIL.
 - [ ] **Step 3: Implement** in `Core.lua`. Also in `ns.OnLoaded`: `DisenchantValueDB = DisenchantValueDB or {}; DisenchantValueDB.learned = DisenchantValueDB.learned or {}`.
 - [ ] **Step 4: Run** the three done checks: PASS.
@@ -171,16 +170,16 @@ Behaviour (client-only, no tests; mirror `loot-tracker/LootTracker/Loot.lua`, in
 
 Tooltip (pattern: `auction-tooltip/AuctionTooltip/Tooltip.lua`):
 - `addLines(tooltip)`: return unless `ns.settings.tooltips`; link via `ns.TooltipItemLink`; item ID from the link; `bracket = ns.BracketOf(id)`, return if nil. Then the modifier check exactly as AuctionTooltip (`ns.ModifierHeld` / `ns.AddModifierHint`).
-- `outcomes, source, n = ns.Outcomes(bracket, DisenchantValueDB and DisenchantValueDB.learned)`; `value, partial = ns.ExpectedValue(outcomes, function(m) return (ns.Price.Sell(m, ns.settings)) end)`.
+- `outcomes, source, n = ns.Outcomes(bracket, DisenchantValueDB and DisenchantValueDB.learned, ns.settings.learnMin)`; `value, partial = ns.ExpectedValue(outcomes, function(m) return (ns.Price.Sell(m, ns.settings)) end)`.
 - Line 1: `AddDoubleLine("Disenchant", money(value) .. (partial and "+" or ""))` or `"?"`; label colour and white value like AuctionTooltip. `money` = `GetMoneyString(c, true)` as AuctionTooltip does.
 - If `ns.settings.breakdown`: per outcome a double line, left `"  " .. pct .. "  " .. amount .. " " .. name` (pct: whole percent, or one decimal under 1%; amount `min` or `min-max`, learned uses rounded min-max; name from `ns.ItemName(itemID)` or `"?"`), right the price each or `"?"`. Then a grey line: `"Classic odds"` or `"Your " .. n .. " disenchants"`.
 - `TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, addLines)` and `ns.RefreshTooltipOnModifier(...)`.
 
-Options (pattern: AuctionTooltip `Options.lua`): `tooltips`, `tooltipModifier` (`ns.MODIFIER_CHOICES`), `breakdown`, `ns.Price.SellOptions(o)`, `o:Button("Forget my disenchants", fn, tooltip)` where fn empties `DisenchantValueDB.learned`. Tooltips explain: odds are Classic community estimates until you have 10 disenchants of a kind; the `+` means some materials have no price.
+Options (pattern: AuctionTooltip `Options.lua`): `tooltips`, `tooltipModifier` (`ns.MODIFIER_CHOICES`), `breakdown`, `ns.Price.SellOptions(o)`, `local learn = o:Slider("learnMin", "Use mine after", tooltip, 10, 1000, 10, fmt)` then `o:Button("Type a number", ...)` opening a StaticPopup `DISENCHANTVALUE_LEARNMIN` copied from `craft-planner/CraftPlanner/Tracker.lua` (`hasEditBox`, `SetNumeric(true)`, `maxLetters = 5`, prefilled with the current value; accept sets `learn:SetValue(n)` for 1 <= n <= 99999, ignores anything else), then `o:Button("Forget my disenchants", fn, tooltip)` where fn empties `DisenchantValueDB.learned`. Tooltips explain: odds are Classic community estimates until you have this many disenchants of a kind (the slider moves in tens, the button takes any number); the `+` means some materials have no price.
 
 README.txt: what it shows (value, breakdown, `+`, `?`, where odds come from), that it needs AuctionValue for prices, options. Plain text, at most 78 columns.
 
-DEVELOPMENT.md (pattern: `auction-tooltip/DEVELOPMENT.md` / `loot-tracker/DEVELOPMENT.md`): install for development, tests, regenerate data (download commands + generator usage), APIs used, full behaviour, and "Untested in game": the 0x8000 flag, the loot window, the bag-click hook while targeting and its order versus UNIT_SPELLCAST_SENT, the SENT target being the item name, real odds versus Classic, tooltip/option fit.
+DEVELOPMENT.md (pattern: `auction-tooltip/DEVELOPMENT.md` / `loot-tracker/DEVELOPMENT.md`): install for development, tests, regenerate data (download commands + generator usage), APIs used, full behaviour, and "Untested in game": the 0x8000 flag, the loot window, the bag-click hook while targeting and its order versus UNIT_SPELLCAST_SENT, the SENT target being the item name, real odds versus Classic, tooltip/option fit, the slider showing a typed value that isn't a multiple of 10.
 
 - [ ] **Step 1: Implement** Tooltip, Options, README, DEVELOPMENT, forever-notes.
 - [ ] **Step 2: Run** the three done checks: PASS (the root test also enforces label length).
