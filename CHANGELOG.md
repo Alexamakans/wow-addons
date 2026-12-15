@@ -4,7 +4,7 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
-## Unreleased
+## Version 19 (2026-12-15)
 
 - **MailStash**: after you send a mail, the To: box keeps the name you just mailed (selected, so typing a new name replaces it).
   - **New controls**:
