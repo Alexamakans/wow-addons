@@ -141,27 +141,20 @@ function Plan.Route(opts)
         i = back[s][i]
     end
 
-    -- Group the points into steps, with learn and rank steps in between.
-    local learned, spend, sales = {}, 0, 0
+    -- Group the points into steps, with rank steps in between (learn steps are added
+    -- from the craft steps by Plan.Learns, below).
+    local spend, sales = 0, 0
     local step
     for s = from, reached - 1 do
         local u = usable[used[s]]
         local rank = rankAt(s)
         if rank and (opts.maxRank or 0) <= s then
             local cost = opts.rankCost(s)
-            if not cost then result.unknownCost = true end
             result.steps[#result.steps + 1] = { kind = "rank", cap = s, name = rank.name, cost = cost }
             spend = spend + (cost or 0)
             step = nil
         end
         if not (step and step.recipe == u.recipe) then
-            if not u.info.known and not learned[u.recipe] then
-                learned[u.recipe] = true
-                if not u.info.cost then result.unknownCost = true end
-                result.steps[#result.steps + 1] = { kind = "learn", recipe = u.recipe, cost = u.info.cost,
-                    how = u.info.how, info = u.info }
-                spend = spend + (u.info.cost or 0)
-            end
             step = { kind = "craft", recipe = u.recipe, info = u.info, from = s, to = s, expected = 0,
                 spendSum = 0, madeSum = {}, value = u.value, color = Skill.Color(u.recipe, s) }
             result.steps[#result.steps + 1] = step
@@ -190,11 +183,41 @@ function Plan.Route(opts)
         end
     end
     result.spend, result.sales, result.total = spend, sales, spend - sales
-    return result
+    return Plan.Learns(result, function(recipe) return false end)
+end
+
+-- The route with a learn step before the first craft of each recipe not known yet,
+-- from that craft step's info (cost, how), and spend and total paying for them. Any
+-- learn steps it had are replaced, so a locked route stops asking to learn what the
+-- character has learned since. known(recipe) -> whether the character knows it now
+-- (a craft step's info.known counts too).
+function Plan.Learns(route, known)
+    local steps, seen, spend, unknown = {}, {}, route.spend, nil
+    for _, st in ipairs(route.steps) do
+        if st.kind == "learn" then
+            spend = spend - (st.cost or 0)
+        else
+            if st.kind == "craft" and not seen[st.recipe] then
+                seen[st.recipe] = true
+                if not (st.info.known or known(st.recipe)) then
+                    steps[#steps + 1] = { kind = "learn", recipe = st.recipe, cost = st.info.cost,
+                        how = st.info.how, info = st.info }
+                    spend = spend + (st.info.cost or 0)
+                    if not st.info.cost then unknown = true end
+                end
+            end
+            if st.kind == "rank" and not st.cost then unknown = true end
+            steps[#steps + 1] = st
+        end
+    end
+    route.steps, route.spend, route.unknownCost = steps, spend, unknown
+    route.total = spend - route.sales
+    return route
 end
 
 -- A route as saved data, for a locked plan: each step's recipe (and the recipes it
--- crafts along the way) kept as its id, the rest copied.
+-- crafts along the way) kept as its id, the rest copied. Learn steps aren't kept:
+-- Plan.Learns adds them back for what is still unknown.
 local function copy(t)
     local out = {}
     for k, v in pairs(t) do out[k] = type(v) == "table" and copy(v) or v end
@@ -204,14 +227,19 @@ end
 function Plan.Freeze(route)
     local saved = copy(route)
     saved.steps = {}
-    for i, s in ipairs(route.steps) do
-        local st = copy(s)
-        st.recipe = s.recipe and s.recipe.id
-        if s.made then
-            st.made = {}
-            for j, m in ipairs(s.made) do st.made[j] = { recipe = m.recipe.id, crafts = m.crafts } end
+    for _, s in ipairs(route.steps) do
+        if s.kind == "learn" then
+            saved.spend = saved.spend - (s.cost or 0)
+            saved.total = saved.total - (s.cost or 0)
+        else
+            local st = copy(s)
+            st.recipe = s.recipe and s.recipe.id
+            if s.made then
+                st.made = {}
+                for j, m in ipairs(s.made) do st.made[j] = { recipe = m.recipe.id, crafts = m.crafts } end
+            end
+            saved.steps[#saved.steps + 1] = st
         end
-        saved.steps[i] = st
     end
     return saved
 end

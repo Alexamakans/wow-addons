@@ -6,13 +6,13 @@ local _, ns = ...
 local Window = {}
 ns.Window = Window
 
-local WIDTH, VISIBLE_ROWS = 768, 20
+local WIDTH, VISIBLE_ROWS = 1090, 20 -- room for the Level tab's Total cost, Sold at and Crafted value
 local ROW_HEIGHT, ICON_SIZE = 22, 18
 local TOP = 92 -- the inset starts this far below the frame's top
 local HEADER = 20 -- the column headings at the top of the inset
 local LEFT = 62 -- controls start right of the portrait
 local HEIGHT = TOP + HEADER + VISIBLE_ROWS * ROW_HEIGHT + 8 + 30
-local RANGE_W, MONEY_W, LISTED_W, QUEUE_W = 84, 110, 76, 52
+local RANGE_W, MONEY_W, LISTED_W, QUEUE_W, SOURCE_W = 84, 110, 76, 52, 90
 local GREY, RED, GREEN, YELLOW = "|cff808080", "|cffff4040", "|cff40ff40", "|cffffd100"
 local COLORS = { orange = "|cffff8040", yellow = "|cffffff00", green = "|cff40c040", grey = "|cff808080" }
 
@@ -57,20 +57,15 @@ local function money(copper)
     return GetMoneyString(math.floor(copper + 0.5), true)
 end
 
--- Money you gain or lose, the same way on both tabs: a green "+" for a gain, a red "-"
--- for a loss.
+-- Money you gain or lose, the same way on both tabs: green with a "+" for a gain, red
+-- with a "-" for a loss (the coin icons keep their own colours).
 local function gainMoney(copper)
     if copper == nil then return GREY .. "?|r" end
-    if copper > 0 then return GREEN .. "+|r" .. money(copper) end
-    if copper < 0 then return RED .. "-|r" .. money(-copper) end
+    if copper > 0 then return GREEN .. "+" .. money(copper) .. "|r" end
+    if copper < 0 then return RED .. "-" .. money(-copper) .. "|r" end
     return money(0)
 end
 
--- A cost: plain, or a green "+" gain when the crafts sell for more than they cost.
-local function costMoney(copper)
-    if copper ~= nil and copper < 0 then return gainMoney(-copper) end
-    return money(copper)
-end
 
 local function itemName(itemID)
     return ns.ItemName(itemID, redraw) or ("item " .. itemID)
@@ -316,6 +311,25 @@ local function buildRow(row)
     row.Extra:SetJustifyH("RIGHT")
     row.Extra:SetWordWrap(false)
 
+    -- Level tab: a step's total spend and what its crafted items are worth.
+    row.Value = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    row.Value:SetSize(MONEY_W, ROW_HEIGHT)
+    row.Value:SetPoint("RIGHT", row.Money, "LEFT", -4, 0)
+    row.Value:SetJustifyH("RIGHT")
+    row.Value:SetWordWrap(false)
+
+    row.Source = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    row.Source:SetSize(SOURCE_W, ROW_HEIGHT)
+    row.Source:SetPoint("RIGHT", row.Value, "LEFT", -4, 0)
+    row.Source:SetJustifyH("RIGHT")
+    row.Source:SetWordWrap(false)
+
+    row.Spend = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    row.Spend:SetSize(MONEY_W, ROW_HEIGHT)
+    row.Spend:SetPoint("RIGHT", row.Source, "LEFT", -4, 0)
+    row.Spend:SetJustifyH("RIGHT")
+    row.Spend:SetWordWrap(false)
+
     row.Name = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     row.Name:SetJustifyH("LEFT")
     row.Name:SetWordWrap(false)
@@ -345,6 +359,9 @@ local function initRow(row, d)
     row.Stripe:SetShown(d.stripe == true)
     row.Name:SetTextColor(1, 1, 1)
     row.Extra:SetText("")
+    row.Spend:SetText("")
+    row.Source:SetText("")
+    row.Value:SetText("")
     row.Queue:Hide()
     local icon = d.recipe and d.recipe.o and C_Item.GetItemIconByID(d.recipe.o)
     row.Icon:SetTexture(icon or 134400)
@@ -363,7 +380,15 @@ local function initRow(row, d)
         local colors = COLORS[s.color] .. s.color .. "|r"
         if last ~= s.color then colors = colors .. GREY .. "-|r" .. COLORS[last] .. last .. "|r" end
         row.Name:SetText(("%s%s ×%d  (%s)"):format(d.flood and WARN_ICON or "", d.recipe.n, s.crafts, colors))
-        row.Money:SetText(costMoney(s.cost))
+        row.Spend:SetText(money(s.spend))
+        if not d.recipe.o then
+            row.Source:SetText(GREY .. "none|r")
+            row.Value:SetText(GREY .. "none|r")
+        else
+            row.Source:SetText(d.soldAt or GREY .. "?|r")
+            row.Value:SetText(money(d.value))
+        end
+        row.Money:SetText(gainMoney(d.value and d.value - s.spend))
         row.Queue:SetShown(canQueue(d.recipe))
     elseif d.kind == "made" then
         row.Left:SetText("")
@@ -373,13 +398,13 @@ local function initRow(row, d)
         local s = d.step
         row.Left:SetText("")
         row.Name:SetText(YELLOW .. "Learn|r " .. d.recipe.n .. GREY .. " · |r" .. learnText(d.recipe, s.cost, s.how, s.info.where))
-        row.Money:SetText(money(s.cost))
+        row.Money:SetText(gainMoney(s.cost and -s.cost))
     elseif d.kind == "rank" then
         local s = d.step
         row.Left:SetText(tostring(s.cap))
         row.Name:SetText(YELLOW .. ("Train %s %s|r"):format(s.name, ns.ProfessionName(currentProf()) or "")
             .. (s.cost and "" or GREY .. " · cost known once a trainer is visited|r"))
-        row.Money:SetText(money(s.cost))
+        row.Money:SetText(gainMoney(s.cost and -s.cost))
     elseif d.kind == "money" then
         local m = d.row
         row.Left:SetText(gainMoney(m.profit))
@@ -402,7 +427,7 @@ local function initRow(row, d)
         row.Queue:SetShown(canQueue(d.recipe))
     end
     if d.kind ~= "money" then row.Left:SetJustifyH("LEFT") end
-    row.Name:SetPoint("RIGHT", d.kind == "money" and row.Extra or row.Money, "LEFT", -6, 0)
+    row.Name:SetPoint("RIGHT", d.kind == "money" and row.Extra or row.Spend, "LEFT", -6, 0)
 end
 
 -- Building the rows ------------------------------------------------------------------------
@@ -478,6 +503,15 @@ local function setLocked(prof, on)
     end
 end
 
+-- The Sold at column: "Vendor", or the Sell price setting's label for an auction price.
+local function soldAtLabel(to)
+    if to == "vendor" then return "Vendor" end
+    for _, c in ipairs(ns.Price.SELL_SOURCES) do
+        if c[1] == ns.settings.sellSource then return c[2] end
+    end
+    return "AH"
+end
+
 local function levelRows()
     local prof = currentProf()
     local from, to, rank, maxRank = skillBoxes(prof)
@@ -489,6 +523,8 @@ local function levelRows()
     if lock then
         route = ns.Plan.Thaw(lock.route, ns.Data.Get)
         if not route then return {}, "The locked plan uses a recipe this version no longer has. Untick Lock." end
+        -- Learn steps follow what this character knows now, not when it was locked.
+        route = ns.Plan.Learns(route, ns.Knowledge.Known)
     else
         route, why = plan(function() return {
             recipes = ns.Data.ForProf(prof), from = from, to = to, maxRank = maxRank or 0,
@@ -512,6 +548,15 @@ local function levelRows()
         if s.kind == "craft" then
             d.current = rank ~= nil and rank >= s.from and rank < s.to
             d.alts = ns.Knowledge.Alts(s.recipe)
+            -- What the crafted items sell for, whether or not routes count sales: 0 when
+            -- the recipe makes no item (an enchant), nil when the item has no price.
+            if s.recipe.o then
+                local each, to = cost:Sale(s.recipe, true)
+                d.value = each > 0 and s.crafts * each or nil
+                d.soldAt = to and soldAtLabel(to)
+            else
+                d.value = 0
+            end
             if s.sales > 0 and cost:SoldTo(s.recipe) == "ah" then
                 local items = math.floor(s.crafts * (s.recipe.c or 1) + 0.5)
                 local listed = ns.Prices.Listed(s.recipe.o)
@@ -908,7 +953,10 @@ local function create()
         level = {
             heading("Skill", "TOPLEFT", 8, RANGE_W),
             heading("Step", "TOPLEFT", name, 200),
-            heading("Cost", "TOPRIGHT", moneyRight, MONEY_W, "RIGHT"),
+            heading("Total cost", "TOPRIGHT", moneyRight - 2 * (MONEY_W + 4) - SOURCE_W - 4, MONEY_W, "RIGHT"),
+            heading("Sold at", "TOPRIGHT", moneyRight - 2 * (MONEY_W + 4), SOURCE_W, "RIGHT"),
+            heading("Crafted value", "TOPRIGHT", moneyRight - MONEY_W - 4, MONEY_W, "RIGHT"),
+            heading("Profit", "TOPRIGHT", moneyRight, MONEY_W, "RIGHT"),
         },
         money = {
             heading("Profit", "TOPLEFT", 8, RANGE_W, "RIGHT"),

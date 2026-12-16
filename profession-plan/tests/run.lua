@@ -159,6 +159,22 @@ test("plan: learn cost charged once even when a recipe is used twice", function(
     eq(crafts(route), "A 70-75, A 75-80")
 end)
 
+test("plan: a locked route drops learn steps for recipes learned since", function()
+    local a = { id = 1, n = "A", y = 290, g = 300, r = { 1, 1 }, known = false, cost = 5 }
+    local b = { id = 2, n = "B", y = 290, g = 300, r = { 1, 1 }, known = false }
+    local route = plan({ a }, 70, 80, { maxRank = 75, rankCost = 7 })
+    local P = load("Core", "Skill", "Plan").Plan
+    local saved = P.Freeze(route)
+    for _, st in ipairs(saved.steps) do assert(st.kind ~= "learn", "learn steps aren't saved") end
+    local thawed = P.Thaw(saved, function(id) return id == 1 and a or b end)
+    -- Still unknown: the learn step comes back, cost and all.
+    local again = P.Learns(thawed, function() return false end)
+    eq(count(again, "learn"), 1); eq(again.steps[1].kind, "learn"); eq(again.total, route.total)
+    -- Learned since: gone, and the total no longer pays for it.
+    local now = P.Learns(P.Thaw(saved, function() return a end), function(r) return r == a end)
+    eq(count(now, "learn"), 0); eq(now.total, route.total - 5); eq(now.unknownCost, nil)
+end)
+
 test("plan: no rank step when the rank is already trained", function()
     local a = { n = "A", y = 1, g = 300, r = { 1, 1 }, known = true }
     eq(count(plan({ a }, 70, 80, { maxRank = 150 }), "rank"), 0)

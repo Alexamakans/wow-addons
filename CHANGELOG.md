@@ -11,6 +11,7 @@ version from the first one.
     - **Show minimap button** in each of those addons' options (on by default).
 - **GlobalInventory**: the minimap button is redrawn: a round icon, centred in its ring, on a dark backing.
 - **ItemLock**: the locked items window is bigger and has a search box.
+- **ProfessionPlan**: the Level tab has **Total cost** (gold for the step's materials), **Sold at** (vendor or which auction price) and **Crafted value** (what the crafted items sell for) columns, and the cost column is now **Profit** (green + or red -). A locked route no longer asks you to learn recipes you've learned since locking it. The window is wider.
 
 ## Version 19 (2026-12-15)
 

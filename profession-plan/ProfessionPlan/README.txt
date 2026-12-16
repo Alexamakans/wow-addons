@@ -24,14 +24,17 @@ The cheapest route from your current skill to the end of your rank (75, 150,
 225 or 300). Type other numbers to plan further ahead; Reset goes back.
 
 - Each row is one recipe and the skill range to use it for, e.g. 112-125
-  Brown Linen Pants x16 (yellow)  1g 10s  [Queue]. The count allows for yellow
-  and green recipes not always giving a point.
+  Brown Linen Pants x16 (yellow) [Queue]. The count allows for yellow and
+  green recipes not always giving a point.
+- Total cost is the gold the step's materials take, Sold at where the
+  crafted items' price comes from (Vendor, or your Sell price setting),
+  Crafted value what they sell for (none for enchants), and Profit the
+  difference: green with a + gains, red with a - loses.
 - Rows also tell you when to learn a recipe (from a trainer or a recipe item)
-  and when to train the next rank.
+  and when to train the next rank. Their cost shows as a loss under Profit.
 - The recipes dropdown picks what the route may use: your known recipes
   always, plus Trainer recipes and Recipe items when ticked.
-- The cost counts what you can sell the crafted items for, at the Sell price
-  (Routes: count sales). A green + means that step makes a profit.
+- With Routes: count sales on, the route favours steps whose items sell well.
 - The bottom right shows the total cost and what you still need to buy.
 - A warning icon means the step makes a lot compared with how many are listed
   on the auction house (over 25% by default), so they may not all sell.
@@ -39,7 +42,8 @@ The cheapest route from your current skill to the end of your rank (75, 150,
   that recipe (for recipes you can't get). The Excluded button lists this
   profession's: untick one to let routes use it again.
 - Tick Lock to keep the route as it is: new prices, recipes or skill-ups no
-  longer change it. Untick it to plan again. Each character keeps its own.
+  longer change it. A recipe you learn drops its Learn row. Untick it to plan
+  again. Each character keeps its own.
 
 Sale prices assume everything sells at today's price.
 
