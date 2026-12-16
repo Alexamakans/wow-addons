@@ -451,20 +451,7 @@ local function showContinent(id)
 end
 
 local function create()
-    frame = CreateFrame("Frame", "FlightETAPlanner", UIParent, "ButtonFrameTemplate")
-    frame:Hide()
-    ButtonFrameTemplate_HidePortrait(frame)
-    ButtonFrameTemplate_HideButtonBar(frame)
-    frame:SetTitle("FlightETA")
-    frame:SetFrameStrata("HIGH")
-    frame:SetPoint("CENTER")
-    frame:SetClampedToScreen(true)
-    frame:SetMovable(true)
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-    table.insert(UISpecialFrames, "FlightETAPlanner") -- Esc closes it
+    frame = ns.NewWindow({ name = "FlightETAPlanner", save = "planner" })
 
     frame.Tabs = {}
     local prev

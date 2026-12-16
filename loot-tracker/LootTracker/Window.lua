@@ -312,25 +312,6 @@ end
 
 -- Frame ----------------------------------------------------------------------
 
-local function savePosition()
-    local point, _, _, x, y = frame:GetPoint()
-    ns.settings.windowPoint, ns.settings.windowX, ns.settings.windowY = point, x, y
-end
-
-local function makeList(parent, init)
-    local box = CreateFrame("Frame", nil, parent, "WowScrollBoxList")
-    box:SetPoint("TOPLEFT", 4, -4)
-    box:SetPoint("BOTTOMRIGHT", -22, 4)
-    local bar = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
-    bar:SetPoint("TOPLEFT", box, "TOPRIGHT", 6, 0)
-    bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", 6, 0)
-    local v = CreateScrollBoxListLinearView()
-    v:SetElementExtent(ROW_HEIGHT)
-    v:SetElementInitializer("Button", init)
-    ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, v)
-    return box
-end
-
 local function toggleButton(label, setting, x)
     local b = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     b:SetSize(120, 22)
@@ -346,25 +327,7 @@ local function toggleButton(label, setting, x)
 end
 
 local function create()
-    frame = CreateFrame("Frame", "LootTrackerFrame", UIParent, "ButtonFrameTemplate")
-    ButtonFrameTemplate_HidePortrait(frame)
-    ButtonFrameTemplate_HideButtonBar(frame)
-    frame:SetTitle("LootTracker")
-    frame:SetSize(WIDTH, HEIGHT)
-    local s = ns.settings
-    frame:SetPoint(s.windowPoint, UIParent, s.windowPoint, s.windowX, s.windowY)
-    frame:SetFrameStrata("HIGH")
-    frame:SetClampedToScreen(true)
-    frame:SetMovable(true)
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        savePosition()
-    end)
-    frame:Hide()
-    table.insert(UISpecialFrames, "LootTrackerFrame")
+    frame = ns.NewWindow({ name = "LootTrackerFrame", width = WIDTH, height = HEIGHT, save = "window" })
 
     searchBox = CreateFrame("EditBox", nil, frame, "SearchBoxTemplate")
     searchBox:SetSize(LEFT_W - 120, 20)
@@ -388,12 +351,12 @@ local function create()
     frame.Inset:ClearAllPoints()
     frame.Inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -56)
     frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", 6 + LEFT_W, 28)
-    sourceBox = makeList(frame.Inset, initSourceRow)
+    sourceBox = ns.ScrollList(frame.Inset, { extent = ROW_HEIGHT, init = initSourceRow })
 
     frame.Right = CreateFrame("Frame", nil, frame, "InsetFrameTemplate")
     frame.Right:SetPoint("TOPLEFT", frame.Inset, "TOPRIGHT", 8, -40)
     frame.Right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 28)
-    itemBox = makeList(frame.Right, initItemRow)
+    itemBox = ns.ScrollList(frame.Right, { extent = ROW_HEIGHT, init = initItemRow })
 
     frame.Title2 = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
     frame.Title2:SetPoint("TOPLEFT", frame.Inset, "TOPRIGHT", 12, -2)

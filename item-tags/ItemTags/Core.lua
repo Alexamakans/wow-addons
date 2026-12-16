@@ -6,4 +6,8 @@ ns.DEFAULTS = {
     minimapAngle = 5, -- where it sits on the minimap's edge (degrees)
     showBorders = true,
     showTooltip = true,
+    -- Where the window was dragged to.
+    windowPoint = "CENTER",
+    windowX = 0,
+    windowY = 0,
 }

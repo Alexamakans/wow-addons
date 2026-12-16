@@ -25,7 +25,7 @@ Something working on retail, Classic or in community docs is not evidence that i
 - **Never hand-edit generated files.** Change their generator in `scripts/` and rerun it.
 - **Layout**: an addon lives in `<addon-dir>/<AddonName>/` with its `.toc`. `README.txt` inside that folder ships with the addon: plain text for players (no markdown, lines up to 78 columns), only what they need. `DEVELOPMENT.md` (install for development, tests, what's untested in game, APIs, full behaviour) and `tests/run.lua` where there are tests sit next to that folder. Designs and plans go in `docs/superpowers/`.
 - **Installing is your job, not the user's.** When you add an addon, symlink `<addon-dir>/<AddonName>` into `~/Games/battlenet/drive_c/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/` yourself (writing there needs the sandbox disabled). Never tell the user to link or copy it. Leave the older `~/.wine` install alone.
-- **Windows**: build them like the existing ones (e.g. `vendor-finder/VendorFinder/Window.lua`).
+- **Windows**: make them with `ns.NewWindow` and their lists with `ns.ScrollList` (`shared/README.md`), like `vendor-finder/VendorFinder/Window.lua`. Every window remembers where it was dragged.
   - A new frame is shown, and `Hide()` runs `OnHide`. Set scripts only once everything they use exists.
 - **Releases**: add `## Version N (date)` at the top of `CHANGELOG.md`, then run `scripts/package.sh`.
 

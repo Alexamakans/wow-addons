@@ -6,6 +6,7 @@ version from the first one.
 
 ## Unreleased
 
+- **Windows remember where you drag them** in every addon: now also ItemLock, ItemTags' tag list, TrainerPlan, the FlightETA map, EnemyCursor's cursor picker and the BuffGlow and RankCheck lists. All addon windows are now built by one shared piece of code, so they look and behave the same.
 - **Minimap buttons** for every addon with its own window: AuctionValue, EmoteWheel, FlightETA, GlobalInventory, ItemLock, ItemTags, KillOnSight, LootTracker, Notes, ProfessionPlan, PvPLog, TrainerPlan and VendorFinder. Click to open or close the window, right-click for the options, drag to move it round the minimap. Each starts at its own spot so they don't overlap. FlightETA's shows the flight master pin from its world map, PvPLog's your faction's crest.
   - **New controls**:
     - **Show minimap button** in each of those addons' options (on by default).

@@ -697,11 +697,6 @@ end
 
 -- Building the frame ---------------------------------------------------------------------
 
-local function savePosition()
-    local point, _, _, x, y = frame:GetPoint()
-    ns.settings.windowPoint, ns.settings.windowX, ns.settings.windowY = point, x, y
-end
-
 local function label(parent, text, anchor, x)
     local fs = parent:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
     fs:SetPoint("LEFT", anchor, "RIGHT", x or 8, 0)
@@ -807,25 +802,8 @@ local function checkbox(text, tooltip, set)
 end
 
 local function create()
-    frame = CreateFrame("Frame", "ProfessionPlanFrame", UIParent, "ButtonFrameTemplate")
-    ButtonFrameTemplate_HideButtonBar(frame)
-    frame:SetTitle("ProfessionPlan")
-    frame:SetSize(WIDTH, HEIGHT)
-    local s = ns.settings
-    frame:SetPoint(s.windowPoint, UIParent, s.windowPoint, s.windowX, s.windowY)
-    frame:SetFrameStrata("HIGH")
-    frame:SetClampedToScreen(true)
-    frame:SetMovable(true)
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        savePosition()
-    end)
+    frame = ns.NewWindow({ name = "ProfessionPlanFrame", width = WIDTH, height = HEIGHT, save = "window", portrait = true })
     frame:SetScript("OnShow", function() Window:Refresh() end)
-    frame:Hide()
-    table.insert(UISpecialFrames, "ProfessionPlanFrame") -- Esc closes it
 
     -- Tabs under the window, like Blizzard's.
     for i, t in ipairs(TABS) do
@@ -971,16 +949,7 @@ local function create()
     rule:SetPoint("TOPLEFT", 6, -HEADER)
     rule:SetPoint("TOPRIGHT", -6, -HEADER)
 
-    scrollBox = CreateFrame("Frame", nil, frame.Inset, "WowScrollBoxList")
-    scrollBox:SetPoint("TOPLEFT", 4, -HEADER - 2)
-    scrollBox:SetPoint("BOTTOMRIGHT", -22, 4)
-    local scrollBar = CreateFrame("EventFrame", nil, frame.Inset, "MinimalScrollBar")
-    scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 6, 0)
-    scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 6, 0)
-    local view = CreateScrollBoxListLinearView()
-    view:SetElementExtent(ROW_HEIGHT)
-    view:SetElementInitializer("Button", initRow)
-    ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, view)
+    scrollBox = ns.ScrollList(frame.Inset, { extent = ROW_HEIGHT, init = initRow, top = HEADER + 2 })
 
     frame.Empty = frame.Inset:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     frame.Empty:SetPoint("CENTER")

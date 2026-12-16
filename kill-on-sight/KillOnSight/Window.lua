@@ -233,11 +233,6 @@ end
 
 -- Frame ------------------------------------------------------------------------------
 
-local function savePosition()
-    local point, _, _, x, y = frame:GetPoint()
-    ns.settings.windowPoint, ns.settings.windowX, ns.settings.windowY = point, x, y
-end
-
 local function editBox(width, maxLetters)
     local box = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
     box:SetSize(width, 20)
@@ -278,25 +273,7 @@ listenForTab = function()
 end
 
 local function create()
-    frame = CreateFrame("Frame", "KillOnSightFrame", UIParent, "ButtonFrameTemplate")
-    ButtonFrameTemplate_HidePortrait(frame)
-    ButtonFrameTemplate_HideButtonBar(frame)
-    frame:SetTitle("KillOnSight")
-    frame:SetSize(WIDTH, HEIGHT)
-    local s = ns.settings
-    frame:SetPoint(s.windowPoint, UIParent, s.windowPoint, s.windowX, s.windowY)
-    frame:SetFrameStrata("HIGH")
-    frame:SetClampedToScreen(true)
-    frame:SetMovable(true)
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        savePosition()
-    end)
-    frame:Hide()
-    table.insert(UISpecialFrames, "KillOnSightFrame") -- Esc closes it
+    frame = ns.NewWindow({ name = "KillOnSightFrame", width = WIDTH, height = HEIGHT, save = "window" })
 
     nameBox = editBox(150, 48)
     reasonBox = editBox(170, ns.Codec.REASON_MAX)
@@ -340,16 +317,7 @@ local function create()
     frame.Inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -TOP)
     frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 6)
 
-    scrollBox = CreateFrame("Frame", nil, frame.Inset, "WowScrollBoxList")
-    scrollBox:SetPoint("TOPLEFT", 4, -4)
-    scrollBox:SetPoint("BOTTOMRIGHT", -22, 4)
-    local scrollBar = CreateFrame("EventFrame", nil, frame.Inset, "MinimalScrollBar")
-    scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 6, 0)
-    scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 6, 0)
-    local view = CreateScrollBoxListLinearView()
-    view:SetElementExtentCalculator(rowHeight)
-    view:SetElementInitializer("Button", initRow)
-    ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, view)
+    scrollBox = ns.ScrollList(frame.Inset, { extent = rowHeight, init = initRow })
 
     frame.Empty = frame.Inset:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     frame.Empty:SetPoint("CENTER")

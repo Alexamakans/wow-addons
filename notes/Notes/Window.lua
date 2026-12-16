@@ -50,38 +50,13 @@ local function selectTab(id)
     showNote()
 end
 
-local function saveLayout()
-    local s = ns.settings
-    local point, _, _, x, y = frame:GetPoint()
-    s.windowPoint, s.windowX, s.windowY = point, x, y
-    s.windowWidth, s.windowHeight = frame:GetSize()
-end
-
 local function create()
-    local s = ns.settings
-    frame = CreateFrame("Frame", "NotesFrame", UIParent, "ButtonFrameTemplate")
-    ButtonFrameTemplate_HidePortrait(frame)
-    ButtonFrameTemplate_HideButtonBar(frame)
-    frame:SetTitle("Notes")
-    frame:SetSize(s.windowWidth, s.windowHeight)
-    frame:SetPoint(s.windowPoint, UIParent, s.windowPoint, s.windowX, s.windowY)
-    frame:SetFrameStrata("HIGH")
-    frame:SetClampedToScreen(true)
-    frame:SetMovable(true)
-    frame:SetResizable(true)
-    frame:SetResizeBounds(MIN_WIDTH, MIN_HEIGHT)
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        saveLayout()
-    end)
-    -- Closing with the X while typing must give the keyboard back. (The Hide just below
-    -- runs this before the editor exists.)
+    -- Esc closes it (when not typing).
+    frame = ns.NewWindow({
+        name = "NotesFrame", save = "window", resizable = { MIN_WIDTH, MIN_HEIGHT },
+    })
+    -- Closing with the X while typing must give the keyboard back.
     frame:SetScript("OnHide", function() if editor then editor:ClearFocus() end end)
-    frame:Hide()
-    table.insert(UISpecialFrames, "NotesFrame") -- Esc closes it (when not typing)
 
     frame.Inset:ClearAllPoints()
     frame.Inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -26)
@@ -150,10 +125,6 @@ local function create()
     scrollBar:SetPoint("BOTTOMLEFT", editor, "BOTTOMRIGHT", 6, 0)
     ScrollUtil.RegisterScrollBoxWithScrollBar(editor:GetScrollBox(), scrollBar)
 
-    local grip = CreateFrame("Button", nil, frame, "PanelResizeButtonTemplate")
-    grip:SetPoint("BOTTOMRIGHT", -4, 4)
-    grip:Init(frame, MIN_WIDTH, MIN_HEIGHT)
-    grip.resizeStoppedCallback = saveLayout
 
     local selected, first = 1, nil
     for id, t in ipairs(TABS) do

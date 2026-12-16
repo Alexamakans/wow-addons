@@ -389,11 +389,6 @@ end
 
 -- Window -----------------------------------------------------------------------------
 
-local function savePosition()
-    local point, _, _, x, y = frame:GetPoint()
-    ns.data.editorPoint = { point, x, y }
-end
-
 local function selectWheel(slot)
     if slot ~= selected and form then closeForm() end
     selected = slot
@@ -421,26 +416,13 @@ end
 
 local function create()
     registerPopups()
-    frame = CreateFrame("Frame", "EmoteWheelEditor", UIParent, "ButtonFrameTemplate")
-    ButtonFrameTemplate_HidePortrait(frame)
-    ButtonFrameTemplate_HideButtonBar(frame)
-    frame:SetTitle("EmoteWheel")
-    frame:SetSize(WIDTH, HEIGHT)
-    frame.maxTabWidth = TABS_WIDTH -- the tabs' own resize on show reads it
+    -- Older versions saved the position as { point, x, y }.
     local p = ns.data.editorPoint
-    if p then frame:SetPoint(p[1], UIParent, p[1], p[2], p[3]) else frame:SetPoint("CENTER") end
-    frame:SetFrameStrata("HIGH")
-    frame:SetClampedToScreen(true)
-    frame:SetMovable(true)
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        savePosition()
-    end)
-    frame:Hide()
-    table.insert(UISpecialFrames, "EmoteWheelEditor") -- Esc closes it
+    if type(p) == "table" then ns.data.editorPoint, ns.data.editorX, ns.data.editorY = p[1], p[2], p[3] end
+    frame = ns.NewWindow({
+        name = "EmoteWheelEditor", width = WIDTH, height = HEIGHT, save = "editor", saveIn = ns.data,
+    })
+    frame.maxTabWidth = TABS_WIDTH -- the tabs' own resize on show reads it
 
     frame.Inset:ClearAllPoints()
     frame.Inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -TOP)
@@ -530,16 +512,9 @@ local function create()
     frame.List = list
     list:SetPoint("TOPLEFT", left, "TOPRIGHT", 6, -4)
     list:SetPoint("BOTTOMRIGHT", -4, 4)
-    scrollBox = CreateFrame("Frame", nil, list, "WowScrollBoxList")
-    scrollBox:SetPoint("TOPLEFT")
-    scrollBox:SetPoint("BOTTOMRIGHT", -18, 0)
-    local scrollBar = CreateFrame("EventFrame", nil, list, "MinimalScrollBar")
-    scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 6, 0)
-    scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 6, 0)
-    local view = CreateScrollBoxListLinearView()
-    view:SetElementExtent(ROW_HEIGHT)
-    view:SetElementInitializer("Button", initAllRow)
-    ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, view)
+    scrollBox = ns.ScrollList(list, {
+        extent = ROW_HEIGHT, init = initAllRow, left = 0, top = 0, right = 18, bottom = 0,
+    })
 
     createForm(frame.Inset)
     form:SetPoint("TOPLEFT", left, "TOPRIGHT", 6, -4)

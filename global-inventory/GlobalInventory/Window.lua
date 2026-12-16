@@ -80,36 +80,13 @@ local function initRow(row, data)
     end
 end
 
-local function savePosition()
-    local point, _, _, x, y = frame:GetPoint()
-    ns.settings.windowPoint, ns.settings.windowX, ns.settings.windowY = point, x, y
-end
-
 local function create()
-    frame = CreateFrame("Frame", "GlobalInventoryFrame", UIParent, "ButtonFrameTemplate")
-    ButtonFrameTemplate_HidePortrait(frame)
-    ButtonFrameTemplate_HideButtonBar(frame)
-    frame:SetTitle("GlobalInventory")
-    frame:SetSize(WIDTH, HEIGHT)
-    local s = ns.settings
-    frame:SetPoint(s.windowPoint, UIParent, s.windowPoint, s.windowX, s.windowY)
-    frame:SetFrameStrata("HIGH")
-    frame:SetClampedToScreen(true)
-    frame:SetMovable(true)
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        savePosition()
-    end)
+    frame = ns.NewWindow({ name = "GlobalInventoryFrame", width = WIDTH, height = HEIGHT, save = "window" })
     -- Typing goes straight into the search box.
     frame:SetScript("OnShow", function()
         searchBox:SetFocus()
         Window:Refresh()
     end)
-    frame:Hide()
-    table.insert(UISpecialFrames, "GlobalInventoryFrame") -- Esc closes it
 
     searchBox = CreateFrame("EditBox", nil, frame, "SearchBoxTemplate")
     searchBox:SetSize(WIDTH - 40, 20)
@@ -121,16 +98,7 @@ local function create()
     frame.Inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -56)
     frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 28)
 
-    scrollBox = CreateFrame("Frame", nil, frame.Inset, "WowScrollBoxList")
-    scrollBox:SetPoint("TOPLEFT", 4, -4)
-    scrollBox:SetPoint("BOTTOMRIGHT", -22, 4)
-    local scrollBar = CreateFrame("EventFrame", nil, frame.Inset, "MinimalScrollBar")
-    scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 6, 0)
-    scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 6, 0)
-    local view = CreateScrollBoxListLinearView()
-    view:SetElementExtent(ROW_HEIGHT)
-    view:SetElementInitializer("Button", initRow)
-    ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, view)
+    scrollBox = ns.ScrollList(frame.Inset, { extent = ROW_HEIGHT, init = initRow })
 
     frame.Empty = frame.Inset:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     frame.Empty:SetPoint("CENTER")

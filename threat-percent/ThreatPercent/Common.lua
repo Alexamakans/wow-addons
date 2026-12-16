@@ -994,6 +994,107 @@ function Price.BuyOptions(o, onChange)
         "What buying an item costs (a vendor price is used when cheaper). Listings: buying the amount needed from the latest scan's listings, cheapest first; more than are listed cost Now high. Listings needs AuctionValue's Keep price ladders; without it everything costs Now high.", onChange)
 end
 
+-- Windows ------------------------------------------------------------------------
+
+-- The standard addon window: Blizzard's ButtonFrameTemplate (a title bar, a close
+-- button and an Inset) without its portrait or button bar, kept on screen, dragged by
+-- its title and closed with Esc. It comes back hidden, with no OnShow/OnHide scripts:
+-- set those once everything they use exists.
+--   opts.name       global frame name; Esc closes the window only when it has one
+--   opts.title      defaults to the addon's name
+--   opts.width, opts.height
+--   opts.strata     default "HIGH"
+--   opts.toplevel   raise on click
+--   opts.portrait   keep the portrait
+--   opts.save       remembers where it was dragged as <save>Point, <save>X and <save>Y
+--                   in opts.saveIn (default ns.settings), e.g. "window"; nil: always
+--                   opens centred. In ns.settings, ns.DEFAULTS must hold those keys
+--                   ("CENTER", 0, 0) or they're dropped when the game loads.
+--   opts.resizable  { minWidth, minHeight }: a resize grip at the bottom right; with
+--                   opts.save the size is kept too, as <save>Width and <save>Height
+--   opts.onSaved    runs after the position or size is saved
+function ns.NewWindow(opts)
+    local f = CreateFrame("Frame", opts.name, UIParent, "ButtonFrameTemplate")
+    if not opts.portrait then ButtonFrameTemplate_HidePortrait(f) end
+    ButtonFrameTemplate_HideButtonBar(f)
+    f:SetTitle(opts.title or ns.TITLE or ADDON)
+    local saved = opts.save and (opts.saveIn or ns.settings)
+    local key = opts.save
+    local w, h = opts.width, opts.height
+    if saved and opts.resizable then
+        w, h = saved[key .. "Width"] or w, saved[key .. "Height"] or h
+    end
+    if w and h then f:SetSize(w, h) end
+    local point = saved and saved[key .. "Point"]
+    if point then
+        f:SetPoint(point, UIParent, point, saved[key .. "X"] or 0, saved[key .. "Y"] or 0)
+    else
+        f:SetPoint("CENTER")
+    end
+    f:SetFrameStrata(opts.strata or "HIGH")
+    if opts.toplevel then f:SetToplevel(true) end
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+
+    local function save()
+        if saved then
+            local p, _, _, x, y = f:GetPoint()
+            saved[key .. "Point"], saved[key .. "X"], saved[key .. "Y"] = p, x, y
+            if opts.resizable then saved[key .. "Width"], saved[key .. "Height"] = f:GetSize() end
+        end
+        if opts.onSaved then opts.onSaved() end
+    end
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        save()
+    end)
+    if opts.resizable then
+        local minW, minH = opts.resizable[1], opts.resizable[2]
+        f:SetResizable(true)
+        f:SetResizeBounds(minW, minH)
+        f.ResizeGrip = CreateFrame("Button", nil, f, "PanelResizeButtonTemplate")
+        f.ResizeGrip:SetPoint("BOTTOMRIGHT", -4, 4)
+        f.ResizeGrip:SetFrameLevel(f:GetFrameLevel() + 10) -- over what the window adds later
+        f.ResizeGrip:Init(f, minW, minH)
+        f.ResizeGrip.resizeStoppedCallback = save
+    end
+    f:Hide()
+    if opts.name then table.insert(UISpecialFrames, opts.name) end
+    return f
+end
+
+-- A scrolling list (WowScrollBoxList, MinimalScrollBar on its right) inside `parent`,
+-- usually a window's Inset. Returns the box (give it rows with SetDataProvider) and
+-- its scroll bar.
+--   opts.init(row, data)  fills a row (rows are reused: set everything each time)
+--   opts.extent           row height, or function(dataIndex, data) for varying ones
+--   opts.template         the row's frame type or template, default "Button"
+--   opts.left, opts.top, opts.right, opts.bottom
+--                         insets from parent's edges (4, 4, 22, 4); right leaves room
+--                         for the bar
+--   opts.gap              between the list and its bar, default 6
+function ns.ScrollList(parent, opts)
+    local box = CreateFrame("Frame", nil, parent, "WowScrollBoxList")
+    box:SetPoint("TOPLEFT", opts.left or 4, -(opts.top or 4))
+    box:SetPoint("BOTTOMRIGHT", -(opts.right or 22), opts.bottom or 4)
+    local gap = opts.gap or 6
+    local bar = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
+    bar:SetPoint("TOPLEFT", box, "TOPRIGHT", gap, 0)
+    bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", gap, 0)
+    local view = CreateScrollBoxListLinearView()
+    if type(opts.extent) == "function" then
+        view:SetElementExtentCalculator(opts.extent)
+    else
+        view:SetElementExtent(opts.extent)
+    end
+    view:SetElementInitializer(opts.template or "Button", opts.init)
+    ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)
+    return box, bar
+end
+
 -- Allow/block lists --------------------------------------------------------------
 
 -- A saved list of names (spells, buffs, items: anything with a name) that an addon
@@ -1144,21 +1245,14 @@ end
 
 function Filter:CreateWindow()
     local opts = self.opts
-    local f = CreateFrame("Frame", opts.frameName, UIParent, "ButtonFrameTemplate")
-    ButtonFrameTemplate_HidePortrait(f)
-    ButtonFrameTemplate_HideButtonBar(f)
-    f:SetTitle(opts.title or ADDON)
-    f:SetSize(FILTER_W, 150 + FILTER_ROWS * FILTER_ROW_H)
-    f:SetPoint("CENTER")
-    f:SetFrameStrata("HIGH")
-    f:SetClampedToScreen(true)
-    f:SetMovable(true)
-    f:EnableMouse(true)
-    f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving)
-    f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    f:Hide()
-    if opts.frameName then table.insert(UISpecialFrames, opts.frameName) end
+    local f = ns.NewWindow({
+        name = opts.frameName,
+        title = opts.title,
+        width = FILTER_W,
+        height = 150 + FILTER_ROWS * FILTER_ROW_H,
+        save = "window", -- kept with the list: data.windowPoint, windowX, windowY
+        saveIn = self.data,
+    })
 
     f.Mode = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     f.Mode:SetSize(FILTER_W - 24, 22)
@@ -1196,17 +1290,11 @@ function Filter:CreateWindow()
     f.Head:SetPoint("BOTTOMLEFT", f.Inset, "TOPLEFT", 6, 3)
     f.Head:SetText(opts.checkLabel or "On")
 
-    local box = CreateFrame("Frame", nil, f.Inset, "WowScrollBoxList")
-    box:SetPoint("TOPLEFT", 4, -4)
-    box:SetPoint("BOTTOMRIGHT", -22, 4)
-    local bar = CreateFrame("EventFrame", nil, f.Inset, "MinimalScrollBar")
-    bar:SetPoint("TOPLEFT", box, "TOPRIGHT", 6, 0)
-    bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", 6, 0)
-    local view = CreateScrollBoxListLinearView()
-    view:SetElementExtent(FILTER_ROW_H)
-    view:SetElementInitializer("Frame", function(row, d) filterRow(self, row, d) end)
-    ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)
-    f.List = box
+    f.List = ns.ScrollList(f.Inset, {
+        extent = FILTER_ROW_H,
+        template = "Frame",
+        init = function(row, d) filterRow(self, row, d) end,
+    })
 
     f.Empty = f.Inset:CreateFontString(nil, "ARTWORK", "GameFontDisable")
     f.Empty:SetPoint("CENTER")

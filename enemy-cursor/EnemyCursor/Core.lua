@@ -5,6 +5,9 @@ ns.DEFAULTS = {
     enabled = true,
     cursor = "Crosshairs", -- a ns.CURSORS key: an Enum.Cursormode key, an image's name, or "custom"
     customPath = "Interface\\AddOns\\EnemyCursor\\Custom", -- the "custom" cursor's image
+    pickerPoint = "CENTER", -- where the cursor picker was dragged to
+    pickerX = 0,
+    pickerY = 0,
     -- Where in the frame the cursor is set (see Hooks.lua). All on; switchable to
     -- compare how much each one helps against the game's own cursor.
     hookOnUpdate = true,

@@ -379,16 +379,7 @@ local function build()
     status:SetJustifyH("LEFT")
     status:SetJustifyV("BOTTOM")
 
-    scrollBox = CreateFrame("Frame", nil, frame.Inset, "WowScrollBoxList")
-    scrollBox:SetPoint("TOPLEFT", 4, -4)
-    scrollBox:SetPoint("BOTTOMRIGHT", -20, 34)
-    local scrollBar = CreateFrame("EventFrame", nil, frame.Inset, "MinimalScrollBar")
-    scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 4, 0)
-    scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 4, 0)
-    local view = CreateScrollBoxListLinearView()
-    view:SetElementExtent(ROW_HEIGHT)
-    view:SetElementInitializer("Button", initRow)
-    ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, view)
+    scrollBox = ns.ScrollList(frame.Inset, { extent = ROW_HEIGHT, init = initRow, right = 20, bottom = 34, gap = 4 })
 end
 
 function Panel:Refresh()

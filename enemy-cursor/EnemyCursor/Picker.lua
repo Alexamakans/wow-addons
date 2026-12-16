@@ -73,21 +73,14 @@ local function create()
         if ns.Listed(cursor) then table.insert(shown, cursor) end
     end
     local rows = math.ceil(#shown / COLUMNS)
-    frame = CreateFrame("Frame", "EnemyCursorPicker", UIParent, "ButtonFrameTemplate")
-    ButtonFrameTemplate_HidePortrait(frame)
-    ButtonFrameTemplate_HideButtonBar(frame)
-    frame:SetTitle("EnemyCursor")
-    frame:SetSize(2 * PAD + COLUMNS * SIZE + (COLUMNS - 1) * GAP + 4,
-        TOP + rows * SIZE + (rows - 1) * GAP + BOTTOM)
-    frame:SetPoint("CENTER")
-    frame:SetFrameStrata("DIALOG") -- in front of the Settings panel it can be opened from
-    frame:SetToplevel(true)
-    frame:SetClampedToScreen(true)
-    frame:SetMovable(true)
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:Hide()
-    table.insert(UISpecialFrames, "EnemyCursorPicker") -- Esc closes it
+    frame = ns.NewWindow({
+        name = "EnemyCursorPicker",
+        width = 2 * PAD + COLUMNS * SIZE + (COLUMNS - 1) * GAP + 4,
+        height = TOP + rows * SIZE + (rows - 1) * GAP + BOTTOM,
+        strata = "DIALOG", -- in front of the Settings panel it can be opened from
+        toplevel = true,
+        save = "picker",
+    })
 
     local label = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
     label:SetPoint("BOTTOMLEFT", PAD, 40)
@@ -103,8 +96,6 @@ local function create()
     hint:SetPoint("BOTTOM", 0, 12)
     hint:SetText("Shown over enemy-faction players. Enter in the box uses your image.")
 
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
     frame:SetScript("OnShow", Picker.Redraw)
     -- Enter saves the path and picks "Your image"; Esc puts the saved path back.
     pathBox:SetScript("OnEnterPressed", function(self)

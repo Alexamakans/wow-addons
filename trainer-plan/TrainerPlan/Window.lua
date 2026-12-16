@@ -91,21 +91,8 @@ local function initRow(row, data)
 end
 
 local function create()
-    frame = CreateFrame("Frame", "TrainerPlanFrame", UIParent, "ButtonFrameTemplate")
-    ButtonFrameTemplate_HidePortrait(frame)
-    ButtonFrameTemplate_HideButtonBar(frame)
-    frame:SetSize(WIDTH, HEIGHT)
-    frame:SetPoint("CENTER")
-    frame:SetFrameStrata("HIGH")
-    frame:SetClampedToScreen(true)
-    frame:SetMovable(true)
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    frame = ns.NewWindow({ name = "TrainerPlanFrame", width = WIDTH, height = HEIGHT, save = "window" })
     frame:SetScript("OnShow", function() Window:Refresh() end)
-    frame:Hide()
-    table.insert(UISpecialFrames, "TrainerPlanFrame") -- Esc closes it
 
     -- Filters, like the trainer's filter menu.
     checks = {}
@@ -127,16 +114,7 @@ local function create()
     frame.Inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -54)
     frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 28)
 
-    scrollBox = CreateFrame("Frame", nil, frame.Inset, "WowScrollBoxList")
-    scrollBox:SetPoint("TOPLEFT", 4, -4)
-    scrollBox:SetPoint("BOTTOMRIGHT", -22, 4)
-    local scrollBar = CreateFrame("EventFrame", nil, frame.Inset, "MinimalScrollBar")
-    scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 6, 0)
-    scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 6, 0)
-    local view = CreateScrollBoxListLinearView()
-    view:SetElementExtent(ROW_HEIGHT)
-    view:SetElementInitializer("Button", initRow)
-    ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, view)
+    scrollBox = ns.ScrollList(frame.Inset, { extent = ROW_HEIGHT, init = initRow })
 
     frame.Empty = frame.Inset:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     frame.Empty:SetPoint("CENTER")

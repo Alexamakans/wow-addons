@@ -11,6 +11,10 @@ ns.DEFAULTS = {
     showAvailable = true,
     showUnavailable = true,
     showKnown = false,
+    -- Where the window was dragged to.
+    windowPoint = "CENTER",
+    windowX = 0,
+    windowY = 0,
     -- "Train now" panel: shown when there's something to train; moved in Edit Mode.
     showPanel = true,
     panelShowNext = true, -- also list the spells coming at the next level

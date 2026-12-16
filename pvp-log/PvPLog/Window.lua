@@ -196,59 +196,25 @@ local function initRightRow(row, data)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
-local function savePosition()
-    local point, _, _, x, y = frame:GetPoint()
-    ns.settings.windowPoint, ns.settings.windowX, ns.settings.windowY = point, x, y
-end
-
-local function scrollBoxIn(parent, left, right, extent, initializer, template)
-    local box = CreateFrame("Frame", nil, parent, "WowScrollBoxList")
-    box:SetPoint("TOPLEFT", left[1], left[2])
-    box:SetPoint("BOTTOMRIGHT", right[1], right[2])
-    local bar = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
-    bar:SetPoint("TOPLEFT", box, "TOPRIGHT", 4, 0)
-    bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", 4, 0)
-    local view = CreateScrollBoxListLinearView()
-    view:SetElementExtent(extent)
-    view:SetElementInitializer(template, initializer)
-    ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)
-    return box
-end
-
 local function create()
-    frame = CreateFrame("Frame", "PvPLogFrame", UIParent, "ButtonFrameTemplate")
-    ButtonFrameTemplate_HidePortrait(frame)
-    ButtonFrameTemplate_HideButtonBar(frame)
-    frame:SetTitle("PvPLog")
-    frame:SetSize(WIDTH, HEIGHT)
-    local s = ns.settings
-    frame:SetPoint(s.windowPoint, UIParent, s.windowPoint, s.windowX, s.windowY)
-    frame:SetFrameStrata("HIGH")
-    frame:SetClampedToScreen(true)
-    frame:SetMovable(true)
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
+    frame = ns.NewWindow({ name = "PvPLogFrame", width = WIDTH, height = HEIGHT, save = "window" })
 
     frame.Inset:ClearAllPoints()
     frame.Inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -28)
     frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 6)
 
-    leftBox = scrollBoxIn(frame.Inset, { 4, -4 }, { -(WIDTH - LEFT_WIDTH - 6), 4 }, LEFT_ROW, initLeftRow, "Button")
-    rightBox = scrollBoxIn(frame.Inset, { LEFT_WIDTH + 12, -4 }, { -22, 4 }, RIGHT_ROW, initRightRow, "Frame")
+    leftBox = ns.ScrollList(frame.Inset, {
+        extent = LEFT_ROW, init = initLeftRow, right = WIDTH - LEFT_WIDTH - 6, gap = 4,
+    })
+    rightBox = ns.ScrollList(frame.Inset, {
+        extent = RIGHT_ROW, init = initRightRow, template = "Frame", left = LEFT_WIDTH + 12, gap = 4,
+    })
 
     frame.Empty = frame.Inset:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     frame.Empty:SetPoint("CENTER")
     frame.Empty:SetText("No PvP encounters recorded yet.")
 
-    -- Scripts last: they use everything above.
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        savePosition()
-    end)
     frame:SetScript("OnShow", function() Window:Refresh() end)
-    frame:Hide()
-    table.insert(UISpecialFrames, "PvPLogFrame") -- Esc closes it
 end
 
 function Window:Refresh()

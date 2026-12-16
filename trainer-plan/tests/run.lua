@@ -391,6 +391,10 @@ local function setupUI()
     _G.EventRegistry = { RegisterCallback = function(_, ev, fn) handlers[ev] = { fn } end }
     _G.wipe = function(t) for k in pairs(t) do t[k] = nil end end
     _G.QUESTION_MARK_ICON = 0
+    -- The shared window helpers, without replacing this test's own ns.On.
+    local common = { settings = ns.settings }
+    assert(loadfile("TrainerPlan/Common.lua"))("TrainerPlan", common)
+    ns.NewWindow, ns.ScrollList = common.NewWindow, common.ScrollList
     assert(loadfile("TrainerPlan/Window.lua"))("TrainerPlan", ns)
     assert(loadfile("TrainerPlan/Panel.lua"))("TrainerPlan", ns)
 end
