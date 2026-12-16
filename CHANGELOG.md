@@ -4,7 +4,7 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
-## Unreleased
+## Version 20 (2026-12-16)
 
 - **Fixed**: two addon windows open at once (say LootTracker and KillOnSight) showed through each other. Every addon window now comes to the front when you open or click it.
 - **Fixed**: after CraftPlanner's "Change amount" or DisenchantValue's typed "Use mine after", other popups' text boxes (the game's and other addons') could only take digits until the next reload. All addons now ask their questions through one shared popup that resets this.
