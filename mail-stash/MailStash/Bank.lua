@@ -163,7 +163,7 @@ function step()
             last.waited = true
             return advance()
         end
-        local name = m.id and C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(m.id) or "the item"
+        local name = m.id and ns.ItemName(m.id) or "the item"
         return fail("Couldn't move " .. name)
     end
     Bank.last = { bag = m.bag, slot = m.slot, count = m.count, total = bankTotal() }

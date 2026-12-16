@@ -141,7 +141,7 @@ end
 -- Names recorded without one (an item not loaded when it was seen) are asked for when
 -- shown; storing them redraws the window through the store's change listener.
 local function storeNames(itemIDs)
-    for _, id in ipairs(itemIDs) do ns.store:SetItemInfo(id, { name = C_Item.GetItemNameByID(id) }) end
+    for _, id in ipairs(itemIDs) do ns.store:SetItemInfo(id, { name = ns.ItemName(id) }) end
 end
 
 function Window:Refresh()

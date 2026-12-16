@@ -47,7 +47,7 @@ end
 local function nameOf(recipeID, output)
     local info = C_TradeSkillUI.GetRecipeInfo(recipeID)
     local name = info and info.name
-    if not name and output then name = C_Item.GetItemNameByID(output) end
+    if not name and output then name = ns.ItemName(output) end
     return name or "?"
 end
 

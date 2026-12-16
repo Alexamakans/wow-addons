@@ -4,7 +4,6 @@
 local _, ns = ...
 
 local open, scheduled = false, false
-local wanted = {} -- itemID -> true: names asked from the server, recorded when they load
 
 local function itemID(i, link)
     local id = GetMerchantItemID and GetMerchantItemID(i)
@@ -21,6 +20,15 @@ local function slotInfo(i)
     end
     local name, _, price, _, _, _, _, extendedCost = GetMerchantItemInfo(i)
     return name, price, extendedCost
+end
+
+-- Names that weren't loaded when the merchant was read, recorded when they arrive.
+local function storeNames(itemIDs)
+    if not ns.store then return end
+    for _, id in ipairs(itemIDs) do
+        local name = ns.ItemName(id)
+        if name then ns.store:SetItemName(id, name) end
+    end
 end
 
 local function scan()
@@ -41,8 +49,8 @@ local function scan()
             if name then
                 ns.store:SetItemName(id, name)
             elseif not ns.store:ItemName(id) then
-                wanted[id] = true
-                C_Item.RequestLoadItemDataByID(id)
+                name = ns.ItemName(id, storeNames)
+                if name then ns.store:SetItemName(id, name) end
             end
         end
     end
@@ -66,9 +74,3 @@ end)
 ns.On("MERCHANT_UPDATE", queueScan)
 ns.On("MERCHANT_FILTER_ITEM_UPDATE", queueScan)
 ns.On("MERCHANT_CLOSED", function() open = false end)
-
-ns.On("ITEM_DATA_LOAD_RESULT", function(id, success)
-    if not wanted[id] then return end
-    wanted[id] = nil
-    if success and ns.store then ns.store:SetItemName(id, C_Item.GetItemNameByID(id)) end
-end)
