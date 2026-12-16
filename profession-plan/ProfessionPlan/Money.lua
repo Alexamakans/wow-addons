@@ -4,31 +4,6 @@ local _, ns = ...
 local Money = {}
 ns.Money = Money
 
--- Copper from typed money such as "1g 50s", "75s", "20c" or "2g5s"; a number alone is
--- silver. nil when it can't be read.
-function Money.Parse(text)
-    text = (text or ""):lower():gsub("%s+", "")
-    if text == "" then return nil end
-    if text:match("^%d+%.?%d*$") then return math.floor(tonumber(text) * 100 + 0.5) end
-    local total = 0
-    local rest = text:gsub("(%d+%.?%d*)([gsc])", function(n, unit)
-        total = total + tonumber(n) * ({ g = 10000, s = 100, c = 1 })[unit]
-        return ""
-    end)
-    if rest ~= "" then return nil end
-    return math.floor(total + 0.5)
-end
-
--- Copper as typed money Parse reads back, e.g. "1g 50s", "20c" or "0c".
-function Money.Text(copper)
-    local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
-    local parts = {}
-    if g > 0 then parts[#parts + 1] = g .. "g" end
-    if s > 0 then parts[#parts + 1] = s .. "s" end
-    if c > 0 or #parts == 0 then parts[#parts + 1] = c .. "c" end
-    return table.concat(parts, " ")
-end
-
 -- Copper for one craft's reagents, or nil when one is unpriced.
 function Money.CraftCost(recipe, price)
     local total = 0

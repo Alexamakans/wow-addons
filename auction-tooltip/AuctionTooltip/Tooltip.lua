@@ -45,23 +45,8 @@ local function stackCount(info)
     return bag and slot and counts[bag] and counts[bag][slot]
 end
 
-local function money(copper)
-    return GetMoneyString(math.floor(copper + 0.5), true)
-end
-
-local function moneyOrUnknown(copper)
-    return copper and money(copper) or "?"
-end
-
-local function age(now, t)
-    local s = math.max(0, now - t)
-    if s < 3600 then return "<1h" end
-    if s < 86400 then return math.floor(s / 3600) .. "h" end
-    return math.floor(s / 86400) .. "d"
-end
-
 local function triple(l, m, h)
-    return moneyOrUnknown(l) .. " / " .. moneyOrUnknown(m) .. " / " .. moneyOrUnknown(h)
+    return ns.MoneyText(l) .. " / " .. ns.MoneyText(m) .. " / " .. ns.MoneyText(h)
 end
 
 local function add(tooltip, left, right)
@@ -72,10 +57,10 @@ end
 local function addMarket(tooltip, api, label, neutral, cur, week, now)
     if cur == "none" then
         local scanned = api.LastScan(neutral)
-        add(tooltip, label .. " now", "none listed" .. (scanned and (GREY .. "  (" .. age(now, scanned) .. ")|r") or ""))
+        add(tooltip, label .. " now", "none listed" .. (scanned and (GREY .. "  (" .. ns.Ago(now - scanned, true) .. ")|r") or ""))
     elseif cur then
         add(tooltip, label .. " now", triple(cur.l, cur.m, cur.h)
-            .. GREY .. "  (" .. age(now, cur.t) .. ", " .. (cur.q or "?") .. ")|r")
+            .. GREY .. "  (" .. ns.Ago(now - cur.t, true) .. ", " .. (cur.q or "?") .. ")|r")
     end
     if week then
         add(tooltip, label .. " 7d", triple(week.l, week.m, week.h) .. GREY .. "  (" .. week.n .. "d)|r")
@@ -109,9 +94,9 @@ local function addLines(tooltip)
         local count = stackCount(tooltip.processingInfo)
         if count and count > 1 then
             add(tooltip, "Value \195\151" .. count,
-                money(value * count) .. GREY .. "  (" .. money(value) .. " each)|r" .. tag)
+                ns.MoneyText(value * count) .. GREY .. "  (" .. ns.MoneyText(value) .. " each)|r" .. tag)
         else
-            add(tooltip, "Value", money(value) .. tag)
+            add(tooltip, "Value", ns.MoneyText(value) .. tag)
         end
     end
 end

@@ -158,7 +158,7 @@ function Window:Refresh()
         frame.Empty:SetText(query == "" and "No items recorded yet." or "Nothing matches.")
     end
     frame.Empty:SetShown(#rows == 0)
-    frame.Footer:SetText("Gold: " .. GetMoneyString((ns.GroupGold()), true))
+    frame.Footer:SetText("Gold: " .. ns.MoneyText(ns.GroupGold()))
 end
 
 -- Store changes arrive in bursts, often with nothing new; redraw once per frame.

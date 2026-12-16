@@ -23,8 +23,7 @@ local function addEach(tooltip, data)
         local fs = _G[name .. "TextLeft" .. i]
         local text = fs and fs:GetText()
         if text and not ns.IsSecret(text) then
-            local new = ns.WithEach(text, SELL_PRICE, stackPrice, unitPrice,
-                function(copper) return GetMoneyString(copper, true) end)
+            local new = ns.WithEach(text, SELL_PRICE, stackPrice, unitPrice, ns.MoneyText)
             if new then
                 fs:SetText(new)
                 tooltip:Show() -- resize to the longer line

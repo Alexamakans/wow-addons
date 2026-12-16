@@ -36,18 +36,6 @@ local function nameOf(key)
     return name
 end
 
-local function money(copper)
-    if copper == nil then return GREY .. "?|r" end
-    return GetMoneyString(math.floor(copper + 0.5), true)
-end
-
-local function ago(t)
-    local s = math.max(0, ns.Now() - t)
-    if s < 3600 then return ("%d min ago"):format(math.floor(s / 60)) end
-    if s < 86400 then return ("%d h ago"):format(math.floor(s / 3600)) end
-    return ("%d d ago"):format(math.floor(s / 86400))
-end
-
 local function showItemTooltip(row)
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:SetHyperlink(itemString(row.data.key))
@@ -112,10 +100,10 @@ local function initRow(row, data)
         row.cols[1]:SetText(GREY .. "none listed|r")
         row.cols[2]:SetText("")
     else
-        row.cols[1]:SetText(money(data.low))
-        row.cols[2]:SetText(money(data.med))
+        row.cols[1]:SetText(ns.MoneyText(data.low))
+        row.cols[2]:SetText(ns.MoneyText(data.med))
     end
-    row.cols[3]:SetText(money(data.week))
+    row.cols[3]:SetText(ns.MoneyText(data.week))
 end
 
 local function create()
@@ -194,7 +182,7 @@ function Window:Refresh()
     end
     frame.Empty:SetShown(#rows == 0)
     local last = group and ns.db.data.groups[group] and ns.db.data.groups[group].lastScan
-    frame.Footer:SetText(("%d items · Last full scan: %s"):format(#rows, last and ago(last) or "never"))
+    frame.Footer:SetText(("%d items · Last full scan: %s"):format(#rows, last and ns.Ago(ns.Now() - last) or "never"))
 end
 
 -- New data and loaded item names arrive in bursts; redraw once per frame.

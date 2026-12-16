@@ -592,19 +592,22 @@ function ns.ItemName(itemID, onLoaded)
 end
 
 -- "just now", "5 minutes ago", "an hour ago", "yesterday", "3 weeks ago", "2 years ago".
+-- short, for tight spots such as a tooltip's brackets: "now", "5m", "1h", "2d", "3w",
+-- "4mo", "2y".
 local SPANS = {
-    { 60, "minute" }, { 3600, "hour" }, { 86400, "day" },
-    { 7 * 86400, "week" }, { 30 * 86400, "month" }, { 365 * 86400, "year" },
+    { 60, "minute", "m" }, { 3600, "hour", "h" }, { 86400, "day", "d" },
+    { 7 * 86400, "week", "w" }, { 30 * 86400, "month", "mo" }, { 365 * 86400, "year", "y" },
 }
 
-function ns.Ago(seconds)
+function ns.Ago(seconds, short)
     seconds = math.max(0, seconds or 0)
-    if seconds < 60 then return "just now" end
+    if seconds < 60 then return short and "now" or "just now" end
     local span = SPANS[1]
     for _, s in ipairs(SPANS) do
         if seconds >= s[1] then span = s end
     end
     local n = math.floor(seconds / span[1])
+    if short then return n .. span[3] end
     if n == 1 then
         if span[2] == "day" then return "yesterday" end
         return (span[2] == "hour" and "an " or "a ") .. span[2] .. " ago"
@@ -830,6 +833,51 @@ function MinimapButton.Checkbox(o)
     o:Checkbox("showMinimap", "Show minimap button",
         ("Show the %s button on the minimap. Click it to %s; right-click for these options; drag it to move it.")
             :format(ns.TITLE or ADDON, mmOpts.click), MinimapButton.Refresh)
+end
+
+-- Money ------------------------------------------------------------------------
+
+-- Money as the game shows it: coin icons, thousands separated, rounded to whole
+-- copper; a grey "?" for nil (a price that isn't known). hideCopper leaves the copper
+-- off large amounts (GetMoneyString's gold threshold).
+function ns.MoneyText(copper, hideCopper)
+    if copper == nil then return "|cff808080?|r" end
+    return GetMoneyString(math.floor(copper + 0.5), true, hideCopper)
+end
+
+-- A gain or loss of money: green with a "+" for a gain, red with a "-" for a loss (the
+-- coin icons keep their own colours), plain for none, grey "?" for nil.
+function ns.GainText(copper, hideCopper)
+    if copper == nil then return ns.MoneyText(nil) end
+    if copper > 0 then return "|cff40ff40+" .. ns.MoneyText(copper, hideCopper) .. "|r" end
+    if copper < 0 then return "|cffff4040-" .. ns.MoneyText(-copper, hideCopper) .. "|r" end
+    return ns.MoneyText(0, hideCopper)
+end
+
+-- Copper from typed money such as "1g 50s", "75s", "20c" or "2g5s"; a number alone is
+-- silver. nil when it can't be read.
+function ns.ParseMoney(text)
+    text = (text or ""):lower():gsub("%s+", "")
+    if text == "" then return nil end
+    if text:match("^%d+%.?%d*$") then return math.floor(tonumber(text) * 100 + 0.5) end
+    local total = 0
+    local rest = text:gsub("(%d+%.?%d*)([gsc])", function(n, unit)
+        total = total + tonumber(n) * ({ g = 10000, s = 100, c = 1 })[unit]
+        return ""
+    end)
+    if rest ~= "" then return nil end
+    return math.floor(total + 0.5)
+end
+
+-- Copper as typed money that ParseMoney reads back, e.g. "1g 50s", "20c" or "0c": the
+-- starting text of a box where money is typed.
+function ns.TypedMoney(copper)
+    local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+    local parts = {}
+    if g > 0 then parts[#parts + 1] = g .. "g" end
+    if s > 0 then parts[#parts + 1] = s .. "s" end
+    if c > 0 or #parts == 0 then parts[#parts + 1] = c .. "c" end
+    return table.concat(parts, " ")
 end
 
 -- Prices -----------------------------------------------------------------------

@@ -23,7 +23,7 @@ local NAME_COLOR = {
 local frame, scrollBox, checks
 local selected = {} -- ns.Key(service) -> true; kept while the window is closed, for the session
 
-local money = function(copper) return ns.Money(copper) end
+local money = function(copper) return ns.CostText(copper) end
 
 local function showTooltip(row)
     ns.ShowServiceTooltip(row, row.data.service)

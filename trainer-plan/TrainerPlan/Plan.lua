@@ -75,7 +75,7 @@ function Plan.Label(s)
     return s.rank and ("%s (%s)"):format(s.name, s.rank) or s.name
 end
 
-local money = function(copper) return ns.Money(copper) end
+local money = function(copper) return ns.CostText(copper) end
 
 -- "Frostbolt (Rank 2), Frost Armor (Rank 2) — 1s 80c". Known spells are grey.
 function Plan.Line(list)

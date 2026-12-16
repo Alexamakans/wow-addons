@@ -27,8 +27,8 @@ ns.DEFAULTS = {
 }
 
 -- Copper as gold/silver/copper with coin icons; "Free" for nothing.
-function ns.Money(copper)
-    return copper > 0 and GetMoneyString(copper) or "Free"
+function ns.CostText(copper)
+    return copper > 0 and ns.MoneyText(copper) or "Free"
 end
 
 -- The spell's tooltip next to `owner`; just the name when the spell ID is unknown.

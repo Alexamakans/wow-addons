@@ -110,7 +110,7 @@ local function initRow(row, buy)
     row.icon:SetTexture(C_Item.GetItemIconByID and C_Item.GetItemIconByID(buy.itemID))
     row.name:SetText(ns.ItemName(buy.itemID, AHPanel.Redraw) or ("item:" .. buy.itemID))
     row.need:SetText(needText(buy))
-    row.cost:SetText(buy.cost and GetMoneyString(math.floor(buy.cost), true) or "?")
+    row.cost:SetText(ns.MoneyText(buy.cost, true))
     local short = buy.available and buy.available < buy.count
     row.short:SetText(short and ("only " .. buy.available .. " listed") or "")
     row.selected:SetShown(buy.itemID == current)

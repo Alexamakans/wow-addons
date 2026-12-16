@@ -29,7 +29,7 @@ end
 local function priceText(price)
     if price == nil then return "" end
     if price < 0 then return "special cost" end
-    return GetMoneyString(price, true)
+    return ns.MoneyText(price)
 end
 
 -- Opens a whisper to the player we're finding for, with the map pin and the item's link.

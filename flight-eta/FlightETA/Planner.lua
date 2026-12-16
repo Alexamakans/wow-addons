@@ -47,10 +47,6 @@ local function totalText(r, ff)
     return (estimated and "~" or "") .. ns.Timings.FormatTime(t)
 end
 
-local function money(copper)
-    return GetMoneyString(copper, true)
-end
-
 -- What the panel shows for a route (nil route: not known), PlannerModel.Build.
 local function model(r)
     local ff = ns.HasFrequentFlier()
@@ -59,7 +55,7 @@ local function model(r)
     return ns.PlannerModel.Build({
         startName = ns.NodeName(start), destName = ns.NodeName(dest), route = r,
         parts = r and ns.Timings.Parts(ns.data, r, ff), nameOf = ns.NodeName,
-        cost = copper, costWhy = why, money = money,
+        cost = copper, costWhy = why, money = ns.MoneyText,
     }), ff
 end
 
@@ -115,7 +111,7 @@ local function showTooltip(pin)
             local ff = ns.HasFrequentFlier()
             GameTooltip:AddLine("ETA " .. totalText(r, ff), 1, 1, 1)
             local copper, estimated = ns.Routes.Cost(r, UnitGUID("player"), ff)
-            if copper then GameTooltip:AddLine("Cost " .. (estimated and "~" or "") .. money(copper), 1, 1, 1) end
+            if copper then GameTooltip:AddLine("Cost " .. (estimated and "~" or "") .. ns.MoneyText(copper), 1, 1, 1) end
         else
             GameTooltip:AddLine(notKnownText(), 0.6, 0.6, 0.6, true)
         end

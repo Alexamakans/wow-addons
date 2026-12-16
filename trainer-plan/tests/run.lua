@@ -49,7 +49,7 @@ local function setup(opts)
         Class = function() return game.class end,
         Key = function(s) return s.name .. "|" .. (s.rank or "") end,
         Race = function() return game.race end,
-        Money = function(c) return c > 0 and GetMoneyString(c) or "Free" end,
+        CostText = function(c) return c > 0 and GetMoneyString(c) or "Free" end,
         ShowServiceTooltip = function(owner, s) ns.tooltip = { owner = owner, service = s } end,
         printed = {},
     }

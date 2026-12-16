@@ -18,13 +18,13 @@ end
 ns.PER_CRAFT_MAX = 100000 -- 10g
 
 local function perCraftLabel(v)
-    return v == 0 and "Off" or GetMoneyString(v, true)
+    return v == 0 and "Off" or ns.MoneyText(v)
 end
 
 -- Typing the fewer-crafts amount, besides dragging its slider.
 local perCraftSetting
 local function setPerCraft(box)
-    local copper = ns.Money.Parse(box:GetText())
+    local copper = ns.ParseMoney(box:GetText())
     if copper and perCraftSetting then
         perCraftSetting:SetValue(math.max(0, math.min(copper, ns.PER_CRAFT_MAX)))
     end
@@ -39,7 +39,7 @@ local function registerPerCraftPopup()
         maxLetters = 16,
         OnShow = function(dialog)
             local box = dialog.GetEditBox and dialog:GetEditBox() or dialog.editBox
-            box:SetText(ns.Money.Text(ns.settings.perCraft))
+            box:SetText(ns.TypedMoney(ns.settings.perCraft))
             box:HighlightText()
         end,
         OnAccept = function(dialog) setPerCraft(dialog.GetEditBox and dialog:GetEditBox() or dialog.editBox) end,

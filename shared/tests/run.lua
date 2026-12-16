@@ -177,6 +177,17 @@ test("common: Ago", function()
     eq(Ago(3600), "an hour ago")
     eq(Ago(86400), "yesterday")
     eq(Ago(2 * 86400), "2 days ago")
+    eq(Ago(30, true), "now"); eq(Ago(300, true), "5m"); eq(Ago(2 * 86400, true), "2d")
+end)
+
+test("common: typed money reads as copper, and back", function()
+    local ns = common("Demo", {})
+    local P, T = ns.ParseMoney, ns.TypedMoney
+    eq(P("1g 50s"), 15000); eq(P("75s"), 7500); eq(P("20c"), 20); eq(P("2g5s"), 20500)
+    eq(P("75"), 7500); eq(P("0"), 0); eq(P(" 1G 2S 3C "), 10203)
+    eq(P(""), nil); eq(P("abc"), nil); eq(P("5x"), nil)
+    eq(T(15000), "1g 50s"); eq(T(20), "20c"); eq(T(0), "0c")
+    for _, v in ipairs({ 0, 7, 150, 10203, 100000 }) do eq(P(T(v)), v) end
 end)
 
 test("common: ParseColor reads the swatch's AARRGGBB and RRGGBB", function()

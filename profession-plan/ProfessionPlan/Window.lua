@@ -52,30 +52,8 @@ local function newCost(qty)
     })
 end
 
-local function money(copper)
-    if copper == nil then return GREY .. "?|r" end
-    return GetMoneyString(math.floor(copper + 0.5), true)
-end
-
--- Money you gain or lose, the same way on both tabs: green with a "+" for a gain, red
--- with a "-" for a loss (the coin icons keep their own colours).
-local function gainMoney(copper)
-    if copper == nil then return GREY .. "?|r" end
-    if copper > 0 then return GREEN .. "+" .. money(copper) .. "|r" end
-    if copper < 0 then return RED .. "-" .. money(-copper) .. "|r" end
-    return money(0)
-end
-
-
 local function itemName(itemID)
     return ns.ItemName(itemID, redraw) or ("item " .. itemID)
-end
-
-local function ago(t)
-    local s = math.max(0, time() - t)
-    if s < 3600 then return ("%d min ago"):format(math.floor(s / 60)) end
-    if s < 86400 then return ("%d h ago"):format(math.floor(s / 3600)) end
-    return ("%d d ago"):format(math.floor(s / 86400))
 end
 
 -- The professions to offer: the character's own; every one if it has none (or its
@@ -117,7 +95,7 @@ local function learnText(recipe, cost, how, where, withCost)
     else
         text = "trainer"
     end
-    if withCost and cost then text = text .. " " .. money(cost) end
+    if withCost and cost then text = text .. " " .. ns.MoneyText(cost) end
     return text
 end
 
@@ -133,13 +111,13 @@ local function addReagents(recipe, crafts, count)
         local unit, via = cost:Unit(id)
         local source = via and "craft" or ns.Prices.ReagentSource(id)
         GameTooltip:AddDoubleLine(("%d × %s"):format(amount, itemName(id)),
-            (unit and money(unit * amount) .. " " .. GREY .. "(" .. (source or "?") .. ")|r") or money(nil),
+            (unit and ns.MoneyText(unit * amount) .. " " .. GREY .. "(" .. (source or "?") .. ")|r") or ns.MoneyText(nil),
             1, 1, 1, 1, 1, 1)
     end
     local value = cost:Value(recipe, count)
     if value > 0 then
         GameTooltip:AddDoubleLine(("Sold: %d × %s"):format(math.floor(n * (recipe.c or 1) + 0.5), itemName(recipe.o)),
-            money(value * n), 0.6, 1, 0.6, 1, 1, 1)
+            ns.MoneyText(value * n), 0.6, 1, 0.6, 1, 1, 1)
     end
 end
 
@@ -162,9 +140,9 @@ local function addMadeReason(d)
     local buy = ns.Prices.Reagent(recipe.o, items)
     GameTooltip:AddLine(" ")
     GameTooltip:AddDoubleLine(("Crafting %d × %s"):format(items, itemName(recipe.o)),
-        money(craft and craft * d.crafts), 1, 1, 1, 1, 1, 1)
+        ns.MoneyText(craft and craft * d.crafts), 1, 1, 1, 1, 1, 1)
     GameTooltip:AddDoubleLine(("Buying them (%s)"):format(sourceLabel(ns.settings.buySource)),
-        money(buy and buy * items), 1, 1, 1, 1, 1, 1)
+        ns.MoneyText(buy and buy * items), 1, 1, 1, 1, 1, 1)
     if madeReason(d) == "for skill" then
         GameTooltip:AddLine("Crafted for the skill points it gives (it isn't grey yet), even if buying is cheaper.",
             0.6, 0.6, 0.6, true)
@@ -380,15 +358,15 @@ local function initRow(row, d)
         local colors = COLORS[s.color] .. s.color .. "|r"
         if last ~= s.color then colors = colors .. GREY .. "-|r" .. COLORS[last] .. last .. "|r" end
         row.Name:SetText(("%s%s ×%d  (%s)"):format(d.flood and WARN_ICON or "", d.recipe.n, s.crafts, colors))
-        row.Spend:SetText(money(s.spend))
+        row.Spend:SetText(ns.MoneyText(s.spend))
         if not d.recipe.o then
             row.Source:SetText(GREY .. "none|r")
             row.Value:SetText(GREY .. "none|r")
         else
             row.Source:SetText(d.soldAt or GREY .. "?|r")
-            row.Value:SetText(money(d.value))
+            row.Value:SetText(ns.MoneyText(d.value))
         end
-        row.Money:SetText(gainMoney(d.value and d.value - s.spend))
+        row.Money:SetText(ns.GainText(d.value and d.value - s.spend))
         row.Queue:SetShown(canQueue(d.recipe))
     elseif d.kind == "made" then
         row.Left:SetText("")
@@ -398,16 +376,16 @@ local function initRow(row, d)
         local s = d.step
         row.Left:SetText("")
         row.Name:SetText(YELLOW .. "Learn|r " .. d.recipe.n .. GREY .. " · |r" .. learnText(d.recipe, s.cost, s.how, s.info.where))
-        row.Money:SetText(gainMoney(s.cost and -s.cost))
+        row.Money:SetText(ns.GainText(s.cost and -s.cost))
     elseif d.kind == "rank" then
         local s = d.step
         row.Left:SetText(tostring(s.cap))
         row.Name:SetText(YELLOW .. ("Train %s %s|r"):format(s.name, ns.ProfessionName(currentProf()) or "")
             .. (s.cost and "" or GREY .. " · cost known once a trainer is visited|r"))
-        row.Money:SetText(gainMoney(s.cost and -s.cost))
+        row.Money:SetText(ns.GainText(s.cost and -s.cost))
     elseif d.kind == "money" then
         local m = d.row
-        row.Left:SetText(gainMoney(m.profit))
+        row.Left:SetText(ns.GainText(m.profit))
         row.Left:SetJustifyH("RIGHT")
         local name = d.recipe.n
         if not m.known then
@@ -423,7 +401,7 @@ local function initRow(row, d)
         else
             row.Extra:SetText(GREY .. "?|r")
         end
-        row.Money:SetText(money(m.cost))
+        row.Money:SetText(ns.MoneyText(m.cost))
         row.Queue:SetShown(canQueue(d.recipe))
     end
     if d.kind ~= "money" then row.Left:SetJustifyH("LEFT") end
@@ -575,10 +553,10 @@ local function levelRows()
     local summary
     if route.sales > 0 then
         summary = ("%s %s (spend %s, sell %s) · to buy %s"):format(
-            route.total < 0 and "Profit" or "Cost", route.total < 0 and gainMoney(-route.total) or money(route.total),
-            money(route.spend), money(route.sales), money(toBuy(route)))
+            route.total < 0 and "Profit" or "Cost", route.total < 0 and ns.GainText(-route.total) or ns.MoneyText(route.total),
+            ns.MoneyText(route.spend), ns.MoneyText(route.sales), ns.MoneyText(toBuy(route)))
     else
-        summary = ("Total %s · to buy %s"):format(money(route.total), money(toBuy(route)))
+        summary = ("Total %s · to buy %s"):format(ns.MoneyText(route.total), ns.MoneyText(toBuy(route)))
     end
     if route.unknownCost then summary = summary .. GREY .. " + ?|r" end
     local flooded = 0
@@ -679,7 +657,7 @@ function Window:Refresh()
     if not AuctionValueAPI then
         footer = RED .. "AuctionValue is not loaded: no prices.|r"
     else
-        footer = "Scanned " .. (last and ago(last) or "never")
+        footer = "Scanned " .. (last and ns.Ago(time() - last) or "never")
     end
     if #rows > 0 and message then footer = footer .. "  ·  " .. YELLOW .. message .. "|r" end
     frame.Footer:SetText(footer)

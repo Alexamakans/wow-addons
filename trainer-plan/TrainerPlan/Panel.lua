@@ -42,7 +42,7 @@ local frame
 local rows = {}
 local editing = false
 
-local money = function(copper) return ns.Money(copper) end
+local money = function(copper) return ns.CostText(copper) end
 
 local function getRow(i)
     local row = rows[i]

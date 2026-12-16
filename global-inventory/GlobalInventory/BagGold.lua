@@ -26,10 +26,10 @@ function ns.ShowGoldTooltip(owner, anchor)
     GameTooltip:AddLine("Gold, " .. (UnitFactionGroup("player") or "all characters"))
     for _, entry in ipairs(list) do
         local c = entry.guid == ns.guid and 1 or 0.8
-        GameTooltip:AddDoubleLine(entry.name, GetMoneyString(entry.gold, true), c, c, c, 1, 1, 1)
+        GameTooltip:AddDoubleLine(entry.name, ns.MoneyText(entry.gold), c, c, c, 1, 1, 1)
     end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddDoubleLine("Total", GetMoneyString(total, true), 1, 0.82, 0, 1, 1, 1)
+    GameTooltip:AddDoubleLine("Total", ns.MoneyText(total), 1, 0.82, 0, 1, 1, 1)
     GameTooltip:Show()
 end
 

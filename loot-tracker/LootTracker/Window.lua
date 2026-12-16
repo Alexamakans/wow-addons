@@ -186,8 +186,6 @@ local function showPriceMenu(owner)
     end)
 end
 
-local function money(c) return GetMoneyString(math.floor(c + 0.5), true) end
-
 local function pct(x)
     if x >= 0.995 then return "100%" end
     if x >= 0.1 then return ("%.0f%%"):format(x * 100) end
@@ -203,9 +201,9 @@ local function showSourceTooltip(row)
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:AddLine(d.name)
     GameTooltip:AddDoubleLine("Looted", ("%d time%s"):format(s.loots, s.loots == 1 and "" or "s"), 1, 0.82, 0, 1, 1, 1)
-    GameTooltip:AddDoubleLine("Value", money(d.value), 1, 0.82, 0, 1, 1, 1)
-    GameTooltip:AddDoubleLine("Per loot", money(d.value / s.loots), 1, 0.82, 0, 1, 1, 1)
-    if s.copper > 0 then GameTooltip:AddDoubleLine("Money", money(s.copper), 1, 0.82, 0, 1, 1, 1) end
+    GameTooltip:AddDoubleLine("Value", ns.MoneyText(d.value), 1, 0.82, 0, 1, 1, 1)
+    GameTooltip:AddDoubleLine("Per loot", ns.MoneyText(d.value / s.loots), 1, 0.82, 0, 1, 1, 1)
+    if s.copper > 0 then GameTooltip:AddDoubleLine("Money", ns.MoneyText(s.copper), 1, 0.82, 0, 1, 1, 1) end
     if s.first then GameTooltip:AddDoubleLine("First", ns.Ago(GetServerTime() - s.first), 1, 0.82, 0, 1, 1, 1) end
     if s.last then GameTooltip:AddDoubleLine("Last", ns.Ago(GetServerTime() - s.last), 1, 0.82, 0, 1, 1, 1) end
     GameTooltip:AddLine("Right-click to forget this source.", 0.5, 0.8, 1)
@@ -258,7 +256,7 @@ local function initSourceRow(row, d)
         text = ("%s |cffbbbbbb— %s %s|r"):format(d.name, itemLabel(d.match), pct(it.k / d.source.loots))
     end
     row.Name:SetText(text)
-    row.Right:SetText(("|cff999999%dx · |r%s"):format(d.source.loots, money(d.value)))
+    row.Right:SetText(("|cff999999%dx · |r%s"):format(d.source.loots, ns.MoneyText(d.value)))
     row.Selected:SetShown(d.key == selected)
     row:SetScript("OnEnter", showSourceTooltip)
     row:SetScript("OnClick", function(_, button)
@@ -277,7 +275,7 @@ local function initItemRow(row, d)
         row.Icon:SetTexture("Interface\\Icons\\INV_Misc_Coin_01")
         row.Name:SetTextColor(1, 1, 1)
         row.Name:SetText("Money")
-        row.Right:SetText(("|cff999999avg %s · |r%s"):format(money(d.money / d.loots), money(d.money)))
+        row.Right:SetText(("|cff999999avg %s · |r%s"):format(ns.MoneyText(d.money / d.loots), ns.MoneyText(d.money)))
         row:SetScript("OnEnter", nil)
     else
         local id = itemID(d.itemKey)
@@ -285,15 +283,15 @@ local function initItemRow(row, d)
         local color = ITEM_QUALITY_COLORS[C_Item.GetItemQualityByID(id) or 1]
         if color then row.Name:SetTextColor(color.r, color.g, color.b) else row.Name:SetTextColor(1, 1, 1) end
         row.Name:SetText(("%s |cff999999x%d|r"):format(itemLabel(d.itemKey), d.it.n))
-        row.Right:SetText(("|cff999999%s · |r%s"):format(pct(d.it.k / d.loots), money(d.value)))
+        row.Right:SetText(("|cff999999%s · |r%s"):format(pct(d.it.k / d.loots), ns.MoneyText(d.value)))
         row:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetItemByID(id)
             GameTooltip:AddLine(" ")
             GameTooltip:AddDoubleLine("Dropped", ("%d of %d loots (%s)"):format(d.it.k, d.loots, pct(d.it.k / d.loots)),
                 1, 0.82, 0, 1, 1, 1)
-            GameTooltip:AddDoubleLine("Total", ("%d, %s"):format(d.it.n, money(d.value)), 1, 0.82, 0, 1, 1, 1)
-            GameTooltip:AddDoubleLine("Each", money(d.each or 0), 1, 0.82, 0, 1, 1, 1)
+            GameTooltip:AddDoubleLine("Total", ("%d, %s"):format(d.it.n, ns.MoneyText(d.value)), 1, 0.82, 0, 1, 1, 1)
+            GameTooltip:AddDoubleLine("Each", ns.MoneyText(d.each or 0), 1, 0.82, 0, 1, 1, 1)
             GameTooltip:AddLine("Right-click to remove this drop from the source.", 0.5, 0.8, 1)
             GameTooltip:Show()
         end)
@@ -423,7 +421,7 @@ local function refreshDetails(sources, valueOf)
         local value = ns.Store.Value(s, valueOf)
         frame.Title2:SetText(Window.SourceName(selected))
         frame.Summary:SetText(("Looted %d time%s · %s · %s per loot"):format(
-            s.loots, s.loots == 1 and "" or "s", money(value), money(value / s.loots)))
+            s.loots, s.loots == 1 and "" or "s", ns.MoneyText(value), ns.MoneyText(value / s.loots)))
         for itemKey, it in pairs(s.items) do
             local each = valueOf(itemKey) or 0
             rows[#rows + 1] = { itemKey = itemKey, it = it, loots = s.loots, each = each, value = each * it.n }
@@ -472,7 +470,7 @@ function Window:Refresh()
         loots = loots + s.loots
     end
     local priced = ns.HasAuction() and "" or " |cff999999(AuctionValue not loaded: vendor prices)|r"
-    frame.Footer:SetText(("Total: %s from %d loots%s%s"):format(money(total), loots,
+    frame.Footer:SetText(("Total: %s from %d loots%s%s"):format(ns.MoneyText(total), loots,
         filtered and " |cff40ff40(filtered)|r" or "", priced))
 end
 

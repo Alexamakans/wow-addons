@@ -70,13 +70,8 @@ end
 
 -- Everything below needs the client. ----------------------------------------------------
 
-local function money(copper)
-    if copper == nil then return "?" end
-    return GetMoneyString(math.floor(copper + 0.5), true, nil, true)
-end
-
 local function priceText(node)
-    return ("%s × %s = %s"):format(Reagents.Amount(node.amount), money(node.unit), money(node.cost))
+    return ("%s × %s = %s"):format(Reagents.Amount(node.amount), ns.MoneyText(node.unit, true), ns.MoneyText(node.cost, true))
 end
 
 -- Item names load asynchronously; the window is redrawn when a missing one arrives.
@@ -419,8 +414,8 @@ local function drawOverlay(slot, node, priceW, arrow)
     f:SetSize(priceW, slot:GetHeight())
     f:SetPoint("LEFT", slot, "RIGHT", 2, 0)
     local textW = math.max(1, priceW - PRICE_X)
-    f.price:SetText(Reagents.Amount(node.amount) .. " × " .. money(node.unit))
-    f.cost:SetText("= " .. money(node.cost))
+    f.price:SetText(Reagents.Amount(node.amount) .. " × " .. ns.MoneyText(node.unit, true))
+    f.cost:SetText("= " .. ns.MoneyText(node.cost, true))
     f.crafter:SetText((node.crafter and not node.mine) and (GREY .. node.crafter .. " crafts|r") or "")
     f.price:SetWidth(textW)
     f.cost:SetWidth(textW)
@@ -488,7 +483,7 @@ local function drawSummary(e, prev, slotW, priceW)
     f.text:SetText(e.count .. (e.count == 1 and " reagent" or " reagents"))
     f.price:SetPoint("LEFT", slotW + 2 + TOGGLE + 2, 0)
     f.price:SetWidth(math.max(1, priceW - TOGGLE - 2))
-    f.price:SetText(money(e.node.cost))
+    f.price:SetText(ns.MoneyText(e.node.cost, true))
     f:Show()
     return f
 end
@@ -508,7 +503,7 @@ local function drawBuy(prev, slotW, priceW, item, text)
         f.name:SetText(itemName(item.itemID) .. " ×" .. Reagents.Amount(item.amount))
         f.price:SetPoint("LEFT", slotW + 2, 0)
         f.price:SetWidth(math.max(1, priceW))
-        f.price:SetText(money(item.cost))
+        f.price:SetText(ns.MoneyText(item.cost, true))
     else
         f.icon:Hide()
         f.name:SetPoint("LEFT", 0, 0)
@@ -577,12 +572,6 @@ makeTotals = function(form)
     return f
 end
 
-local function profitText(v)
-    if v == nil then return GREY .. "?|r" end
-    if v < 0 then return RED .. "-" .. money(-v) .. "|r" end
-    return GREEN .. money(v) .. "|r"
-end
-
 local function drawTotals(form, width, plan, c, schematic)
     local n = Reagents.Crafts()
     local price = schematic.outputItemID and ns.Price.Sell(schematic.outputItemID, ns.settings)
@@ -613,13 +602,13 @@ local function drawTotals(form, width, plan, c, schematic)
         cell.total:SetPoint("TOPLEFT", totalX, cell.y)
         if key == "toBuy" then
             cell.each:SetText("")
-            cell.total:SetText(money(toBuy))
+            cell.total:SetText(ns.MoneyText(toBuy, true))
         elseif key == "profit" then
-            cell.each:SetText(profitText(sum.each.profit))
-            cell.total:SetText(profitText(sum.total.profit))
+            cell.each:SetText(ns.GainText(sum.each.profit, true))
+            cell.total:SetText(ns.GainText(sum.total.profit, true))
         else
-            cell.each:SetText(money(sum.each[key]))
-            cell.total:SetText(money(sum.total[key]))
+            cell.each:SetText(ns.MoneyText(sum.each[key], true))
+            cell.total:SetText(ns.MoneyText(sum.total[key], true))
         end
         cell.each:SetShown(both)
     end
