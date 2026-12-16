@@ -6,6 +6,7 @@ version from the first one.
 
 ## Unreleased
 
+- **Fixed**: two addon windows open at once (say LootTracker and KillOnSight) showed through each other. Every addon window now comes to the front when you open or click it.
 - **Fixed**: after CraftPlanner's "Change amount" or DisenchantValue's typed "Use mine after", other popups' text boxes (the game's and other addons') could only take digits until the next reload. All addons now ask their questions through one shared popup that resets this.
 - **Money and times look the same in every addon.** An unknown price is always a grey "?", gains and losses are green "+" / red "-" (CraftPlanner's profit now shows the "+"), and "how long ago" reads the same way everywhere ("5 minutes ago"; "5m" in AuctionTooltip's brackets).
 - **Windows remember where you drag them** in every addon: now also ItemLock, ItemTags' tag list, TrainerPlan, the FlightETA map, EnemyCursor's cursor picker and the BuffGlow and RankCheck lists. All addon windows are now built by one shared piece of code, so they look and behave the same.

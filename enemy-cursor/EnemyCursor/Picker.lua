@@ -78,7 +78,6 @@ local function create()
         width = 2 * PAD + COLUMNS * SIZE + (COLUMNS - 1) * GAP + 4,
         height = TOP + rows * SIZE + (rows - 1) * GAP + BOTTOM,
         strata = "DIALOG", -- in front of the Settings panel it can be opened from
-        toplevel = true,
         save = "picker",
     })
 

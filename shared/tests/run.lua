@@ -774,6 +774,25 @@ test("addon code reads no undeclared lowercase globals", function()
     eq(table.concat(bad, ", "), "")
 end)
 
+-- Windows come from ns.NewWindow, which brings them to the front when opened or clicked
+-- so they never show through each other. Only panels docked to a Blizzard frame build
+-- their own.
+local DOCKED_PANELS = {
+    ["craft-planner/CraftPlanner/AHPanel.lua"] = true, -- on the auction house
+    ["mail-stash/MailStash/Panel.lua"] = true, -- on the mailbox
+}
+test("addon windows are made with ns.NewWindow", function()
+    local bad = {}
+    local files = io.popen("ls */*/*.lua")
+    for file in files:lines() do
+        if not (file:find("/tests/", 1, true) or file:find("/Common.lua", 1, true) or DOCKED_PANELS[file]) then
+            if io.open(file):read("*a"):find('"ButtonFrameTemplate"', 1, true) then bad[#bad + 1] = file end
+        end
+    end
+    files:close()
+    eq(table.concat(bad, ", "), "")
+end)
+
 -- Glyphs the game's default font doesn't have show as boxes (docs/forever-notes.md).
 -- Comments may use them; code may not.
 local MISSING_GLYPHS = { "→" }

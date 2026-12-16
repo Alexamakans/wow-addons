@@ -1047,12 +1047,12 @@ end
 -- The standard addon window: Blizzard's ButtonFrameTemplate (a title bar, a close
 -- button and an Inset) without its portrait or button bar, kept on screen, dragged by
 -- its title and closed with Esc. It comes back hidden, with no OnShow/OnHide scripts:
--- set those once everything they use exists.
+-- set those once everything they use exists. Every window comes to the front when
+-- it opens or is clicked, so two open windows never show through each other.
 --   opts.name       global frame name; Esc closes the window only when it has one
 --   opts.title      defaults to the addon's name
 --   opts.width, opts.height
 --   opts.strata     default "HIGH"
---   opts.toplevel   raise on click
 --   opts.portrait   keep the portrait
 --   opts.save       remembers where it was dragged as <save>Point, <save>X and <save>Y
 --                   in opts.saveIn (default ns.settings), e.g. "window"; nil: always
@@ -1080,7 +1080,11 @@ function ns.NewWindow(opts)
         f:SetPoint("CENTER")
     end
     f:SetFrameStrata(opts.strata or "HIGH")
-    if opts.toplevel then f:SetToplevel(true) end
+    f:SetToplevel(true) -- clicking it brings it to the front
+    -- Opening it brings it to the front too. A child gets OnShow whenever the window
+    -- shows, and the addon's own OnShow, set later, doesn't replace it.
+    local raiser = CreateFrame("Frame", nil, f)
+    raiser:SetScript("OnShow", function() f:Raise() end)
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
