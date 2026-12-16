@@ -302,57 +302,11 @@ end
 
 -- Popups ---------------------------------------------------------------------------
 
-local function editBoxOf(dialog)
-    return (dialog.GetEditBox and dialog:GetEditBox()) or dialog.EditBox or dialog.editBox
-end
-
-local function rename(dialog, slot)
-    local box = editBoxOf(dialog)
-    if not (slot and box) then return end
-    if not ns.Data.Rename(slot, box:GetText() or "") then
+local function rename(text, slot)
+    if not ns.Data.Rename(slot, text) then
         UIErrorsFrame:AddMessage(("EmoteWheel: a wheel's name is 1 to %d characters."):format(MAX_NAME), 1, 0.1, 0.1)
     end
     Editor:Refresh()
-end
-
-local function registerPopups()
-    StaticPopupDialogs["EMOTEWHEEL_RENAME"] = {
-        text = "Rename the wheel %s",
-        button1 = ACCEPT,
-        button2 = CANCEL,
-        hasEditBox = 1,
-        maxLetters = MAX_NAME,
-        OnShow = function(dialog, slot)
-            local box, w = editBoxOf(dialog), ns.Data.Get(slot)
-            if box then
-                box:SetText(w and w.name or "")
-                box:HighlightText()
-                box:SetFocus()
-            end
-        end,
-        OnAccept = function(dialog, slot) rename(dialog, slot) end,
-        EditBoxOnEnterPressed = function(box)
-            local dialog = box:GetParent()
-            rename(dialog, dialog.data)
-            dialog:Hide()
-        end,
-        EditBoxOnEscapePressed = function(box) box:GetParent():Hide() end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-    }
-    StaticPopupDialogs["EMOTEWHEEL_DELETE"] = {
-        text = "Delete the wheel %s? Its key stays bound to an empty slot.",
-        button1 = YES,
-        button2 = NO,
-        OnAccept = function(_, slot)
-            ns.Data.Delete(slot)
-            Editor:Refresh()
-        end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-    }
 end
 
 -- Esc ------------------------------------------------------------------------------
@@ -415,7 +369,6 @@ local function createTabs()
 end
 
 local function create()
-    registerPopups()
     -- Older versions saved the position as { point, x, y }.
     local p = ns.data.editorPoint
     if type(p) == "table" then ns.data.editorPoint, ns.data.editorX, ns.data.editorY = p[1], p[2], p[3] end
@@ -437,13 +390,27 @@ local function create()
     frame.Rename:SetPoint("LEFT", frame.Name, "RIGHT", 10, 0)
     frame.Rename:SetScript("OnClick", function()
         local w = wheel()
-        if w then StaticPopup_Show("EMOTEWHEEL_RENAME", w.name, nil, selected) end
+        if w then
+            local slot = selected
+            ns.Prompt({
+                text = "Rename the wheel " .. w.name,
+                default = w.name,
+                maxLetters = MAX_NAME,
+                onAccept = function(text) rename(text, slot) end,
+            })
+        end
     end)
     frame.Delete = button(frame, "Delete", 70)
     frame.Delete:SetPoint("LEFT", frame.Rename, "RIGHT", 4, 0)
     frame.Delete:SetScript("OnClick", function()
         local w = wheel()
-        if w then StaticPopup_Show("EMOTEWHEEL_DELETE", w.name, nil, selected) end
+        if w then
+            local slot = selected
+            ns.Confirm(("Delete the wheel %s? Its key stays bound to an empty slot."):format(w.name), function()
+                ns.Data.Delete(slot)
+                Editor:Refresh()
+            end)
+        end
     end)
 
     local own = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")

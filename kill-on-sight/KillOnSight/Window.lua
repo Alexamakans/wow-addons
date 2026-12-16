@@ -92,7 +92,8 @@ local function buildRow(row)
     row.Forget:SetText("Forget")
     row.Forget:SetScript("OnClick", function()
         local d = row.data
-        StaticPopup_Show("KILLONSIGHT_FORGET", d.label, nil, d.owner)
+        ns.Confirm(("Forget %s's list? It comes back if they share it again."):format(d.label),
+            function() ns.Store:Forget(d.owner) end)
     end)
 
     local line = row:CreateTexture(nil, "BACKGROUND")
@@ -382,14 +383,5 @@ function Window:Toggle()
 end
 
 ns.OnLoaded(function()
-    StaticPopupDialogs["KILLONSIGHT_FORGET"] = {
-        text = "Forget %s's list? It comes back if they share it again.",
-        button1 = YES,
-        button2 = NO,
-        OnAccept = function(_, owner) ns.Store:Forget(owner) end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-    }
     ns.Store:OnChange(redraw)
 end)

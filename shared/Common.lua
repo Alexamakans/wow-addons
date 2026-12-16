@@ -1143,6 +1143,68 @@ function ns.ScrollList(parent, opts)
     return box, bar
 end
 
+-- Popups -------------------------------------------------------------------------
+
+-- Questions in the game's StaticPopup: one "<ADDON>_CONFIRM" and one "<ADDON>_PROMPT"
+-- dialog per addon, defined on first use. Both close with Esc.
+
+-- Asks a yes/no question (the whole text, already formatted); onYes runs on Yes.
+function ns.Confirm(question, onYes)
+    local which = ADDON:upper() .. "_CONFIRM"
+    if not StaticPopupDialogs[which] then
+        StaticPopupDialogs[which] = {
+            text = "%s",
+            button1 = YES,
+            button2 = NO,
+            OnAccept = function(_, data) data.onYes() end,
+            timeout = 0,
+            whileDead = true,
+            hideOnEscape = true,
+        }
+    end
+    StaticPopup_Show(which, question, nil, { onYes = onYes })
+end
+
+-- Asks for a line of text; Accept or Enter gives it to opts.onAccept(text).
+--   opts.text        the question, already formatted
+--   opts.default     the box's starting text, selected so typing replaces it
+--   opts.maxLetters  default 255
+--   opts.numeric     digits only
+-- The game's popups share one edit box, so numeric is set on every show and turned off
+-- again on hide.
+function ns.Prompt(opts)
+    local which = ADDON:upper() .. "_PROMPT"
+    local info = StaticPopupDialogs[which]
+    if not info then
+        info = {
+            text = "%s",
+            button1 = ACCEPT,
+            button2 = CANCEL,
+            hasEditBox = 1,
+            OnShow = function(dialog, data)
+                local box = dialog:GetEditBox()
+                box:SetNumeric(data.numeric and true or false)
+                box:SetText(data.default or "")
+                box:HighlightText()
+                box:SetFocus()
+            end,
+            OnHide = function(dialog) dialog:GetEditBox():SetNumeric(false) end,
+            OnAccept = function(dialog, data) data.onAccept(dialog:GetEditBox():GetText() or "") end,
+            EditBoxOnEnterPressed = function(box, data)
+                data.onAccept(box:GetText() or "")
+                box:GetParent():Hide()
+            end,
+            EditBoxOnEscapePressed = function(box) box:GetParent():Hide() end,
+            timeout = 0,
+            whileDead = true,
+            hideOnEscape = true,
+        }
+        StaticPopupDialogs[which] = info
+    end
+    info.maxLetters = opts.maxLetters or 255 -- read by every show
+    StaticPopup_Show(which, opts.text, nil, opts)
+end
+
 -- Allow/block lists --------------------------------------------------------------
 
 -- A saved list of names (spells, buffs, items: anything with a name) that an addon

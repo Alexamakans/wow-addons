@@ -17,7 +17,7 @@ local function pickCharacter()
                 local label = (ns.FullName(rec.name, rec.surname) or "?") .. " — " .. (rec.realmName or "?") .. " (" .. (rec.faction or "?") .. ")"
                 any = true
                 root:CreateButton(label, function()
-                    StaticPopup_Show("GLOBALINVENTORY_FORGET", label, nil, guid)
+                    ns.Confirm(("Forget everything GlobalInventory knows about %s?"):format(label), function() forget(guid) end)
                 end)
             end
         end
@@ -26,15 +26,6 @@ local function pickCharacter()
 end
 
 ns.OnLoaded(function()
-    StaticPopupDialogs["GLOBALINVENTORY_FORGET"] = {
-        text = "Forget everything GlobalInventory knows about %s?",
-        button1 = YES,
-        button2 = NO,
-        OnAccept = function(_, guid) forget(guid) end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-    }
 
     local o = ns.Options
     o:Begin()

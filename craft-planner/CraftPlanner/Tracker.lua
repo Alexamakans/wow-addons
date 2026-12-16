@@ -58,55 +58,25 @@ end
 
 -- Amount popup and menu --------------------------------------------------------------------
 
-local function editBoxOf(dialog)
-    return dialog.GetEditBox and dialog:GetEditBox() or dialog.editBox
-end
-
-local function amountOf(dialog)
-    local box = editBoxOf(dialog)
-    return math.floor(tonumber(box:GetText()) or 0)
-end
-
-local function setAmount(dialog, recipeID)
-    local n = amountOf(dialog)
+local function setAmount(text, recipeID)
+    local n = math.floor(tonumber(text) or 0)
     if n > 0 and ns.queue then
         ns.queue:Set(UnitGUID("player"), recipeID, math.min(n, 9999))
         ns.Refresh()
     end
 end
 
-local function registerPopup()
-    StaticPopupDialogs["CRAFTPLANNER_AMOUNT"] = {
-        text = "Crafts to queue for %s:",
-        button1 = ACCEPT,
-        button2 = CANCEL,
-        hasEditBox = 1,
-        maxLetters = 4,
-        OnShow = function(dialog, data)
-            local box = editBoxOf(dialog)
-            box:SetNumeric(true)
-            box:SetText(tostring(data.remaining))
-            box:HighlightText()
-        end,
-        OnAccept = function(dialog, data) setAmount(dialog, data.recipeID) end,
-        EditBoxOnEnterPressed = function(box)
-            local dialog = box:GetParent()
-            setAmount(dialog, dialog.data.recipeID)
-            dialog:Hide()
-        end,
-        EditBoxOnEscapePressed = function(box) box:GetParent():Hide() end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-    }
-end
-
 local function openMenu(owner, row)
     MenuUtil.CreateContextMenu(owner, function(_, root)
         root:CreateTitle(row.name)
         root:CreateButton("Change amount...", function()
-            StaticPopup_Show("CRAFTPLANNER_AMOUNT", row.name, nil,
-                { recipeID = row.recipeID, remaining = row.remaining })
+            ns.Prompt({
+                text = ("Crafts to queue for %s:"):format(row.name),
+                default = tostring(row.remaining),
+                numeric = true,
+                maxLetters = 4,
+                onAccept = function(text) setAmount(text, row.recipeID) end,
+            })
         end)
         root:CreateButton("Remove", function()
             ns.queue:Remove(UnitGUID("player"), row.recipeID)
@@ -245,7 +215,6 @@ local function create()
         collapsed = not collapsed
         Tracker.Redraw()
     end)
-    registerPopup()
 end
 
 -- The lowest module the objective tracker is showing. ObjectiveTrackerFrame itself keeps

@@ -23,35 +23,11 @@ end
 
 -- Typing the fewer-crafts amount, besides dragging its slider.
 local perCraftSetting
-local function setPerCraft(box)
-    local copper = ns.ParseMoney(box:GetText())
+local function setPerCraft(text)
+    local copper = ns.ParseMoney(text)
     if copper and perCraftSetting then
         perCraftSetting:SetValue(math.max(0, math.min(copper, ns.PER_CRAFT_MAX)))
     end
-end
-
-local function registerPerCraftPopup()
-    StaticPopupDialogs["PROFESSIONPLAN_PERCRAFT"] = {
-        text = "Count each craft as costing (for example 1g 50s, 75s or 20c; a number alone is silver; up to 10g):",
-        button1 = ACCEPT,
-        button2 = CANCEL,
-        hasEditBox = 1,
-        maxLetters = 16,
-        OnShow = function(dialog)
-            local box = dialog.GetEditBox and dialog:GetEditBox() or dialog.editBox
-            box:SetText(ns.TypedMoney(ns.settings.perCraft))
-            box:HighlightText()
-        end,
-        OnAccept = function(dialog) setPerCraft(dialog.GetEditBox and dialog:GetEditBox() or dialog.editBox) end,
-        EditBoxOnEnterPressed = function(box)
-            setPerCraft(box)
-            box:GetParent():Hide()
-        end,
-        EditBoxOnEscapePressed = function(box) box:GetParent():Hide() end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-    }
 end
 
 -- Copper values for the minimum profit.
@@ -121,9 +97,15 @@ ns.OnLoaded(function()
         "A reagent this character can craft (a bolt of cloth, say) costs the cheaper of buying it and crafting it from its own reagents, any number of levels down.", refresh)
     local tip = "Count each craft as costing this much more when choosing recipes, so a route with fewer crafts wins over a slightly cheaper one with many. Totals still show real costs."
     perCraftSetting = o:Slider("perCraft", "Routes: fewer crafts", tip, 0, ns.PER_CRAFT_MAX, 10, perCraftLabel, refresh)
-    registerPerCraftPopup()
     o:Button("Routes: type fewer crafts", "Type amount...",
-        function() StaticPopup_Show("PROFESSIONPLAN_PERCRAFT") end, "Type the fewer-crafts amount instead of dragging the slider.")
+        function()
+            ns.Prompt({
+                text = "Count each craft as costing (for example 1g 50s, 75s or 20c; a number alone is silver; up to 10g):",
+                default = ns.TypedMoney(ns.settings.perCraft),
+                maxLetters = 16,
+                onAccept = setPerCraft,
+            })
+        end, "Type the fewer-crafts amount instead of dragging the slider.")
     o:Checkbox("countSales", "Routes: count sales", "Take what the crafted items fetch off a route's cost, so it picks recipes that sell well. Make money always counts them.", refresh)
     o:Dropdown("floodWarn", "Routes: flood warning", ns.FLOOD_WARN,
         "Mark a route step whose crafted items, counted as sold on the auction house, are more than this share of how many the latest scan listed. Selling that many would push the price down, so the step's sales are unlikely.", refresh)

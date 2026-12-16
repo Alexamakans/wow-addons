@@ -1,47 +1,16 @@
 -- Options window: Esc > Options > AddOns > DisenchantValue.
 local _, ns = ...
 
-local function editBoxOf(dialog)
-    return dialog.GetEditBox and dialog:GetEditBox() or dialog.editBox
-end
-
 local learn -- the "Use mine after" setting, for the typed number
 
-local function setFromBox(dialog)
-    local n = math.floor(tonumber(editBoxOf(dialog):GetText()) or 0)
+local function setLearnMin(text)
+    local n = math.floor(tonumber(text) or 0)
     if n < 1 or n > 99999 then return end
     ns.settings.learnMinExact = n
     if learn then learn:SetValue(ns.SliderLearnMin(n)) end
 end
 
-local function registerPopup()
-    StaticPopupDialogs["DISENCHANTVALUE_LEARNMIN"] = {
-        text = "Use your own disenchant odds after this many:",
-        button1 = ACCEPT,
-        button2 = CANCEL,
-        hasEditBox = 1,
-        maxLetters = 5,
-        OnShow = function(dialog)
-            local box = editBoxOf(dialog)
-            box:SetNumeric(true)
-            box:SetText(tostring(ns.LearnMin()))
-            box:HighlightText()
-        end,
-        OnAccept = function(dialog) setFromBox(dialog) end,
-        EditBoxOnEnterPressed = function(box)
-            local dialog = box:GetParent()
-            setFromBox(dialog)
-            dialog:Hide()
-        end,
-        EditBoxOnEscapePressed = function(box) box:GetParent():Hide() end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-    }
-end
-
 ns.OnLoaded(function()
-    registerPopup()
     local o = ns.Options
     o:Begin()
     o:Checkbox("tooltips", "Show in item tooltips",
@@ -65,7 +34,13 @@ ns.OnLoaded(function()
             end
         end)
     o:Button("Type a number", "Type a number", function()
-        StaticPopup_Show("DISENCHANTVALUE_LEARNMIN")
+        ns.Prompt({
+            text = "Use your own disenchant odds after this many:",
+            default = tostring(ns.LearnMin()),
+            numeric = true,
+            maxLetters = 5,
+            onAccept = setLearnMin,
+        })
     end, tooltip)
     o:Button("Forget my disenchants", "Forget my disenchants", function()
         if DisenchantValueDB then DisenchantValueDB.learned = {} end

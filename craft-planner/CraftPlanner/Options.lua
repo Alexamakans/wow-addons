@@ -21,7 +21,7 @@ local function pickCharacter()
         root:CreateTitle("Forget a character")
         for _, c in ipairs(list) do
             root:CreateButton(c.label, function()
-                StaticPopup_Show("CRAFTPLANNER_FORGET", c.label, nil, c.guid)
+                ns.Confirm(("Forget the recipes CraftPlanner knows for %s?"):format(c.label), function() forget(c.guid) end)
             end)
         end
         if #list == 0 then root:CreateTitle("No other characters") end
@@ -68,15 +68,6 @@ local function pickUsable()
 end
 
 ns.OnLoaded(function()
-    StaticPopupDialogs["CRAFTPLANNER_FORGET"] = {
-        text = "Forget the recipes CraftPlanner knows for %s?",
-        button1 = YES,
-        button2 = NO,
-        OnAccept = function(_, guid) forget(guid) end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-    }
     -- Forgetting a character in GlobalInventory forgets it here too.
     if GlobalInventoryAPI and GlobalInventoryAPI.OnForget then GlobalInventoryAPI.OnForget(forget) end
 

@@ -212,15 +212,23 @@ end
 
 local function forget(key)
     local char = not ns.settings.allCharacters and ns.PlayerFullName() or nil
-    StaticPopup_Show("LOOTTRACKER_FORGET", Window.SourceName(key)
-        .. (char and " for this character" or " for every character"), nil, { key = key, char = char })
+    ns.Confirm(("Forget all loot from %s%s?"):format(Window.SourceName(key),
+        char and " for this character" or " for every character"), function()
+        ns.store:Forget(char, key)
+        ns.session:Forget(char, key)
+        if selected == key then selected = nil end
+        Window:Refresh()
+    end)
 end
 
 local function forgetItem(key, itemKey)
     local char = not ns.settings.allCharacters and ns.PlayerFullName() or nil
-    StaticPopup_Show("LOOTTRACKER_FORGET_ITEM", itemLabel(itemKey), Window.SourceName(key)
-        .. (char and " for this character" or " for every character"),
-        { key = key, itemKey = itemKey, char = char })
+    ns.Confirm(("Remove %s from the drops of %s%s?"):format(itemLabel(itemKey), Window.SourceName(key),
+        char and " for this character" or " for every character"), function()
+        ns.store:ForgetItem(char, key, itemKey)
+        ns.session:ForgetItem(char, key, itemKey)
+        Window:Refresh()
+    end)
 end
 
 local function buildRow(row)
@@ -374,35 +382,6 @@ local function create()
     frame.Footer:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 12, 9)
     frame.Footer:SetPoint("RIGHT", frame, "RIGHT", -12, 0)
     frame.Footer:SetJustifyH("LEFT")
-
-    StaticPopupDialogs["LOOTTRACKER_FORGET"] = {
-        text = "Forget all loot from %s?",
-        button1 = YES,
-        button2 = NO,
-        OnAccept = function(_, d)
-            ns.store:Forget(d.char, d.key)
-            ns.session:Forget(d.char, d.key)
-            if selected == d.key then selected = nil end
-            Window:Refresh()
-        end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-    }
-
-    StaticPopupDialogs["LOOTTRACKER_FORGET_ITEM"] = {
-        text = "Remove %s from the drops of %s?",
-        button1 = YES,
-        button2 = NO,
-        OnAccept = function(_, d)
-            ns.store:ForgetItem(d.char, d.key, d.itemKey)
-            ns.session:ForgetItem(d.char, d.key, d.itemKey)
-            Window:Refresh()
-        end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-    }
 
     frame:SetScript("OnShow", function()
         frame.Chars.Update()
