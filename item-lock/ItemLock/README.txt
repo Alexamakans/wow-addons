@@ -8,7 +8,8 @@ Lock items so you can't sell them to a vendor by accident.
 - Locked items show a padlock, and their tooltip says Locked: can't be sold.
 - At a vendor, right-clicking a locked item does nothing. You can still pick
   it up and move it.
-- /itemlock lists your locked items, where you can unlock them.
+- /itemlock lists your locked items, where you can unlock them. Type in the
+  search box at the top to find one by name.
 
 Not protected: dragging an item onto the vendor, the vendor's Sell All Junk
 button, and bags from other addons.

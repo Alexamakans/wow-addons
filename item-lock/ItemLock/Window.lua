@@ -1,13 +1,13 @@
--- The locked items window (/itemlock): one row per locked item, with an Unlock button.
+-- The locked items window (/itemlock): one row per locked item, with an Unlock button,
+-- and a search box that narrows the list by name (best matches first).
 local _, ns = ...
 local Window = {}
 ns.Window = Window
 
-local WIDTH, VISIBLE_ROWS = 340, 12
+local WIDTH, HEIGHT = 552, 501 -- about 18 rows
 local ROW_HEIGHT, ICON_SIZE = 22, 18
-local HEIGHT = 56 + VISIBLE_ROWS * ROW_HEIGHT + 12
 
-local frame, scrollBox
+local frame, scrollBox, searchBox
 
 local function redraw() Window:Refresh() end
 
@@ -49,6 +49,25 @@ local function initRow(row, itemID)
     row.Name:SetText(ns.ItemName(itemID, redraw) or ("item " .. itemID))
 end
 
+-- The locked items matching the search, best match first (ties by name), or all of
+-- them in ID order without a search. Unloaded names match as "item <id>".
+local function matches(list, query)
+    query = strtrim(query or "")
+    if query == "" then return list end
+    local found = {}
+    for _, id in ipairs(list) do
+        local name = ns.ItemName(id, redraw) or ("item " .. id)
+        local score = ns.FuzzyScore(query, name)
+        if score then found[#found + 1] = { id = id, name = name, score = score } end
+    end
+    table.sort(found, function(a, b)
+        if a.score ~= b.score then return a.score > b.score end
+        return a.name < b.name
+    end)
+    for i, f in ipairs(found) do found[i] = f.id end
+    return found
+end
+
 local function create()
     frame = CreateFrame("Frame", "ItemLockFrame", UIParent, "ButtonFrameTemplate")
     ButtonFrameTemplate_HidePortrait(frame)
@@ -66,8 +85,14 @@ local function create()
     frame:Hide()
     table.insert(UISpecialFrames, "ItemLockFrame") -- Esc closes it
 
+    searchBox = CreateFrame("EditBox", nil, frame, "SearchBoxTemplate")
+    searchBox:SetSize(WIDTH - 40, 20)
+    searchBox:SetPoint("TOPLEFT", frame, "TOPLEFT", 18, -30)
+    searchBox:SetAutoFocus(false)
+    searchBox:HookScript("OnTextChanged", redraw)
+
     frame.Inset:ClearAllPoints()
-    frame.Inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -30)
+    frame.Inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -56)
     frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 8)
 
     scrollBox = CreateFrame("Frame", nil, frame.Inset, "WowScrollBoxList")
@@ -84,16 +109,22 @@ local function create()
     frame.Empty = frame.Inset:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     frame.Empty:SetPoint("CENTER")
     frame.Empty:SetWidth(WIDTH - 60)
-    frame.Empty:SetText("No locked items. Alt+click an item in your bags to lock it.")
 
-    -- Scripts last: everything they use exists now.
-    frame:SetScript("OnShow", redraw)
+    -- Scripts last: everything they use exists now. Typing goes straight into the
+    -- search box.
+    frame:SetScript("OnShow", function()
+        searchBox:SetFocus()
+        redraw()
+    end)
 end
 
 function Window:Refresh()
     if not (frame and frame:IsShown()) then return end
-    local list = ns.Locks:List()
+    local all = ns.Locks:List()
+    local list = matches(all, searchBox:GetText())
     scrollBox:SetDataProvider(CreateDataProvider(list), ScrollBoxConstants.RetainScrollPosition)
+    frame.Empty:SetText(#all == 0 and "No locked items. Alt+click an item in your bags to lock it."
+        or "No locked items match your search.")
     frame.Empty:SetShown(#list == 0)
 end
 
