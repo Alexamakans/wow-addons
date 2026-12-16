@@ -4,6 +4,8 @@ local _, ns = ...
 ns.COLOR = "80c0ff"
 
 ns.DEFAULTS = {
+    showMinimap = true, -- the minimap button
+    minimapAngle = 325, -- where it sits on the minimap's edge (degrees)
     showBar = true,     -- countdown bar while flying
     mapTooltips = true, -- ETA line in the flight map's tooltips
     showOnWorldMap = true,    -- flight master pins on the world map

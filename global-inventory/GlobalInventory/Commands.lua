@@ -18,3 +18,9 @@ SlashCmdList.GLOBALINVENTORY = function(msg)
         ns.Window:Open(msg)
     end
 end
+
+ns.MinimapButton.Setup({
+    icon = "Interface\\Icons\\INV_Misc_Bag_10",
+    click = "show or hide the search window",
+    onClick = function() ns.Window:Toggle() end,
+})

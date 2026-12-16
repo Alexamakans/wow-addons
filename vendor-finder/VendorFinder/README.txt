@@ -51,3 +51,9 @@ COMMANDS
   /find <item> (also /vf)   Searches and sets a waypoint to the nearest vendor
   /find @First Last <item>  Same, for another player (whispers them the pin)
   /find                     Opens or closes the window
+
+MINIMAP BUTTON
+
+Click the button on the minimap edge to open or close the window. Right-click
+it for the options, drag it to move it. To hide it, untick it in
+Esc > Options > AddOns > VendorFinder.

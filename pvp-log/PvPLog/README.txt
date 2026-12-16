@@ -10,3 +10,9 @@ enemy player.
 - Nothing is recorded inside instances (dungeons, battlegrounds, arenas).
 - Window: /pvplog shows your log, also from Esc > Options > AddOns >
   PvPLog. The fight in progress appears there once it ends.
+
+MINIMAP BUTTON
+
+Click the button on the minimap edge to open or close the window. Right-click
+it for the options, drag it to move it. To hide it, untick it in
+Esc > Options > AddOns > PvPLog.

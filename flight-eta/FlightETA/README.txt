@@ -45,3 +45,9 @@ Esc > Options > AddOns > FlightETA: the flight bar, the times on the flight
 map, flight masters on the world map, showing undiscovered flight masters
 (greyed out) on the planner and world map, and a button to reset the bar's
 position.
+
+MINIMAP BUTTON
+
+Click the button on the minimap edge to open or close the window. Right-click
+it for the options, drag it to move it. To hide it, untick it in
+Esc > Options > AddOns > FlightETA.

@@ -34,3 +34,9 @@ OPTIONS
 
 Esc > Options > AddOns > ItemTags: show or hide the tag borders and the
 tooltip line separately, and open the tag list.
+
+MINIMAP BUTTON
+
+Click the button on the minimap edge to open or close the window. Right-click
+it for the options, drag it to move it. To hide it, untick it in
+Esc > Options > AddOns > ItemTags.

@@ -4,6 +4,7 @@ local _, ns = ...
 ns.OnLoaded(function()
     local o = ns.Options
     o:Begin()
+    ns.MinimapButton.Checkbox(o)
     o:Checkbox("showBar", "Countdown bar in flight",
         "Shows the destination and time left while flying. Drag to move.")
     o:Checkbox("mapTooltips", "ETAs on the flight map",

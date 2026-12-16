@@ -4,6 +4,8 @@ local _, ns = ...
 ns.COLOR = "80c0ff"
 
 ns.DEFAULTS = {
+    showMinimap = true, -- the minimap button
+    minimapAngle = 25, -- where it sits on the minimap's edge (degrees)
     scale = 1,           -- size of the wheel
     tapKeepsOpen = true, -- a quick tap of the key leaves the wheel open for a click
 }

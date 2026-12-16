@@ -2,6 +2,8 @@
 local _, ns = ...
 
 ns.DEFAULTS = {
+    showMinimap = true, -- the minimap button
+    minimapAngle = 190, -- where it sits on the minimap's edge (degrees)
     windowPoint = "CENTER",
     windowX = 0,
     windowY = 0,
@@ -21,6 +23,7 @@ end)
 ns.OnLoaded(function()
     local o = ns.Options
     o:Begin()
+    ns.MinimapButton.Checkbox(o)
     o:Button("PvP log", "Open", function() ns.Window:Toggle() end, "Shows your encounter log (/pvplog).")
     o:End()
 end)

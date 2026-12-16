@@ -12,3 +12,9 @@ SlashCmdList.PROFESSIONPLAN = function(msg)
         ns.Window:Toggle()
     end
 end
+
+ns.MinimapButton.Setup({
+    icon = "Interface\\Icons\\INV_Hammer_20",
+    click = "show or hide the profession plan",
+    onClick = function() ns.Window:Toggle() end,
+})

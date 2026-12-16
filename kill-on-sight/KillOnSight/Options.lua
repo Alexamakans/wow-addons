@@ -8,6 +8,7 @@ local function seconds(v) return ("%d s"):format(v) end
 ns.OnLoaded(function()
     local o = ns.Options
     o:Begin()
+    ns.MinimapButton.Checkbox(o)
     o:Header("Nameplate")
     o:ColorSwatch("borderColor", "Border colour", "The colour of the border around a kill-on-sight player's nameplate.", refresh)
     o:Checkbox("glow", "Pulsing glow", "Pulse a glow around the nameplate of a kill-on-sight player.", refresh)

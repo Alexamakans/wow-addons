@@ -4,6 +4,7 @@ local _, ns = ...
 ns.OnLoaded(function()
     local o = ns.Options
     o:Begin()
+    ns.MinimapButton.Checkbox(o)
     o:Checkbox("autoScan", "Scan when the AH opens",
         "Start a full scan when you open the auction house, if the scan cooldown is over.")
     o:Checkbox("keepLadders", "Keep price ladders",

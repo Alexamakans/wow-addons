@@ -106,6 +106,7 @@ end
 ns.OnLoaded(function()
     local o = ns.Options
     o:Begin()
+    ns.MinimapButton.Checkbox(o)
     o:Checkbox("useTrainer", "Routes: trainer recipes", ns.RECIPES_TIP, refresh)
     o:Checkbox("useItems", "Routes: use recipe items", ns.RECIPES_TIP, refresh)
     o:Dropdown("minProfit", "Make money: minimum profit", ns.MIN_PROFITS,

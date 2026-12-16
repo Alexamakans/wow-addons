@@ -17,3 +17,9 @@ SlashCmdList.AUCTIONVALUE = function(msg)
         ns.Window:Open(msg)
     end
 end
+
+ns.MinimapButton.Setup({
+    icon = "Interface\\Icons\\INV_Misc_Coin_02",
+    click = "show or hide the price search",
+    onClick = function() ns.Window:Toggle() end,
+})

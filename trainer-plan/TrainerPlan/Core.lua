@@ -4,6 +4,8 @@ local _, ns = ...
 ns.COLOR = "ffd27f"
 
 ns.DEFAULTS = {
+    showMinimap = true, -- the minimap button
+    minimapAngle = 305, -- where it sits on the minimap's edge (degrees)
     announce = true, -- chat message on level up listing what's new at the trainer
     -- Trainer window filters, as on a real trainer.
     showAvailable = true,

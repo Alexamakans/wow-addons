@@ -38,8 +38,7 @@ ns.OnLoaded(function()
 
     local o = ns.Options
     o:Begin()
-    o:Checkbox("showMinimap", "Show minimap button",
-        "Show the GlobalInventory button on the minimap.", function() ns.Minimap:Refresh() end)
+    ns.MinimapButton.Checkbox(o)
     o:Checkbox("tooltips", "Counts in item tooltips",
         "Add a line to item tooltips with how many you own across your characters.")
     o:Dropdown("tooltipModifier", "Show counts", ns.MODIFIER_CHOICES,

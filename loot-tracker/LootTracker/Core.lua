@@ -4,6 +4,8 @@ local _, ns = ...
 ns.COLOR = "e8c060"
 
 ns.DEFAULTS = {
+    showMinimap = true, -- the minimap button
+    minimapAngle = 265, -- where it sits on the minimap's edge (degrees)
     sellSource = "curMed",  -- see ns.Price.SELL_SOURCES
     vendorWhenHigher = true, -- use the vendor price when it beats the AH price
     ahCut = true,           -- count AH prices after the AH cut

@@ -38,3 +38,9 @@ COMMANDS
   /trainer panel reset  Moves the panel back to its starting spot
   /trainer panel next   Turns the next level's spells in the panel on or off
   /trainer forget       Deletes the saved data for your class
+
+MINIMAP BUTTON
+
+Click the button on the minimap edge to open or close the window. Right-click
+it for the options, drag it to move it. To hide it, untick it in
+Esc > Options > AddOns > TrainerPlan.

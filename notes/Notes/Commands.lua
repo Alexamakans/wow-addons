@@ -15,3 +15,9 @@ end
 BINDING_HEADER_NOTES = "Notes"
 BINDING_NAME_NOTES_TOGGLE = "Open or close the notes window"
 function Notes_Toggle() ns.Window:Toggle() end
+
+ns.MinimapButton.Setup({
+    icon = "Interface\\Icons\\INV_Misc_Note_01",
+    click = "show or hide the notes",
+    onClick = function() ns.Window:Toggle() end,
+})

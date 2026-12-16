@@ -20,3 +20,9 @@ SlashCmdList.ITEMTAGS = function(msg)
         help()
     end
 end
+
+ns.MinimapButton.Setup({
+    icon = "Interface\\Icons\\INV_Misc_Ribbon_01",
+    click = "configure tags",
+    onClick = function() if ns.Config then ns.Config:Toggle() end end,
+})

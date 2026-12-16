@@ -19,3 +19,9 @@ SlashCmdList.VENDORFINDER = function(msg)
         ns.Window:Find(msg)
     end
 end
+
+ns.MinimapButton.Setup({
+    icon = "Interface\\Icons\\INV_Misc_Spyglass_03",
+    click = "show or hide the vendor search",
+    onClick = function() ns.Window:Toggle() end,
+})

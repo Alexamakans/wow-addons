@@ -6,6 +6,7 @@ local function refreshPanel() ns.Panel:Refresh() end
 ns.OnLoaded(function()
     local o = ns.Options
     o:Begin()
+    ns.MinimapButton.Checkbox(o)
     o:Checkbox("announce", "Announce on level up",
         "When you level up, list in chat what your class trainer has for you at the new level.")
     o:Checkbox("showPanel", "Show the \"Train now\" panel",

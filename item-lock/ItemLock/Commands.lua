@@ -20,3 +20,9 @@ SlashCmdList.ITEMLOCK = function(msg)
         help()
     end
 end
+
+ns.MinimapButton.Setup({
+    icon = "Interface\\Icons\\INV_Misc_Key_03",
+    click = "show or hide the locked items",
+    onClick = function() if ns.Window then ns.Window:Toggle() end end,
+})

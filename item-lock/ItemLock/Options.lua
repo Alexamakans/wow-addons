@@ -4,6 +4,7 @@ local _, ns = ...
 ns.OnLoaded(function()
     local o = ns.Options
     o:Begin()
+    ns.MinimapButton.Checkbox(o)
     o:Checkbox("enabled", "Protect locked items",
         "Show padlocks on locked items and block right-clicking them while a vendor is open.",
         function() if ns.Bags then ns.Bags:Refresh() end end)

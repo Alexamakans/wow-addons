@@ -44,3 +44,9 @@ moved off Mouse5 while you hold the modifier and put back when you let go.
 Mouse5 still pings normally. It can't work in combat, so there the key still
 does both. Undo turns it off. It lifts one plain key per modifier: if two
 wheels use Shift with different plain keys, only the first is fixed.
+
+MINIMAP BUTTON
+
+Click the button on the minimap edge to open or close the window. Right-click
+it for the options, drag it to move it. To hide it, untick it in
+Esc > Options > AddOns > EmoteWheel.

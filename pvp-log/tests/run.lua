@@ -34,6 +34,7 @@ local function setup(saved)
     end
     -- The settings UI is the game's; the options window is covered by shared/tests.
     for _, m in ipairs({ "Begin", "Button", "End" }) do ns.Options[m] = function() end end
+    ns.MinimapButton.Checkbox = function() end
     local raw = onEvent
     onEvent = function(...)
         raw(...)

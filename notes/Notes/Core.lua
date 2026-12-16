@@ -4,6 +4,8 @@ local _, ns = ...
 ns.COLOR = "f0d080"
 
 ns.DEFAULTS = {
+    showMinimap = true, -- the minimap button
+    minimapAngle = 150, -- where it sits on the minimap's edge (degrees)
     windowPoint = "CENTER",
     windowX = 0,
     windowY = 0,

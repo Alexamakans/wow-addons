@@ -2,5 +2,7 @@
 local _, ns = ...
 
 ns.DEFAULTS = {
+    showMinimap = true, -- the minimap button
+    minimapAngle = 345, -- where it sits on the minimap's edge (degrees)
     enabled = true,
 }

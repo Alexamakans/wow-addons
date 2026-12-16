@@ -58,7 +58,7 @@ The "(+x)" counts in the profession window (reagent rows and the recipe list) no
 
 Gold in the bags (`BagGold.lua`): every Blizzard bag frame with a `MoneyFrame` (`ns.BagSlots.Frames()`: the combined bags and `ContainerFrame1`) gets `HookScript` OnEnter/OnLeave on its Gold/Silver/Copper buttons that show every character's gold and the total (setting `bagGoldTooltip`). No label in the bag itself: the money box is only as wide as the coins, so an "All:" label overlapped them (seen in game 2026-12-06). Totals cover the trade group (`ns.group`, realm + faction), A to Z, with this character's gold read live from `GetMoney()` (`ns.GroupGold`). The search window's footer uses the same numbers.
 
-There is a draggable minimap button, and a key binding under Key Bindings → AddOns.
+There is a draggable minimap button (`ns.MinimapButton` in `shared/Common.lua`), and a key binding under Key Bindings → AddOns.
 
 ## Untested in game
 

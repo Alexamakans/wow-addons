@@ -4,6 +4,8 @@ local _, ns = ...
 ns.COLOR = "80c0ff"
 
 ns.DEFAULTS = {
+    showMinimap = true, -- the minimap button
+    minimapAngle = 285, -- where it sits on the minimap's edge (degrees)
     useTrainer = true,        -- routes may use recipes a trainer teaches (known ones always)
     useItems = true,          -- and recipes taught by a recipe item with a known price
     recipeItems = true,       -- old settings, only read by migrations 2 and 3 (unknown keys are dropped on load)

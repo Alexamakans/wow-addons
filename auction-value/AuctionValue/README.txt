@@ -50,3 +50,9 @@ COMMANDS
   /av <text>   Opens it and searches for <text>
   /av scan     Starts a full scan (at the auction house)
   /av options  Opens the options
+
+MINIMAP BUTTON
+
+Click the button on the minimap edge to open or close the window. Right-click
+it for the options, drag it to move it. To hide it, untick it in
+Esc > Options > AddOns > AuctionValue.

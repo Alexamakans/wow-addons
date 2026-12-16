@@ -62,3 +62,9 @@ routes use, the Buy price for reagents and the Sell price for crafted items
 much routes favour fewer crafts (drag the slider, or Type amount... for an
 exact one such as 1g 50s), whether routes count sales, and Excluded recipes:
 untick one to let routes use it again, or clear them all.
+
+MINIMAP BUTTON
+
+Click the button on the minimap edge to open or close the window. Right-click
+it for the options, drag it to move it. To hide it, untick it in
+Esc > Options > AddOns > ProfessionPlan.

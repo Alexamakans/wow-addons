@@ -33,3 +33,9 @@ SlashCmdList.KILLONSIGHT = function(msg)
         help()
     end
 end
+
+ns.MinimapButton.Setup({
+    icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+    click = "show or hide the kill-on-sight list",
+    onClick = function() ns.Window:Toggle() end,
+})

@@ -18,3 +18,9 @@ ns.OnLoaded(function()
         AuctionValueAPI.OnChange(function() ns.Window:Refresh() end)
     end
 end)
+
+ns.MinimapButton.Setup({
+    icon = "Interface\\Icons\\INV_Box_02",
+    click = "show or hide the loot window",
+    onClick = function() ns.Window:Toggle() end,
+})

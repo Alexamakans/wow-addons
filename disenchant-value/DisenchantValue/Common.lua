@@ -712,6 +712,126 @@ function Options:Open()
     if self.category then Settings.OpenToCategory(self.category:GetID()) end
 end
 
+-- Minimap button ----------------------------------------------------------------
+
+-- A round button on the minimap's edge: click runs onClick, right-click opens the
+-- options, dragging moves it around the edge. ns.DEFAULTS must hold showMinimap
+-- (true) and minimapAngle (degrees, 0 = right, counter-clockwise).
+local MinimapButton = {}
+ns.MinimapButton = MinimapButton
+
+local mmButton, mmOpts
+
+local function mmPlace()
+    local angle = math.rad(ns.settings.minimapAngle)
+    local radius = Minimap:GetWidth() / 2 + 10
+    mmButton:ClearAllPoints()
+    mmButton:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
+end
+
+local function mmDrag()
+    local cx, cy = Minimap:GetCenter()
+    local scale = Minimap:GetEffectiveScale()
+    local x, y = GetCursorPosition()
+    ns.settings.minimapAngle = math.deg(math.atan2(y / scale - cy, x / scale - cx)) % 360
+    mmPlace()
+end
+
+local function mmCreate()
+    local b = CreateFrame("Button", ADDON .. "MinimapButton", Minimap)
+    b:SetSize(31, 31)
+    b:SetFrameStrata("MEDIUM")
+    b:SetFrameLevel(8)
+    b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+
+    -- Dark disc behind the icon, so the ring never shows the map through it.
+    local background = b:CreateTexture(nil, "BACKGROUND")
+    background:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+    background:SetSize(24, 24)
+    background:SetPoint("CENTER")
+
+    -- A spell or item icon is cut to a circle, its baked-in square frame trimmed
+    -- first; a plain texture (already round, e.g. a map pin) is drawn whole.
+    local icon = b:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(19, 19)
+    icon:SetPoint("CENTER")
+    if not mmOpts.plain then
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        local mask = b:CreateMaskTexture()
+        mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask",
+            "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mask:SetAllPoints(icon)
+        icon:AddMaskTexture(mask)
+    end
+    b.icon = icon
+
+    -- The ring sits in the top-left of its texture: at 50x50 from TOPLEFT its
+    -- centre lands on the button's centre.
+    local border = b:CreateTexture(nil, "OVERLAY")
+    border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+    border:SetSize(50, 50)
+    border:SetPoint("TOPLEFT")
+
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:RegisterForDrag("LeftButton")
+    b:SetScript("OnClick", function(_, mouse)
+        GameTooltip:Hide()
+        if mouse == "RightButton" then Options:Open() else mmOpts.onClick() end
+    end)
+    b:SetScript("OnDragStart", function(self)
+        GameTooltip:Hide()
+        self:SetScript("OnUpdate", mmDrag)
+    end)
+    b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:SetText(ns.TITLE or ADDON)
+        GameTooltip:AddLine("Click: " .. mmOpts.click, 1, 1, 1, true)
+        GameTooltip:AddLine("Right-click: options", 1, 1, 1, true)
+        GameTooltip:AddLine("Drag: move", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    mmButton = b
+end
+
+-- opts: icon (texture path, or a function returning one, read whenever the button
+-- is refreshed and on entering the world, e.g. to follow the player's faction),
+-- plain (true: draw the icon whole, not cut round), click (what a click does, for
+-- the tooltip, e.g. "show or hide the notes") and onClick. Call once while the
+-- addon loads.
+function MinimapButton.Setup(opts)
+    mmOpts = opts
+    ns.OnLoaded(MinimapButton.Refresh)
+    ns.On("PLAYER_ENTERING_WORLD", function()
+        if ns.settings then MinimapButton.Refresh() end
+    end)
+end
+
+-- Shows or hides the button per the showMinimap setting.
+function MinimapButton.Refresh()
+    if not ns.settings.showMinimap then
+        if mmButton then
+            mmButton:SetScript("OnUpdate", nil)
+            mmButton:Hide()
+        end
+        return
+    end
+    if not mmButton then mmCreate() end
+    local icon = mmOpts.icon
+    if type(icon) == "function" then icon = icon() end
+    mmButton.icon:SetTexture(icon)
+    mmPlace()
+    mmButton:Show()
+end
+
+-- Adds the "Show minimap button" checkbox to the options window being built.
+function MinimapButton.Checkbox(o)
+    o:Checkbox("showMinimap", "Show minimap button",
+        ("Show the %s button on the minimap. Click it to %s; right-click for these options; drag it to move it.")
+            :format(ns.TITLE or ADDON, mmOpts.click), MinimapButton.Refresh)
+end
+
 -- Prices -----------------------------------------------------------------------
 
 -- How addons value items: what one sells for, what one costs to buy. Auction prices

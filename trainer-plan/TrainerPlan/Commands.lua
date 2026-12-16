@@ -67,3 +67,9 @@ SlashCmdList.TRAINERPLAN = function(msg)
         help()
     end
 end
+
+ns.MinimapButton.Setup({
+    icon = "Interface\\Icons\\INV_Misc_Book_11",
+    click = "show or hide the trainer window",
+    onClick = function() ns.Window:Toggle() end,
+})

@@ -16,3 +16,9 @@ USING IT
   when you log out or /reload, so a crash loses recent typing.
 - Drag the title to move the window and the corner to resize it.
 - Esc stops typing. Press it again to close the window.
+
+MINIMAP BUTTON
+
+Click the button on the minimap edge to open or close the window. Right-click
+it for the options, drag it to move it. To hide it, untick it in
+Esc > Options > AddOns > Notes.

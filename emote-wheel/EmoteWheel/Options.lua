@@ -4,6 +4,7 @@ local _, ns = ...
 ns.OnLoaded(function()
     local o = ns.Options
     o:Begin()
+    ns.MinimapButton.Checkbox(o)
     o:Button("Emotes", "Choose", function() ns.Editor:Toggle() end,
         "Pick each wheel's slices (also /emotewheel).")
     o:Slider("scale", "Wheel size", "How big the wheel is.", 0.6, 1.6, 0.05,

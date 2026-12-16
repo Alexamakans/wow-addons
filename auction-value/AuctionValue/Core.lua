@@ -3,7 +3,11 @@
 local _, ns = ...
 ns.COLOR = "ffd23f"
 
-ns.DEFAULTS = { autoScan = true, keepLadders = true, windowPoint = "CENTER", windowX = 0, windowY = 0 }
+ns.DEFAULTS = {
+    showMinimap = true, -- the minimap button
+    minimapAngle = 245, -- where it sits on the minimap's edge (degrees)
+    autoScan = true, keepLadders = true, windowPoint = "CENTER", windowX = 0, windowY = 0,
+}
 
 ns.Now = time
 

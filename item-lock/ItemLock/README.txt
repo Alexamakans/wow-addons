@@ -16,3 +16,9 @@ button, and bags from other addons.
 OPTIONS
 
 Esc > Options > AddOns > ItemLock: turn it on or off and open the list.
+
+MINIMAP BUTTON
+
+Click the button on the minimap edge to open or close the window. Right-click
+it for the options, drag it to move it. To hide it, untick it in
+Esc > Options > AddOns > ItemLock.

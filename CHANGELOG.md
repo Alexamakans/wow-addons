@@ -4,6 +4,13 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
+## Unreleased
+
+- **Minimap buttons** for every addon with its own window: AuctionValue, EmoteWheel, FlightETA, GlobalInventory, ItemLock, ItemTags, KillOnSight, LootTracker, Notes, ProfessionPlan, PvPLog, TrainerPlan and VendorFinder. Click to open or close the window, right-click for the options, drag to move it round the minimap. Each starts at its own spot so they don't overlap. FlightETA's shows the flight master pin from its world map, PvPLog's your faction's crest.
+  - **New controls**:
+    - **Show minimap button** in each of those addons' options (on by default).
+- **GlobalInventory**: the minimap button is redrawn: a round icon, centred in its ring, on a dark backing.
+
 ## Version 19 (2026-12-15)
 
 - **MailStash**: after you send a mail, the To: box keeps the name you just mailed (selected, so typing a new name replaces it).

@@ -66,3 +66,9 @@ COMMANDS
 
 /lt          open or close the window
 /lt <text>   search for a mob, chest or item
+
+MINIMAP BUTTON
+
+Click the button on the minimap edge to open or close the window. Right-click
+it for the options, drag it to move it. To hide it, untick it in
+Esc > Options > AddOns > LootTracker.

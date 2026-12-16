@@ -2,6 +2,8 @@
 local _, ns = ...
 
 ns.DEFAULTS = {
+    showMinimap = true, -- the minimap button
+    minimapAngle = 170, -- where it sits on the minimap's edge (degrees)
     borderColor = "ffff2020",
     glow = true,
     scale = 1.25,

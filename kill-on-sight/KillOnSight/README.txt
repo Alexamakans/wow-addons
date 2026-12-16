@@ -42,3 +42,9 @@ COMMANDS
   /kos add First Last [reason]  Tags a player
   /kos options                  Opens the options
   /kos import-old               Copies the list from before the split
+
+MINIMAP BUTTON
+
+Click the button on the minimap edge to open or close the window. Right-click
+it for the options, drag it to move it. To hide it, untick it in
+Esc > Options > AddOns > KillOnSight.

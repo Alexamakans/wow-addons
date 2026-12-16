@@ -4,6 +4,7 @@ local _, ns = ...
 ns.OnLoaded(function()
     local o = ns.Options
     o:Begin()
+    ns.MinimapButton.Checkbox(o)
     o:Checkbox("showBorders", "Show tag borders", "Draw a border in the tag's colour around tagged items in your bags.",
         function() if ns.Bags then ns.Bags:Refresh() end end)
     o:Checkbox("showTooltip", "Show tag tooltip line", "Add the item's tag to its tooltip, e.g. Tag: Vendor.")
