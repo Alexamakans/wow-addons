@@ -27,7 +27,7 @@ Something working on retail, Classic or in community docs is not evidence that i
 - **Installing is your job, not the user's.** When you add an addon, symlink `<addon-dir>/<AddonName>` into `~/Games/battlenet/drive_c/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/` yourself (writing there needs the sandbox disabled). Never tell the user to link or copy it. Leave the older `~/.wine` install alone.
 - **Windows**: make them with `ns.NewWindow` and their lists with `ns.ScrollList` (`shared/README.md`), like `vendor-finder/VendorFinder/Window.lua`. Every window remembers where it was dragged.
   - A new frame is shown, and `Hide()` runs `OnHide`. Set scripts only once everything they use exists.
-- **Releases**: add `## Version N (date)` at the top of `CHANGELOG.md`, then run `scripts/package.sh`.
+- **Releases**: add `## Version N (date)` at the top of `CHANGELOG.md`, then run `scripts/package.sh`. To publish it on GitHub, commit and push, then run `scripts/release.sh` (`--dry-run` first to see the notes and attachments).
 
 ## Done means
 
