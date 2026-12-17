@@ -4,6 +4,12 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
+## Unreleased
+
+- **QuestieQuiet**: the game doesn't let addons hide single chat bubbles in dungeons and raids, so Questie's bubbles still showed there.
+  - **New controls**:
+    - **No bubbles in dungeons** in the options (off by default): turns party and raid chat bubbles off while you're in a dungeon or raid, and back on when you leave.
+
 ## Version 20 (2026-12-16)
 
 - **Fixed**: two addon windows open at once (say LootTracker and KillOnSight) showed through each other. Every addon window now comes to the front when you open or click it.

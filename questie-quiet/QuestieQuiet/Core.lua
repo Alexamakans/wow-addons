@@ -6,6 +6,7 @@ ns.COLOR = "f0c040"
 
 ns.DEFAULTS = {
     enabled = true,
+    instanceBubbles = false, -- party and raid chat bubbles off in dungeons and raids (Instance.lua)
 }
 
 -- The chats Questie announces to.
@@ -52,7 +53,7 @@ for _, event in ipairs(ns.EVENTS) do addFilter(event, 10) end
 -- Chat bubbles. The game draws them itself, so the only way to hide one is to hide the
 -- frame inside it once its text is set. Bubbles are reused for later messages, so a
 -- bubble hidden here is shown again when it carries something else. Bubbles inside
--- dungeons and raids belong to the game and can't be touched.
+-- dungeons and raids belong to the game and can't be touched (see Instance.lua).
 local BUBBLE_EVENTS = {
     "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_MONSTER_SAY", "CHAT_MSG_MONSTER_YELL",
     "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER",

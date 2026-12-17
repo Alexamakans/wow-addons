@@ -3,8 +3,9 @@
 ## Notes: Hides Questie's announcements in party, raid and instance chat.
 ## Author: Alexamakans
 ## Version: 0.1.0
-## SavedVariables: QuestieQuietSettings
+## SavedVariables: QuestieQuietSettings, QuestieQuietState
 
 Common.lua
 Core.lua
+Instance.lua
 Options.lua

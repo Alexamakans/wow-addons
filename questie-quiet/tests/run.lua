@@ -42,5 +42,23 @@ test("chat bubbles with the marker drawn as an icon are matched", function()
     assert(not ns.IsBubbleAnnouncement("anyone using Questie: is it good?"))
 end)
 
+test("in dungeons and raids, bubbles that were on go off and come back on leaving", function()
+    local cvars, instanceType = { chatBubblesParty = "1", chatBubblesRaid = "0" }, "none"
+    _G.IsInInstance = function() return instanceType ~= "none", instanceType end
+    _G.C_CVar = { GetCVarBool = function(n) return cvars[n] == "1" end }
+    _G.SetCVar = function(n, v) cvars[n] = v end
+    ns.On, ns.OnLoaded, ns.IsSecret = function() end, function() end, function() return false end
+    assert(loadfile("QuestieQuiet/Instance.lua"))("QuestieQuiet", ns)
+    ns.settings = { enabled = true, instanceBubbles = true }
+    ns.state = { turnedOff = {} }
+    instanceType = "party"; ns.ApplyInstanceBubbles()
+    assert(cvars.chatBubblesParty == "0" and cvars.chatBubblesRaid == "0")
+    instanceType = "none"; ns.ApplyInstanceBubbles()
+    assert(cvars.chatBubblesParty == "1", "party bubbles back on")
+    assert(cvars.chatBubblesRaid == "0", "raid bubbles were off before, stay off")
+    instanceType = "raid"; ns.settings.instanceBubbles = false; ns.ApplyInstanceBubbles()
+    assert(cvars.chatBubblesParty == "1", "option off: nothing touched")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)
