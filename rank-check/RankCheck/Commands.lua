@@ -11,9 +11,21 @@ local function list()
     for _, id in ipairs(spells) do print("  " .. ns.Scanner.SpellLabel(id)) end
 end
 
+local function upgrade()
+    local count, err = ns.Scanner.Upgrade()
+    if not count then
+        ns.Print(err)
+    elseif count == 0 then
+        ns.Print("nothing to upgrade.")
+    else
+        ns.Print(("upgraded %d action button%s to the highest rank."):format(count, count == 1 and "" or "s"))
+    end
+end
+
 local function help()
     ns.PrintHelp({
         "/rankcheck — list spells on your bars that have a higher rank",
+        "/rankcheck upgrade — put the highest rank on every marked button",
         "/rankcheck spells — choose which spells are checked",
         "/rankcheck options — open the options window",
         "/rankcheck marker — toggle the button markers",
@@ -28,6 +40,8 @@ SlashCmdList.RANKCHECK = function(msg)
     local cmd = msg:lower():match("^%s*(%S*)")
     if cmd == "" or cmd == "list" then
         list()
+    elseif cmd == "upgrade" then
+        upgrade()
     elseif cmd == "spells" or cmd == "filter" then
         ns.filter:Toggle()
     elseif cmd == "options" or cmd == "config" then

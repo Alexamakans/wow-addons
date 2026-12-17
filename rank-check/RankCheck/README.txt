@@ -19,6 +19,7 @@ Esc > Options > AddOns > RankCheck.
 COMMANDS
 
   /rankcheck (/rcheck)  Lists spells on your bars that have a higher rank
+  /rankcheck upgrade    Replaces every marked spell with its highest rank
   /rankcheck spells     Opens the spell list
   /rankcheck marker     Turns the arrows on or off
   /rankcheck announce   Turns the chat messages on or off

@@ -75,6 +75,49 @@ function Scanner.OutdatedSpells()
     return list
 end
 
+-- Spell name -> the spellID of its highest known rank, from the player's
+-- spellbook (which lists every rank, low ones included).
+local function highestRanks()
+    local bank = Enum.SpellBookSpellBank.Player
+    local byName = {}
+    for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+        local info = C_SpellBook.GetSpellBookSkillLineInfo(line)
+        if info then
+            for i = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
+                local item = C_SpellBook.GetSpellBookItemInfo(i, bank)
+                local id = item and item.spellID
+                if id and not ns.IsSecret(id) and item.itemType == Enum.SpellBookItemType.Spell
+                    and C_ActionBar.IsHighestSpellRank(id) then
+                    local name = C_Spell.GetSpellName(id)
+                    if name and not ns.IsSecret(name) then byName[name] = id end
+                end
+            end
+        end
+    end
+    return byName
+end
+
+-- Puts the highest known rank in every action slot that holds a lower rank
+-- (spells the filter skips are left alone). Returns how many slots changed,
+-- or nil and a reason when it can't run.
+function Scanner.Upgrade()
+    if InCombatLockdown() then return nil, "can't change action bars in combat." end
+    if GetCursorInfo() then return nil, "empty your cursor first." end
+    local best = highestRanks()
+    local count = 0
+    for slot = 1, MAX_ACTION_SLOT do
+        local id = Scanner.OutdatedSpellInSlot(slot)
+        local newID = id and best[C_Spell.GetSpellName(id)]
+        if newID and newID ~= id then
+            C_Spell.PickupSpell(newID)
+            PlaceAction(slot) -- the old rank ends up on the cursor
+            ClearCursor()
+            count = count + 1
+        end
+    end
+    return count
+end
+
 local function getMarker(button)
     local marker = markers[button]
     if marker then return marker end
