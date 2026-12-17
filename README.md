@@ -39,7 +39,7 @@ The zip's `INSTALL.txt` walks through this in more detail. Settings are under Es
 | ProfessionPlan | The cheapest way to level a profession, and what's profitable to craft | - | AuctionValue (prices), CraftPlanner (queue crafts) |
 | PvPLog | Kills, deaths and assists against each enemy player, on their tooltip | - | - |
 | QuestMap | Quest markers on zoomed-out maps (folder `TrackedQuestMap`) | - | - |
-| QuestieQuiet | Hides Questie's party, raid and instance chat announcements | Questie | - |
+| QuestieQuiet | Hides Questie announcements in party, raid and instance chat, whoever sent them | - | - |
 | RangeTint | Action button icons turn red while your target is out of range | - | Bartender4 (tints its bars too) |
 | RankCheck | Marks action bar spells that aren't your highest known rank | - | - |
 | SellPriceEach | Shows what one item of a stack sells for | - | - |
