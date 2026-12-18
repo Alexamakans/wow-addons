@@ -27,7 +27,8 @@ Something working on retail, Classic or in community docs is not evidence that i
 - **Installing is your job, not the user's.** When you add an addon, symlink `<addon-dir>/<AddonName>` into `~/Games/battlenet/drive_c/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/` yourself (writing there needs the sandbox disabled). Never tell the user to link or copy it. Leave the older `~/.wine` install alone.
 - **Windows**: make them with `ns.NewWindow` and their lists with `ns.ScrollList` (`shared/README.md`), like `vendor-finder/VendorFinder/Window.lua`. Every window remembers where it was dragged.
   - A new frame is shown, and `Hide()` runs `OnHide`. Set scripts only once everything they use exists.
-- **Releases**: add `## Version N (date)` at the top of `CHANGELOG.md`, then run `scripts/package.sh`. To publish it on GitHub, commit and push, then run `scripts/release.sh` (`--dry-run` first to see the notes and attachments).
+- **Changelog as you go**: when you consider a feature or fix done, add it to `## Unreleased` at the top of `CHANGELOG.md` (create the section if missing) in the same piece of work, without being asked. Write for players, like the existing entries. Later revisions update that entry instead of adding a new one, until it ships in a version.
+- **Releases**: rename `## Unreleased` to `## Version N (date)` at the top of `CHANGELOG.md`, then run `scripts/package.sh`. To publish it on GitHub, commit and push, then run `scripts/release.sh` (`--dry-run` first to see the notes and attachments).
 
 ## Done means
 
@@ -37,4 +38,4 @@ luajit shared/tests/run.lua                # repo root: helpers, plus every addo
 scripts/sync-shared.sh --check
 ```
 
-All three pass, any new addon is symlinked into the game (see Repo rules), and the user has been told what still needs checking in game.
+All three pass, the change is in `CHANGELOG.md` under `## Unreleased`, any new addon is symlinked into the game (see Repo rules), and the user has been told what still needs checking in game.
