@@ -50,6 +50,26 @@ function Source.SpellID(key)
     return id and tonumber(id)
 end
 
+-- A Lua pattern for a game format string ("You receive loot: %sx%d"): %s captures
+-- anything, %d a number, everything else matches itself.
+function Source.Pattern(fmt)
+    local out = fmt:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0")
+    out = out:gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)")
+    return "^" .. out .. "$"
+end
+
+-- The item link and count in a "you receive loot" chat line, given the game's
+-- LOOT_ITEM_SELF_MULTIPLE and LOOT_ITEM_SELF strings. nil for any other line.
+function Source.ParseReceived(text, multiple, single)
+    if type(text) ~= "string" then return nil end
+    -- The message may end with a full stop the format string doesn't have.
+    text = text:gsub("%.$", "")
+    local link, n = text:match(Source.Pattern(multiple))
+    if link then return link, tonumber(n) end
+    link = text:match(Source.Pattern(single))
+    if link then return link, 1 end
+end
+
 -- Spells that open a loot window on a corpse or object for a profession or ability.
 -- These are only named; the key carries any spell cast just before the loot
 -- window, so a spell missing here still counts apart, under its spell name.

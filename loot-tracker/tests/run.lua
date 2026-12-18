@@ -204,6 +204,33 @@ test("filtering keeps loot counts and drops empty sources", function()
     eq(IF.Kind("npc:1:8613"), "spell"); eq(IF.Kind("fish:Elwynn"), "fish")
 end)
 
+test("received loot lines parse; others don't", function()
+    local multi, single = "You receive loot: %sx%d", "You receive loot: %s"
+    local link = "|cff1eff00|Hitem:2589::::::::|h[Linen Cloth]|h|r"
+    local l, n = Source.ParseReceived("You receive loot: " .. link .. "x3.", multi, single)
+    eq(l, link); eq(n, 3)
+    l, n = Source.ParseReceived("You receive loot: " .. link .. ".", multi, single)
+    eq(l, link); eq(n, 1)
+    eq(Source.ParseReceived("You receive item: " .. link .. ".", multi, single), nil)
+    eq(Source.ParseReceived(nil, multi, single), nil)
+end)
+
+test("what you received is valued apart from what dropped", function()
+    local s = Store.New({})
+    s:Record("A B", "npc:1", { ["2589"] = 3, ["818"] = 1 }, 10, 1)
+    s:AddGot("A B", "npc:1", "2589", 2)
+    s:AddGot("A B", "npc:1", "999", 1) -- didn't drop there: ignored
+    s:Record("C D", "npc:1", { ["2589"] = 1 }, 0, 2)
+    s:AddGot("C D", "npc:1", "2589", 1)
+    local valueOf = function(k) return k == "818" and 100 or 5 end
+    local src = s:Sources("A B")["npc:1"]
+    eq(Store.Value(src, valueOf), 10 + 15 + 100)
+    eq(Store.Value(src, valueOf, true), 10 + 10, "money and received items only")
+    eq(src.items["999"], nil)
+    eq(s:Sources(nil)["npc:1"].items["2589"].g, 3, "merged")
+    eq(Store.List(s:Sources("A B"), "", function() return "x" end, function() end, valueOf)[1].mine, 20)
+end)
+
 test("settings migrate from priceSource", function()
     local function mig(t) ns.MigrateSettings(t); return t end
     local t = mig({ priceSource = "ahMed", vendorWhenHigher = true })

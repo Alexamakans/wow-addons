@@ -9,6 +9,12 @@ HOW IT WORKS
 
 - Each loot window is counted once, when it opens. Every item in it counts
   as a drop, whether you take it or not. Money counts when you take it.
+- In a group, items others win count as drops too. What you received
+  yourself (taken, or a roll you won) is counted apart: "you got" in the
+  window. Counted from version 21 on.
+- Dungeons and raids hide mob names from addons. A mob you looted only
+  there shows as where it was looted and its number ("Stratholme: mob
+  10812") until you see it somewhere outside.
 - Mobs are grouped by type, so all "Defias Thug" corpses add up together.
 - Skinning, Herb Gathering or Mining a corpse, and Pick Pocket, are counted
   apart from looting the corpse itself.
@@ -23,8 +29,11 @@ WINDOW
 - The left list holds every source, most valuable first. Type to search by
   mob, chest or item name: an item match shows its drop chance on the row.
 - Click a source to see its loot on the right: how many of each item, the
-  chance per loot, and the value. Hover an item for details, shift-click it
+  chance per loot, and the value. An item shows "(got 2)" when you
+  received fewer than dropped. Hover an item for details, shift-click it
   to link it.
+- The bottom line adds up what dropped and what you got; the source above
+  its loot shows the same.
 - Right-click a source to forget it.
 - Right-click an item on the right to remove it from that source's drops
   (say, a quest item that no longer drops). The source keeps its loot

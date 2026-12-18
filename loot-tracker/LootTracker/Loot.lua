@@ -132,6 +132,18 @@ end
 
 local current -- the open window: { key, money }
 
+-- Recent windows whose items may still come to you (a roll ends after the window
+-- closes), newest first: { key, char, left = { [itemKey] = count not yet received }, time }.
+local PENDING_KEEP, PENDING_MAX = 15 * 60, 30
+local pending = {}
+
+local function addPending(key, items)
+    local left = {}
+    for itemKey, n in pairs(items) do left[itemKey] = n end
+    table.insert(pending, 1, { key = key, char = ns.PlayerFullName(), left = left, time = GetTime() })
+    pending[PENDING_MAX + 1] = nil
+end
+
 local function record(isFromItem)
     local n = GetNumLootItems() or 0
     local key, label, seenKey, fromItemID = identify(n, isFromItem)
@@ -162,16 +174,45 @@ local function record(isFromItem)
     if fromItemID then
         label = ns.ItemName(fromItemID)
     end
+    local where = zone()
     for _, store in ipairs({ ns.store, ns.session }) do
         store:SetName(key, label)
+        store:SetWhere(key, where)
         store:Record(ns.PlayerFullName(), key, items, 0, now)
     end
+    addPending(key, items)
     current = { key = key, money = GetMoney() }
     if ns.Window then ns.Window:Refresh() end
 end
 
 ns.On("LOOT_OPENED", function(_, isFromItem)
     record(isFromItem)
+end)
+
+-- Items you received: "You receive loot: [item]x2." Each is counted for the newest
+-- recent window that dropped it and hasn't given you that many yet.
+ns.On("CHAT_MSG_LOOT", function(text)
+    text = clean(text)
+    if not (text and LOOT_ITEM_SELF and LOOT_ITEM_SELF_MULTIPLE) then return end
+    local link, count = Source.ParseReceived(text, LOOT_ITEM_SELF_MULTIPLE, LOOT_ITEM_SELF)
+    local itemKey = ns.ItemKeyFromLink(link)
+    if not itemKey then return end
+    local t = GetTime()
+    local changed = false
+    for _, p in ipairs(pending) do
+        if count <= 0 or t - p.time > PENDING_KEEP then break end
+        local left = p.left[itemKey]
+        if left and left > 0 then
+            local take = math.min(left, count)
+            p.left[itemKey] = left - take
+            count = count - take
+            for _, store in ipairs({ ns.store, ns.session }) do
+                store:AddGot(p.char, p.key, itemKey, take)
+            end
+            changed = true
+        end
+    end
+    if changed and ns.Window then ns.Window:Refresh() end
 end)
 
 -- Money taken while the window is open (a group's split share arrives this way too).

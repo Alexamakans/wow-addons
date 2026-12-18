@@ -2,8 +2,11 @@
 -- lives in memory for this session.
 --
 -- data.chars[<character>].sources[<source key>] =
---     { loots, copper, first, last, items = { [itemKey] = { n = count, k = loots } } }
+--     { loots, copper, first, last, items = { [itemKey] = { n = count, k = loots, g = got } } }
+-- n counts everything that dropped (in a group, items others won too); g what you
+-- received yourself (nil before that was tracked). copper is always your own money.
 -- data.names[<source key>] = label, data.vendor[<itemID>] = sell price in copper,
+-- data.where[<source key>] = zone it was last looted in (a label while it has no name),
 -- data.quality[<itemID>] = item quality, as the loot window gave it,
 -- data.seen = { [guid] = time }: corpses and objects already counted (kept a while,
 -- so a /reload doesn't count an open corpse again).
@@ -21,6 +24,7 @@ function Store.New(data)
     data.vendor = data.vendor or {}
     data.seen = data.seen or {}
     data.quality = data.quality or {}
+    data.where = data.where or {}
     return setmetatable({ data = data }, Store)
 end
 
@@ -30,6 +34,14 @@ end
 
 function Store:Name(key)
     return self.data.names[key]
+end
+
+function Store:SetWhere(key, zone)
+    if zone and zone ~= "" then self.data.where[key] = zone end
+end
+
+function Store:Where(key)
+    return self.data.where[key]
 end
 
 function Store:SetVendorPrice(itemID, price)
@@ -89,6 +101,15 @@ function Store:Record(char, key, items, copper, now)
     end
 end
 
+-- Counts items you received from a source's loot (after the window opened: a roll
+-- you won lands later). Only items it dropped are counted.
+function Store:AddGot(char, key, itemKey, count)
+    local c = self.data.chars[char]
+    local s = c and c.sources[key]
+    local it = s and s.items[itemKey]
+    if it then it.g = (it.g or 0) + count end
+end
+
 -- Adds money to a source's latest loot (money arrives after the window opens).
 function Store:AddCopper(char, key, copper)
     local c = self.data.chars[char]
@@ -142,6 +163,7 @@ function Store:Sources(char)
                 end
                 mi.n = mi.n + it.n
                 mi.k = mi.k + it.k
+                if it.g then mi.g = (mi.g or 0) + it.g end
             end
         end
     end
@@ -149,11 +171,12 @@ function Store:Sources(char)
 end
 
 -- The value of a source: its money plus each item's count times valueOf(itemKey)
--- (nil counts as 0).
-function Store.Value(source, valueOf)
+-- (nil counts as 0). With mine, only the items you received count.
+function Store.Value(source, valueOf, mine)
     local total = source.copper
     for itemKey, it in pairs(source.items) do
-        total = total + it.n * (valueOf(itemKey) or 0)
+        local n = mine and (it.g or 0) or it.n
+        total = total + n * (valueOf(itemKey) or 0)
     end
     return total
 end
@@ -162,13 +185,15 @@ end
 -- nameOf(key) is a source's label, itemName(itemKey) an item's name or nil.
 -- A source matches by its own name, or by an item it gave (the row then carries
 -- that item as match, the best-matching one).
--- Rows: { key, name, source, value, score, match = itemKey or nil }.
+-- Rows: { key, name, source, value, mine, score, match = itemKey or nil }; mine is the
+-- value of what you received.
 function Store.List(sources, query, nameOf, itemName, valueOf)
     local rows = {}
     local searching = query and query:match("%S")
     for key, s in pairs(sources) do
         local name = nameOf(key)
-        local row = { key = key, name = name, source = s, value = Store.Value(s, valueOf) }
+        local row = { key = key, name = name, source = s, value = Store.Value(s, valueOf),
+            mine = Store.Value(s, valueOf, true) }
         if searching then
             row.score = ns.FuzzyScore(query, name)
             for itemKey in pairs(s.items) do

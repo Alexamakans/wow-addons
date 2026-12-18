@@ -40,6 +40,15 @@ function Window.SourceName(key)
         local zone = key:match("^fish:(.*)$")
         if zone then name = "Fishing: " .. zone end
     end
+    if not name then
+        -- Dungeons and raids hide NPC names from addons: say where it was looted.
+        local id = npcID or tonumber(key:match("^obj:(%d+)$"))
+        local where = ns.store:Where(key) or ns.session:Where(key)
+            or (npcID and (ns.store:Where("npc:" .. npcID) or ns.session:Where("npc:" .. npcID)))
+        if id and where then
+            name = ("%s: %s %d"):format(where, npcID and "mob" or "object", id)
+        end
+    end
     name = name or key
     local spellID = ns.Source.SpellID(key)
     if spellID then
@@ -203,6 +212,7 @@ local function showSourceTooltip(row)
     GameTooltip:AddDoubleLine("Looted", ("%d time%s"):format(s.loots, s.loots == 1 and "" or "s"), 1, 0.82, 0, 1, 1, 1)
     GameTooltip:AddDoubleLine("Value", ns.MoneyText(d.value), 1, 0.82, 0, 1, 1, 1)
     GameTooltip:AddDoubleLine("Per loot", ns.MoneyText(d.value / s.loots), 1, 0.82, 0, 1, 1, 1)
+    GameTooltip:AddDoubleLine("You got", ns.MoneyText(d.mine), 1, 0.82, 0, 1, 1, 1)
     if s.copper > 0 then GameTooltip:AddDoubleLine("Money", ns.MoneyText(s.copper), 1, 0.82, 0, 1, 1, 1) end
     if s.first then GameTooltip:AddDoubleLine("First", ns.Ago(GetServerTime() - s.first), 1, 0.82, 0, 1, 1, 1) end
     if s.last then GameTooltip:AddDoubleLine("Last", ns.Ago(GetServerTime() - s.last), 1, 0.82, 0, 1, 1, 1) end
@@ -290,7 +300,9 @@ local function initItemRow(row, d)
         row.Icon:SetTexture(C_Item.GetItemIconByID(id))
         local color = ITEM_QUALITY_COLORS[C_Item.GetItemQualityByID(id) or 1]
         if color then row.Name:SetTextColor(color.r, color.g, color.b) else row.Name:SetTextColor(1, 1, 1) end
-        row.Name:SetText(("%s |cff999999x%d|r"):format(itemLabel(d.itemKey), d.it.n))
+        local got = ""
+        if (d.it.g or 0) ~= d.it.n then got = (" |cff999999(got %d)|r"):format(d.it.g or 0) end
+        row.Name:SetText(("%s |cff999999x%d|r%s"):format(itemLabel(d.itemKey), d.it.n, got))
         row.Right:SetText(("|cff999999%s · |r%s"):format(pct(d.it.k / d.loots), ns.MoneyText(d.value)))
         row:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -299,6 +311,8 @@ local function initItemRow(row, d)
             GameTooltip:AddDoubleLine("Dropped", ("%d of %d loots (%s)"):format(d.it.k, d.loots, pct(d.it.k / d.loots)),
                 1, 0.82, 0, 1, 1, 1)
             GameTooltip:AddDoubleLine("Total", ("%d, %s"):format(d.it.n, ns.MoneyText(d.value)), 1, 0.82, 0, 1, 1, 1)
+            GameTooltip:AddDoubleLine("You got", ("%d, %s"):format(d.it.g or 0, ns.MoneyText((d.it.g or 0) * (d.each or 0))),
+                1, 0.82, 0, 1, 1, 1)
             GameTooltip:AddDoubleLine("Each", ns.MoneyText(d.each or 0), 1, 0.82, 0, 1, 1, 1)
             GameTooltip:AddLine("Right-click to remove this drop from the source.", 0.5, 0.8, 1)
             GameTooltip:Show()
@@ -398,9 +412,11 @@ local function refreshDetails(sources, valueOf)
         frame.Summary:SetText("Pick a source on the left.")
     else
         local value = ns.Store.Value(s, valueOf)
+        local mine = ns.Store.Value(s, valueOf, true)
         frame.Title2:SetText(Window.SourceName(selected))
-        frame.Summary:SetText(("Looted %d time%s · %s · %s per loot"):format(
-            s.loots, s.loots == 1 and "" or "s", ns.MoneyText(value), ns.MoneyText(value / s.loots)))
+        frame.Summary:SetText(("Looted %d time%s · %s · %s per loot · you got %s"):format(
+            s.loots, s.loots == 1 and "" or "s", ns.MoneyText(value), ns.MoneyText(value / s.loots),
+            ns.MoneyText(mine)))
         for itemKey, it in pairs(s.items) do
             local each = valueOf(itemKey) or 0
             rows[#rows + 1] = { itemKey = itemKey, it = it, loots = s.loots, each = each, value = each * it.n }
@@ -443,13 +459,15 @@ function Window:Refresh()
     frame.Empty:SetShown(#rows == 0)
     refreshDetails(sources, valueOf)
 
-    local total, loots = 0, 0
+    local total, mine, loots = 0, 0, 0
     for _, s in pairs(sources) do
         total = total + ns.Store.Value(s, valueOf)
+        mine = mine + ns.Store.Value(s, valueOf, true)
         loots = loots + s.loots
     end
     local priced = ns.HasAuction() and "" or " |cff999999(AuctionValue not loaded: vendor prices)|r"
-    frame.Footer:SetText(("Total: %s from %d loots%s%s"):format(ns.MoneyText(total), loots,
+    frame.Footer:SetText(("Dropped: %s from %d loots · you got %s%s%s"):format(ns.MoneyText(total), loots,
+        ns.MoneyText(mine),
         filtered and " |cff40ff40(filtered)|r" or "", priced))
 end
 
