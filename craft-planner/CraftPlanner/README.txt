@@ -30,9 +30,10 @@ CRAFT QUEUE
 - A Craft Queue tracker under your quest tracker lists what to craft, buy,
   collect and send. Left-click a recipe to open it, right-click to change the
   amount or remove it.
-- At the auction house, a panel lists what to buy. Click a row to open that
-  item's buy page. Purchases arrive by mail. With GlobalInventory, rows count
-  down as they do.
+- With AuctionValue, what your queue needs to buy appears in its Shopping
+  panel at the auction house, as "x36", "x36 for Ana Smith" or "x36 (6 for
+  Ana Smith)". Click a row to open that item's buy page. Purchases arrive by
+  mail. With GlobalInventory, rows count down as they do.
 - With MailStash, the items your queue asks other characters for can be mailed
   with one button.
 

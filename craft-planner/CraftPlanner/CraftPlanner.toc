@@ -16,6 +16,7 @@ Tree.lua
 Extra.lua
 Capture.lua
 State.lua
+Shopping.lua
 Pane.lua
 Reagents.lua
 Nav.lua

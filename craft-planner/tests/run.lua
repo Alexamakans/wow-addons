@@ -526,6 +526,12 @@ test("needs: own bags, then mail/bank as collect", function()
     eq(a.items[30].have, 10); eq(a.items[30].need, 30)
 end)
 
+test("needs: fromStock is what the queue takes from the character's own stock", function()
+    local a = needsFor({ stock = { [A] = { [30] = { bags = 10, mail = 5, bank = 5 } } } }).byChar[A]
+    eq(a.fromStock[30], 20)
+    eq(needsFor({}).byChar[A].fromStock[30], nil)
+end)
+
 test("needs: alts largest first, bags before bank", function()
     local r = needsFor({ stock = { [B] = { [30] = { bags = 4 } }, [C] = { [30] = { bank = 20 } } } })
     local a = r.byChar[A]

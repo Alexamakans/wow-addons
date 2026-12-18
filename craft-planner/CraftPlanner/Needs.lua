@@ -202,7 +202,7 @@ end
 -- returns the crafter GUID), holdings(itemID) (GlobalInventoryAPI.Holdings shape), usable(guid),
 -- unit(itemID, n) -> copper|nil (per unit, buying n), costFor(itemID, n) -> copper|nil, available (may be nil),
 -- nameOf(guid). Returns { byChar = { [guid] = { entries, crafts, collect, requests, sends,
--- buys, items, fromBags } } }; see the craft queue plan, Task 4, for each row's fields.
+-- buys, items, fromBags, fromStock } } }; see the craft queue plan, Task 4, for each row's fields.
 function Needs.Compute(input)
     -- Pass 1 guesses each owner's share from its own stock alone; a first pass 2 shows what
     -- it really takes once alts supply some of it (say, an intermediate), and the final walk
@@ -210,7 +210,10 @@ function Needs.Compute(input)
     local reserved, actual = {}, {}
     walk(input, true, reserved)
     walk(input, false, reserved, actual)
-    local byChar = walk(input, false, actual)
+    local took = {}
+    local byChar = walk(input, false, actual, took)
+    -- What each character's own queue takes from its own stock (bags, mail and bank).
+    for guid, c in pairs(byChar) do c.fromStock = took[guid] or {} end
     for _, c in pairs(byChar) do
         for _, row in ipairs(c.buys) do
             local cost, available

@@ -54,8 +54,11 @@ local function rows()
         if ok and type(list) == "table" then
             for _, r in ipairs(list) do
                 if r.itemID then
-                    all[#all + 1] = { key = tostring(r.itemID), itemID = r.itemID, count = r.count,
-                        cost = r.cost, available = r.available, source = src.name, note = r.note }
+                    -- count 0 rows only reserve stock (fromStock); they are not shown.
+                    if r.count and r.count > 0 then
+                        all[#all + 1] = { key = tostring(r.itemID), itemID = r.itemID, count = r.count,
+                            cost = r.cost, available = r.available, source = src.name, note = r.note }
+                    end
                     if r.fromStock then fromStock[r.itemID] = (fromStock[r.itemID] or 0) + r.fromStock end
                 end
             end
