@@ -1,0 +1,5 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <!-- Added to QuestPinTemplate for the zoomed-out markers (Map.lua): only its mixin,
+         which skips the map's restricted pass-through call. -->
+    <Frame name="TrackedQuestMapPinTemplate" mixin="TrackedQuestMapPinMixin" virtual="true"/>
+</Ui>

@@ -36,6 +36,9 @@ local function details(e)
         ("Last: %s (%s)"):format(date("%Y-%m-%d %H:%M:%S", e.last or 0), ns.Ago(time() - (e.last or 0))),
     }
     if e.character then lines[#lines + 1] = "Character: " .. e.character end
+    if e.combat ~= nil then
+        lines[#lines + 1] = "In combat: " .. (e.combat == "both" and "sometimes" or e.combat and "yes" or "no")
+    end
     if e.build then lines[#lines + 1] = "Build: " .. tostring(e.build) end
     lines[#lines + 1] = ""
     lines[#lines + 1] = "Message:"

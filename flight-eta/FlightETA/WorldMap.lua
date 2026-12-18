@@ -20,6 +20,11 @@ function FlightETAWorldMapPinMixin:OnLoad()
     self:SetSize(SIZE, SIZE)
 end
 
+-- The map calls this on every pin it hands out, and it calls SetPassThroughButtons,
+-- which is restricted: from an addon's AcquirePin it's blocked ("Interface action
+-- failed because of an AddOn", seen 2026-12-18). The pin takes no clicks anyway.
+function FlightETAWorldMapPinMixin:CheckMouseButtonPassthrough() end
+
 function FlightETAWorldMapPinMixin:OnAcquired(node)
     self.node = node
     local usable = node.discovered or node.druidTo

@@ -8,5 +8,6 @@
 Common.lua
 Core.lua
 Map.lua
+Pin.xml
 Options.lua
 Commands.lua

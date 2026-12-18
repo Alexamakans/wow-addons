@@ -116,18 +116,31 @@ local function hookErrors()
     end)
 end
 
+-- The game names the function with its brackets ("Frame:SetPassThroughButtons()").
+local function funcName(func)
+    if func == nil or ns.IsSecret(func) then return "?" end
+    func = tostring(func)
+    return func:find("%)$") and func or func .. "()"
+end
+
+-- Blocked actions also note whether it happened in combat.
+local function recordBlocked(kind, text, addon)
+    local e = Log.Record(kind, text, nil, nil, addon)
+    local combat = InCombatLockdown() and true or false
+    if e.count == 1 then e.combat = combat elseif e.combat ~= combat then e.combat = "both" end
+end
+
 local function blocked(kind)
     return function(addon, func)
-        if ns.IsSecret(addon) or ns.IsSecret(func) then addon, func = nil, nil end
-        local text = ("%s tried to call the protected function %s()"):format(
-            addon and ('AddOn "' .. tostring(addon) .. '"') or "An AddOn", tostring(func or "?"))
-        Log.Record(kind, text, nil, nil, addon and tostring(addon) or nil)
+        if ns.IsSecret(addon) then addon = nil end
+        local text = ("%s tried to call the protected function %s"):format(
+            addon and ('AddOn "' .. tostring(addon) .. '"') or "An AddOn", funcName(func))
+        recordBlocked(kind, text, addon and tostring(addon) or nil)
     end
 end
 local function macroBlocked(kind)
     return function(func)
-        if ns.IsSecret(func) then func = nil end
-        Log.Record(kind, ("A macro tried to call the protected function %s()"):format(tostring(func or "?")))
+        recordBlocked(kind, ("A macro tried to call the protected function %s"):format(funcName(func)))
     end
 end
 

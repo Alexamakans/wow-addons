@@ -12,11 +12,11 @@ local function eq(got, want, msg)
     end
 end
 
-local ns, game, menu, provider, pins
+local ns, game, menu, provider, pins, removeByTemplate
 
 local ZONE, CONTINENT = 1, 2
-local function newPin(id, x, y)
-    return { id = id, x = x, y = y, shown = true, pinTemplate = "QuestPinTemplate",
+local function newPin(id, x, y, template)
+    return { id = id, x = x, y = y, shown = true, pinTemplate = template or "QuestPinTemplate",
         GetQuestID = function(self) return self.id end,
         SetShown = function(self, v) self.shown = v and true or false end,
         SetPosition = function(self, px, py) self.x, self.y = px, py end }
@@ -29,15 +29,20 @@ end
 local function setup(opts)
     opts = opts or {}
     game = { watched = { [1] = true }, superTracked = 3, focused = (not opts.noFocus) and 4 or nil, mapID = opts.mapID or ZONE,
-        questPOI = true, noData = {} }
+        questPOI = true, noData = {}, pinTypes = {} }
     game.zoneQuests = {
         [10] = { { questID = 1, x = 0.5, y = 0.5 }, { questID = 2, x = 0, y = 1 },
                  { questID = 3, x = 0.2, y = 0.2 }, { questID = 6, x = 0.1, y = 0.1, isMapIndicatorQuest = true } },
         [11] = { { questID = 4, x = 1, y = 0 }, { questID = 5, x = 0.5, y = 0.5 } },
     }
     pins = {}
+    function removeByTemplate(t)
+        local kept = {}
+        for _, p in ipairs(pins) do if p.pinTemplate ~= t then kept[#kept + 1] = p end end
+        pins = kept
+    end
     _G.QuestDataProviderMixin = {
-        RemoveAllData = function() pins = {} end,
+        RemoveAllData = function() removeByTemplate("QuestPinTemplate") end,
         RefreshAllData = function(self)
             self:RemoveAllData()
             if game.mapID == ZONE then
@@ -49,8 +54,9 @@ local function setup(opts)
     }
     provider = { RemoveAllData = QuestDataProviderMixin.RemoveAllData,
         RefreshAllData = QuestDataProviderMixin.RefreshAllData,
-        AddQuest = function(_, id, x, y)
-            local p = newPin(id, x, y); pins[#pins + 1] = p; return p
+        GetPinTemplate = function() return "QuestPinTemplate" end,
+        AddQuest = function(self, id, x, y)
+            local p = newPin(id, x, y, self:GetPinTemplate()); pins[#pins + 1] = p; return p
         end }
     -- Another provider whose methods error: the scan mustn't call them.
     local other = { GetPinTemplate = function() error("don't call me") end, RefreshAllData = function() end }
@@ -59,10 +65,12 @@ local function setup(opts)
         dataProviders = (not opts.brokenMap) and { [provider] = true, [other] = true } or nil,
         WorldMapTrackingOptionsButton = (not opts.noMenu) and {} or nil,
         EnumeratePinsByTemplate = function(_, t)
-            assert(t == "QuestPinTemplate")
-            local list, i = { unpack(pins) }, 0
+            local list, i = {}, 0
+            for _, p in ipairs(pins) do if p.pinTemplate == t then list[#list + 1] = p end end
             return function() i = i + 1; return list[i] end
         end,
+        RemoveAllPinsByTemplate = function(_, t) removeByTemplate(t) end,
+        SetPinTemplateType = function(_, t, kind) game.pinTypes[t] = kind end,
         RemovePin = function(_, pin)
             for i, p in ipairs(pins) do if p == pin then table.remove(pins, i) return end end
             error("removed a pin that isn't on the map")
@@ -219,6 +227,16 @@ test("zoomed out, every zone's quests are placed on the continent", function()
     -- Quest 3 is Blizzard's own pin; 6 is a map indicator.
     eq(shown(true), "1@0.25,0.25 2@0,0.5 3@0.9,0.9 4@1,0.5 5@0.75,0.75")
     eq(ns.Map.debug.zones, 2); eq(ns.Map.debug.added, 4)
+    -- Ours come from our own template (no restricted pass-through call), Blizzard's don't.
+    local ours = 0
+    for _, p in ipairs(pins) do
+        if p.pinTemplate ~= "QuestPinTemplate" then
+            ours = ours + 1
+            eq(p.pinTemplate, "QuestPinTemplate, TrackedQuestMapPinTemplate")
+        end
+    end
+    eq(ours, 4)
+    eq(game.pinTypes["QuestPinTemplate, TrackedQuestMapPinTemplate"], "Button")
 end)
 
 test("zoomed out, only tracked quests get markers when the filter is on", function()

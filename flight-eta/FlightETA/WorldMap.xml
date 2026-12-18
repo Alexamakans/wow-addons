@@ -1,7 +1,8 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
-    <!-- No scripts: the map canvas calls OnLoad and sets OnEnter/OnLeave/OnMouseUp itself,
-         and asserts a new pin has no OnEnter/OnLeave of its own. -->
-    <Frame name="FlightETAWorldMapPinTemplate" mixin="FlightETAWorldMapPinMixin" virtual="true" enableMouse="true">
+    <!-- No scripts: the map canvas calls OnLoad and sets OnEnter/OnLeave itself, and
+         asserts a new pin has no OnEnter/OnLeave of its own. Mouse motion only (for the
+         tooltip): clicks go through to the map. -->
+    <Frame name="FlightETAWorldMapPinTemplate" mixin="FlightETAWorldMapPinMixin" virtual="true" enableMouseMotion="true">
         <Size x="22" y="22"/>
         <Layers>
             <Layer level="ARTWORK">

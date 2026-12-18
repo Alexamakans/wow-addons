@@ -16,6 +16,14 @@
 -- the objectives, click to follow). Close markers are spread out by a quantizer
 -- of our own, as the provider does on zone maps.
 --
+-- Those pins come from a pool of our own: QuestPinTemplate plus
+-- TrackedQuestMapPinTemplate (Pin.xml), whose mixin skips
+-- CheckMouseButtonPassthrough. The map calls that on every pin it hands out, and
+-- it calls SetPassThroughButtons, which is restricted: from an addon it's
+-- blocked ("Interface action failed because of an AddOn", seen 2026-12-18). The
+-- templates are combined when the pin is made, as QuestPinTemplate only exists
+-- once the world map has loaded. Blizzard's own quest pins are never touched.
+--
 -- Only tracked quests: quests on the watch list (the objective tracker), the
 -- super-tracked quest, and the quest focused in the map's quest log. Every other
 -- quest's pins are hidden. The shaded objective areas (quest blobs) only ever
@@ -28,6 +36,22 @@ local Map = {}
 ns.Map = Map
 
 local PIN_TEMPLATE = "QuestPinTemplate"
+local OUR_TEMPLATE = "QuestPinTemplate, TrackedQuestMapPinTemplate"
+
+-- Global: Pin.xml names it. Applied after QuestPinMixin, so this one method wins.
+TrackedQuestMapPinMixin = {}
+function TrackedQuestMapPinMixin:CheckMouseButtonPassthrough() end
+
+-- The provider, as AddQuest sees it, handing out our template instead.
+local proxies = setmetatable({}, { __mode = "k" })
+local function proxyOf(provider)
+    local proxy = proxies[provider]
+    if not proxy then
+        proxy = setmetatable({ GetPinTemplate = function() return OUR_TEMPLATE end }, { __index = provider })
+        proxies[provider] = proxy
+    end
+    return proxy
+end
 local LABEL = "Only tracked quests"
 local TOOLTIP = "Show quest markers only for the quests you track, the one you're "
     .. "following and the one selected in the quest log. (QuestMap)"
@@ -101,6 +125,7 @@ local added = {}
 
 function Map.OnRemoveAll()
     added = {}
+    WorldMapFrame:RemoveAllPinsByTemplate(OUR_TEMPLATE)
 end
 
 local function removeAdded()
@@ -141,7 +166,7 @@ function Map.AddZoomedOut(provider)
                 end
                 if not dup then
                     seen[#seen + 1] = { x, y }
-                    added[#added + 1] = provider:AddQuest(questID, x, y, #added + 1)
+                    added[#added + 1] = provider.AddQuest(proxyOf(provider), questID, x, y, #added + 1)
                 end
             end
         end
@@ -154,8 +179,10 @@ end
 -- shows, as the map acquired them.
 function Map.Filter()
     if not WorldMapFrame then return end
-    for pin in WorldMapFrame:EnumeratePinsByTemplate(PIN_TEMPLATE) do
-        pin:SetShown(passesFilter(pin:GetQuestID()))
+    for _, template in ipairs({ PIN_TEMPLATE, OUR_TEMPLATE }) do
+        for pin in WorldMapFrame:EnumeratePinsByTemplate(template) do
+            pin:SetShown(passesFilter(pin:GetQuestID()))
+        end
     end
 end
 
@@ -268,6 +295,8 @@ function Map.Install()
         end
     end
     Map.debug.hooked, Map.debug.providers = hooked, providers
+    -- QuestPinTemplate is a Button; the map makes unknown templates as Frames.
+    if hooked > 0 then WorldMapFrame:SetPinTemplateType(OUR_TEMPLATE, "Button") end
     if hooked == 0 then
         ns.Print("couldn't find the world map's quest markers; this client draws them differently.")
         return

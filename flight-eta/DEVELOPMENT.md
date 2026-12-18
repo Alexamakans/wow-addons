@@ -57,7 +57,9 @@ The game also lists stops with no flight master to discover (`CharacterBitNumber
 
 Discovered ones come from the flight map, as for the planner: until you've opened one on a continent, that continent shows no pins (or only grey ones). On continent maps a pin sits where `C_TaxiMap.GetTaxiNodesForMap` puts it; on zone maps its world position (`Nodes.lua`) goes through `C_Map.GetMapPosFromWorldPos` (`WorldMap.lua`).
 
-Unverified in game: Nighthaven's druid pin and its tooltip, the pins render and sit in the right place on zone maps, and `PIN_FRAME_LEVEL_FLIGHT_POINT` (Forever's `Blizzard_WorldMap` adds it) puts them above the map's other pins.
+Pins take mouse motion only (`enableMouseMotion`), for the tooltip, and their mixin's `CheckMouseButtonPassthrough` does nothing. The map calls it on every pin it hands out, and it calls the restricted `SetPassThroughButtons`, which was blocked from here ("Interface action failed because of an AddOn", 2026-12-18).
+
+Unverified in game: that the warning is gone and the tooltip still shows, Nighthaven's druid pin and its tooltip, the pins render and sit in the right place on zone maps, and `PIN_FRAME_LEVEL_FLIGHT_POINT` (Forever's `Blizzard_WorldMap` adds it) puts them above the map's other pins.
 
 ### Saved data
 

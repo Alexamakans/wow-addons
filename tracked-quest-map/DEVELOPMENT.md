@@ -24,10 +24,10 @@ Blizzard's quest provider (`QuestDataProviderMixin`, `Blizzard_SharedMapDataProv
 
 - lists every zone below the shown map (`C_Map.GetMapChildrenInfo(mapID, Enum.UIMapType.Zone, true)`) and where each sits on it (`C_Map.GetMapRectOnMap(zoneID, mapID)`), kept per map;
 - gets each zone's quests (`GetQuestsOnMapCached`, Blizzard's cache of `C_QuestLog.GetQuestsOnMap`), keeps the ones Blizzard's provider would show on a zone map (not map-indicator, world or bonus quests; only the focused quest while one is focused; quest data loaded), and moves each position onto the shown map;
-- adds them through the provider's own `AddQuest`, so they are ordinary `QuestPinTemplate` pins (same look, tooltip with objectives, click to follow). A quest Blizzard already pinned there (the super-tracked one) isn't added again, and one quest's markers in the same spot from two overlapping zones become one;
+- adds them through the provider's own `AddQuest`, handed a stand-in for the provider whose `GetPinTemplate` gives `"QuestPinTemplate, TrackedQuestMapPinTemplate"`. So they are `QuestPinTemplate` pins (same look, tooltip with objectives, click to follow) from a pool of their own. `TrackedQuestMapPinTemplate` (`Pin.xml`) only adds a mixin whose `CheckMouseButtonPassthrough` does nothing. The map calls that on every pin it hands out, and it calls the restricted `SetPassThroughButtons`, which was blocked from here ("Interface action failed because of an AddOn", 2026-12-18). The pool's frame type is set to `Button` with `WorldMapFrame:SetPinTemplateType`. Right-clicking one of these markers therefore doesn't fall through to zoom the map out, and quest-log hover highlights don't reach them (the provider only looks at `QuestPinTemplate` pins). A quest Blizzard already pinned there (the super-tracked one) isn't added again, and one quest's markers in the same spot from two overlapping zones become one;
 - spreads close markers apart with its own `WorldMapPOIQuantizerMixin` (75 cells high, like the provider's), leaving the provider's own quantizer alone.
 
-The provider's `RemoveAllData` (first thing in every refresh) removes these pins with its own. With **Only tracked quests** on, untracked quests get no zoomed-out marker at all. Nothing shows while the `questPOI` CVar is off, as with Blizzard's markers.
+A post-hook on the provider's `RemoveAllData` (first thing in every refresh) removes these pins along with its own. With **Only tracked quests** on, untracked quests get no zoomed-out marker at all. Nothing shows while the `questPOI` CVar is off, as with Blizzard's markers.
 
 ### Only tracked quests (on by default)
 
@@ -45,4 +45,4 @@ Also in Esc → Options → AddOns → **QuestMap**, or with `/qm toggle` and `/
 ## Untested in game
 
 - Whether `GetQuestsOnMap(zoneID)` gives quests outside the player's current zone, and whether `GetMapChildrenInfo` / `GetMapRectOnMap` place the zones on Forever's continent and world maps.
-- Pins added from addon code through the provider's `AddQuest`: no taint errors (clicking a marker to follow its quest, the map in combat).
+- Pins added from addon code through the provider's `AddQuest`: no taint errors (clicking a marker to follow its quest, the map in combat). The combined template: that `CreateFrame` accepts it from the map's pool, and that the "Interface action failed" warning is gone.
