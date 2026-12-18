@@ -3,7 +3,9 @@ AuctionValue
 
 Records auction house prices from your own scans, plus vendor prices. Other
 addons use them: AuctionTooltip shows them in tooltips, and CraftPlanner and
-ProfessionPlan use them for crafting costs.
+ProfessionPlan use them for crafting costs. It also keeps shopping lists, and
+shows what you still need to buy in a panel at the auction house, together
+with what CraftPlanner's craft queue needs.
 
 SCANNING
 
@@ -38,17 +40,43 @@ SEARCH WINDOW
 - Type to search. Hover an item for its tooltip, Shift-click to link it.
 - The bottom shows how many items there are and when you last did a full scan.
 
+SHOPPING LISTS
+
+- Pick a list at the top of the /av window (the drop-down left of the search
+  box). Choose New list... to make one. Choose Prices to go back to prices.
+- To add an item: right-click it in the Prices view and pick Add to <list>,
+  or open the list and type part of the item's name, then click the item.
+- A list shows each item's Want (click the number to change it, Enter
+  confirms), Have (what this character owns) and Cost (to buy what is
+  missing). The total is at the bottom. Right-click a line to remove it.
+- Rename and Delete are at the bottom of a list.
+- Tick Show at AH to have the list's missing items appear in the Shopping
+  panel at the auction house. Untick it to keep the list out of the panel.
+- The Shopping panel sits to the right of the auction house window. Click a
+  row, or press Next, to open that item's buy page. Items needing a quantity
+  have it filled in for you.
+- Merge (bottom left of the panel) shows one row per item, adding up
+  everything that needs it. Untick it for a separate row per list and for the
+  craft queue.
+- Lists and the craft queue add up: what you own is counted once, the craft
+  queue first, then your lists in order.
+- Have counts bags, bank and mail when GlobalInventory is installed.
+  Without it, only your bags count, so purchases waiting in the mail do not
+  count yet.
+
 OPTIONS
 
 Esc > Options > AddOns > AuctionValue: scan automatically when the auction
-house opens, and keep price ladders (how many are listed at each price, used
-by CraftPlanner).
+house opens, keep price ladders (how many are listed at each price, used by
+CraftPlanner), and merge rows per item in the Shopping panel (also the Merge
+tick on the panel).
 
 COMMANDS
 
   /av          Opens or closes the search window
   /av <text>   Opens it and searches for <text>
   /av scan     Starts a full scan (at the auction house)
+  /av list <name>  Opens that shopping list
   /av options  Opens the options
 
 MINIMAP BUTTON

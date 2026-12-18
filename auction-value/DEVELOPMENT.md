@@ -32,7 +32,7 @@ luajit tests/run.lua          # from auction-value/
 luajit shared/tests/run.lua   # from the repository root
 ```
 
-Not checked in game: prices from a neutral auction house landing in the neutral group, and the window's Neutral AH box. Not covered by tests: a ladder recorded after a full scan and after a commodity search, and `CostFor` matching the auction house's quoted total for a commodity. Check those in game.
+Not checked in game: prices from a neutral auction house landing in the neutral group, and the window's Neutral AH box. Not covered by tests: a ladder recorded after a full scan and after a commodity search, and `CostFor` matching the auction house's quoted total for a commodity. Also unchecked in game, for the shopping lists: the Shopping panel after its move from CraftPlanner (Next, the commodity quantity fill, rows counting down once the mail is seen), list rows in the panel and merging with the craft queue's buys, the Merge tick's placement, the view picker, the Want boxes in scroll rows (focus, committing on Enter and focus lost), the right-click menus, and Have counts from GlobalInventory's `Holdings`. Check those in game.
 
 ## Detailed behaviour
 
@@ -69,3 +69,26 @@ Prices are grouped by realm ID plus faction, so each realm and faction has its o
 - The footer counts the items listed and says when the last full scan was.
 - Names are saved from the auctions a scan reads, when the game has the item loaded. Other items get their names from the game as it loads them, so they show up a moment after the window opens. Until then they're listed as `item:<id>` at the bottom, and only when the search box is empty.
 - Esc closes it; drag the title to move it.
+
+### Shopping lists
+
+Saved in the addon's data as `lists = { { name, show, items = { { key, want } } } }`, in list order (`Lists.lua`, pure logic). `key` is the item ID as text, or `<id>:<suffix>` for a random-suffix item. Names are unique and not empty; `want` is a whole number of 1 or more; an item is on a list once. `show` (default true) decides whether the list feeds the Shopping panel.
+
+The `/av` window has a picker at the top: **Prices**, each list, and **New list...**. The view is not saved. In a list view the columns are **Want**, **Have** and **Cost**.
+
+- Add from the Prices view by right-click (Add to a list, or Add to new list...). In a list view, typing in the search box shows the matching items instead of the lines; clicking one adds it with a want of 1 and clears the box.
+- **Want** is an edit box in the row. It is committed on Enter or when it loses focus: a number of 1 or more is saved (rounded down), anything else puts the old value back. Redraws are deferred while it has focus, so typing is not interrupted, and one runs when it lets go.
+- **Have** is this character's count: `GlobalInventoryAPI.Holdings(itemID)` bags + bank + mail for this character's GUID when GlobalInventory is installed, else `C_Item.GetItemCount(itemID)` (bags only). A suffixed key counts by its item ID. **Cost** is for what is missing (want - have), from `AuctionValueAPI.CostFor(key, count)`, else `Price.Buy(key, "curLow") * count`; nothing when unpriced. The total is blank when any line is unpriced.
+- Right-click a line to remove it. **Rename** and **Delete** (with confirmation) are at the bottom; **Show at AH** sets `show`. `/av list <name>` opens a list's view (case-insensitive).
+
+### Shopping panel
+
+Docked to the right of the auction house (`AHPanel.lua`), shown only when there are rows. Rows come from the registered shopping sources (`AuctionValueAPI.ShoppingSource`; CraftPlanner's "Craft queue" is one) and from the shown lists.
+
+- **Stock share-out.** What this character owns is shared out once per item. A source row's `fromStock` (copies the queue already takes from stock) is taken off first, but only for plain keys. Then the shown lists are walked in list order and each line takes what is left, up to its want; the rest is the line's count to buy. Suffixed keys are not reduced by `fromStock`.
+- **Rows.** Source rows have a count, optional cost, `available` and note. List rows have the key, the count still to buy, and the list as source. A row with count 0 only reserves stock. List row costs come from the same cost lookup as the window.
+- **Consolidated or separate** (`shoppingMerge` setting, default on; the Merge tick on the panel and the option both set it). Consolidated: one row per key, counts and costs added (cost is unknown if any part is), `available` the largest seen, and the parts kept for the "x4 (Craft queue 3, Armor 1)" text. Separate: one row per source and list. A row's id is its key when consolidated, else the key plus the source, so the current row survives redraws. Rows are sorted by cost, highest first, unpriced last, then by item ID.
+- **Opening an item.** Clicking a row, or **Next** (the first row that is not the current one; disabled when none is left), opens the item's buy page with `SelectBrowseResult`. If the game lacks the item's key info it waits for `ITEM_KEY_ITEM_INFO_RECEIVED`. A commodity has the row's count filled in on its search results, through Blizzard's `CommoditiesQuantitySelectionChanged`. A suffixed key opens the plain item and never fills a quantity.
+- **Redraws** (at most one per frame) on: shopping source changes (`ShoppingChanged`), list edits, `AuctionValueAPI` data changes, GlobalInventory changes, `BAG_UPDATE_DELAYED`, opening or closing the auction house, and the auction house UI loading. A deleted or renamed list just disappears from the next redraw. Purchases arrive by mail, so rows count down once GlobalInventory sees the mail.
+
+Known limit: `fromStock` counts only the stock this character's own craft queue uses, not stock earmarked to send to other characters' queues, so lists can under-buy then.
