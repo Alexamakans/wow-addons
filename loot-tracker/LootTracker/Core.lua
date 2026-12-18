@@ -48,6 +48,27 @@ function ns.HasAuction()
     return type(AuctionValueAPI) == "table" and type(AuctionValueAPI.Price) == "function"
 end
 
+-- An NPC's name from its ID, through the tooltip of a made-up creature GUID: the client
+-- fills it in from its cache of creatures you've seen (verified on Forever 2026-12-18, long
+-- after leaving the dungeon). Found names are saved. nil when the client doesn't know it
+-- (or it's secret); asked again at most once a minute.
+local triedNpc = {}
+function ns.NpcName(npcID)
+    local key = "npc:" .. npcID
+    local known = ns.store and ns.store:Name(key)
+    if known then return known end
+    if not (C_TooltipInfo and C_TooltipInfo.GetHyperlink) then return nil end
+    local now = GetTime()
+    if triedNpc[npcID] and now - triedNpc[npcID] < 60 then return nil end
+    triedNpc[npcID] = now
+    local ok, data = pcall(C_TooltipInfo.GetHyperlink, ("unit:Creature-0-0-0-0-%d-0000000000"):format(npcID))
+    local line = ok and type(data) == "table" and data.lines and data.lines[1]
+    local name = line and line.leftText
+    if ns.IsSecret(name) or type(name) ~= "string" or name == "" then return nil end
+    if ns.store then ns.store:SetName(key, name) end
+    return name
+end
+
 -- What a merchant pays for an item, cached in the store the moment the client knows it.
 local function storedVendor(itemKey)
     local id = tonumber(itemKey:match("^(%d+)"))

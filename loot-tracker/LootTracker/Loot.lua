@@ -174,6 +174,8 @@ local function record(isFromItem)
     if fromItemID then
         label = ns.ItemName(fromItemID)
     end
+    local npcID = not label and Source.NpcID(key)
+    if npcID then ns.NpcName(npcID) end -- dungeons hide unit names; the client's cache doesn't
     local where = zone()
     for _, store in ipairs({ ns.store, ns.session }) do
         store:SetName(key, label)

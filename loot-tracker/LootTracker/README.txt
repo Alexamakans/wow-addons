@@ -12,9 +12,10 @@ HOW IT WORKS
 - In a group, items others win count as drops too. What you received
   yourself (taken, or a roll you won) is counted apart: "you got" in the
   window. Counted from version 21 on.
-- Dungeons and raids hide mob names from addons. A mob you looted only
-  there shows as where it was looted and its number ("Stratholme: mob
-  10812") until you see it somewhere outside.
+- Dungeons and raids hide mob names from addons, so those are looked up
+  from the game's memory of mobs you've seen. If that doesn't know it, the
+  mob shows as where it was looted and its number ("Stratholme: mob
+  10812").
 - Mobs are grouped by type, so all "Defias Thug" corpses add up together.
 - Skinning, Herb Gathering or Mining a corpse, and Pick Pocket, are counted
   apart from looting the corpse itself.

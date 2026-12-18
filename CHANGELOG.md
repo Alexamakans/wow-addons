@@ -7,7 +7,7 @@ version from the first one.
 ## Unreleased
 
 - **LootTracker**: in a group, items others won counted as drops, with no way to see what you got yourself. Now what you actually received (items you took and rolls you won) is counted apart: the bottom line, each source and its tooltip show "you got", and an item shows "(got 2)" when you received fewer than dropped. Counted from this version on.
-- **LootTracker**: mobs looted in dungeons and raids showed as "npc:10812", because the game hides their names from addons there. They now show where they were looted, like "Stratholme: mob 10812".
+- **LootTracker**: mobs looted in dungeons and raids showed as "npc:10812", because the game hides their names from addons there. Their names are now looked up from the game's own memory of mobs you've seen, old entries included; a name it can't find shows where it was looted, like "Stratholme: mob 10812".
 - **QuestieQuiet**: the game doesn't let addons hide single chat bubbles in dungeons and raids, so Questie's bubbles still showed there.
   - **New controls**:
     - **No bubbles in dungeons** in the options (off by default): turns party and raid chat bubbles off while you're in a dungeon or raid, and back on when you leave.

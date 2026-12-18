@@ -31,7 +31,7 @@ end
 function Window.SourceName(key)
     local name = ns.store:Name(key) or ns.session:Name(key)
     local npcID = ns.Source.NpcID(key)
-    if not name and npcID then name = ns.store:Name("npc:" .. npcID) end
+    if not name and npcID then name = ns.NpcName(npcID) end
     if not name then
         local item = key:match("^item:(%d+)$")
         if item then name = ns.ItemName(tonumber(item), function() Window:Refresh() end) end
