@@ -18,6 +18,8 @@ A global table for other addons. Everything answers for the current realm and fa
 | `KeyFromLink(link)` | The item key of an item link |
 | `AH_CUT` | `0.95` |
 | `OnChange(fn)` | Calls `fn()` after new prices are recorded (a scan, browsing, a merchant), at most once per half second |
+| `ShoppingSource(name, fn)` | Registers (or replaces, by name) a shopping source. `fn()` returns rows `{itemID, count, cost, available, note, fromStock}` |
+| `ShoppingChanged()` | Asks the shopping panel to redraw, at most once per frame |
 
 ## Install
 

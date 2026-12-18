@@ -20,6 +20,37 @@ function API.Changed()
     end)
 end
 
+-- Shopping sources: addons register a function returning rows
+-- { itemID, count, cost, available, note, fromStock }. The panel (ns.API
+-- .ShoppingSources / OnShoppingChanged) redraws at most once per frame.
+local sources, shopListeners, shopPending = {}, {}, false
+
+function API.ShoppingSources() return sources end
+
+function API.OnShoppingChanged(fn) shopListeners[#shopListeners + 1] = fn end
+
+function API.ShoppingChanged()
+    if shopPending then return end
+    shopPending = true
+    C_Timer.After(0, function()
+        shopPending = false
+        for _, fn in ipairs(shopListeners) do fn() end
+    end)
+end
+
+-- Registers a source, or replaces the one with the same name (keeps its place).
+local function shoppingSource(name, fn)
+    for _, s in ipairs(sources) do
+        if s.name == name then
+            s.fn = fn
+            API.ShoppingChanged()
+            return
+        end
+    end
+    sources[#sources + 1] = { name = name, fn = fn }
+    API.ShoppingChanged()
+end
+
 -- Assigns the global. Run from OnLoaded, once ns.db exists.
 function API.Install()
     local function key(k) return k ~= nil and tostring(k) or nil end
@@ -79,6 +110,9 @@ function API.Install()
         KeyFromLink = function(link) return ns.Key.FromLink(link) end,
 
         OnChange = function(fn) listeners[#listeners + 1] = fn end,
+
+        ShoppingSource = shoppingSource,
+        ShoppingChanged = API.ShoppingChanged,
     }
 end
 
