@@ -9,9 +9,9 @@ local _, ns = ...
 local Window = {}
 ns.Window = Window
 
-local LEFT_W, RIGHT_W = 330, 400
+local LEFT_W, RIGHT_W = 396, 480
 local WIDTH = LEFT_W + RIGHT_W + 26
-local VISIBLE_ROWS, ROW_HEIGHT, ICON_SIZE = 18, 22, 18
+local VISIBLE_ROWS, ROW_HEIGHT, ICON_SIZE = 23, 22, 18
 local HEIGHT = 86 + VISIBLE_ROWS * ROW_HEIGHT + 34
 
 local frame, searchBox, sourceBox, itemBox
@@ -56,6 +56,12 @@ function Window.SourceName(key)
         name = ("%s (%s)"):format(name, spell)
     end
     return name
+end
+
+-- "Dropped <money>   You got <money>", labels in gold.
+local LABEL = "|cffffd100%s|r %s"
+local function dropGot(dropped, got)
+    return LABEL:format("Dropped", ns.MoneyText(dropped)) .. "      " .. LABEL:format("You got", ns.MoneyText(got))
 end
 
 local function view()
@@ -394,8 +400,11 @@ local function create()
 
     frame.Footer = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     frame.Footer:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 12, 9)
-    frame.Footer:SetPoint("RIGHT", frame, "RIGHT", -12, 0)
     frame.Footer:SetJustifyH("LEFT")
+    frame.FooterRight = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    frame.FooterRight:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 9)
+    frame.FooterRight:SetJustifyH("RIGHT")
+    frame.Footer:SetPoint("RIGHT", frame.FooterRight, "LEFT", -12, 0)
 
     frame:SetScript("OnShow", function()
         frame.Chars.Update()
@@ -414,9 +423,9 @@ local function refreshDetails(sources, valueOf)
         local value = ns.Store.Value(s, valueOf)
         local mine = ns.Store.Value(s, valueOf, true)
         frame.Title2:SetText(Window.SourceName(selected))
-        frame.Summary:SetText(("Looted %d time%s · %s · %s per loot · you got %s"):format(
-            s.loots, s.loots == 1 and "" or "s", ns.MoneyText(value), ns.MoneyText(value / s.loots),
-            ns.MoneyText(mine)))
+        -- Per loot is in the source's tooltip; there's no room for it here.
+        frame.Summary:SetText(("%s      |cff999999looted %s|r"):format(dropGot(value, mine),
+            s.loots == 1 and "once" or BreakUpLargeNumbers(s.loots) .. " times"))
         for itemKey, it in pairs(s.items) do
             local each = valueOf(itemKey) or 0
             rows[#rows + 1] = { itemKey = itemKey, it = it, loots = s.loots, each = each, value = each * it.n }
@@ -466,9 +475,9 @@ function Window:Refresh()
         loots = loots + s.loots
     end
     local priced = ns.HasAuction() and "" or " |cff999999(AuctionValue not loaded: vendor prices)|r"
-    frame.Footer:SetText(("Dropped: %s from %d loots · you got %s%s%s"):format(ns.MoneyText(total), loots,
-        ns.MoneyText(mine),
-        filtered and " |cff40ff40(filtered)|r" or "", priced))
+    frame.Footer:SetText(dropGot(total, mine))
+    frame.FooterRight:SetText(("%s|cff999999%s loot%s|r%s"):format(filtered and "|cff40ff40Filtered|r  " or "",
+        BreakUpLargeNumbers(loots), loots == 1 and "" or "s", priced))
 end
 
 function Window:Toggle()
