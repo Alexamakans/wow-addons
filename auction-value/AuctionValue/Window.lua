@@ -22,6 +22,8 @@ local frame, scrollBox, searchBox, neutralToggle, showToggle, picker, headers
 local renameButton, deleteButton, totalText
 local view = nil -- the list shown, by name; nil for the Prices view (not saved)
 local pending = false
+local focusedBox = nil -- the Want box being typed in; redraws wait for it
+local deferred = false -- a redraw was skipped while it had focus
 -- A name that wasn't loaded has arrived: redraw (only while the window is shown).
 local function namesLoaded() Window:QueueRefresh() end
 
@@ -76,6 +78,7 @@ local function newListPrompt(onName)
 end
 
 local function showView(name)
+    if focusedBox then focusedBox:ClearFocus() end -- commits to its own list first
     view = name
     if searchBox then searchBox:SetText("") end
     if picker then picker:GenerateMenu() end
@@ -101,7 +104,7 @@ local function priceMenu(row)
 end
 
 local function lineMenu(row)
-    local key, listName = row.data.key, view
+    local key, listName = row.data.key, row.data.list
     MenuUtil.CreateContextMenu(row, function(_, root)
         root:CreateTitle(row.data.name)
         root:CreateButton("Remove", function()
@@ -132,10 +135,10 @@ end
 local function commitWant(box)
     local row = box:GetParent()
     local data = row.data
-    if not (data and data.kind == "line" and view) then return end
+    if not (data and data.kind == "line" and data.list) then return end
     local n = tonumber(box:GetText())
     if n and n >= 1 and math.floor(n) ~= data.want then
-        ns.lists:SetWant(view, data.key, n)
+        ns.lists:SetWant(data.list, data.key, n)
         changed()
     else
         box:SetText(tostring(data.want))
@@ -185,14 +188,24 @@ local function buildRow(row)
     box:SetJustifyH("CENTER")
     box:SetScript("OnEnterPressed", box.ClearFocus)
     box:SetScript("OnEscapePressed", box.ClearFocus)
-    box:SetScript("OnEditFocusLost", commitWant)
+    box:SetScript("OnEditFocusGained", function(self) focusedBox = self end)
+    box:SetScript("OnEditFocusLost", function(self)
+        commitWant(self)
+        if focusedBox == self then focusedBox = nil end
+        -- A redraw that came while typing runs now, after the commit.
+        if deferred then
+            deferred = false
+            Window:QueueRefresh()
+        end
+    end)
     row.WantBox = box
 end
 
 local function initRow(row, data)
     if not row.Icon then buildRow(row) end
     -- Rows are reused: a focused Want box commits to the line it was for before it changes.
-    if row.WantBox:HasFocus() and not (row.data and row.data.key == data.key and row.data.kind == data.kind) then
+    if row.WantBox:HasFocus() and not (row.data and row.data.key == data.key and row.data.kind == data.kind
+            and row.data.list == data.list) then
         row.WantBox:ClearFocus()
     end
     row.data = data
@@ -383,7 +396,7 @@ local function listRows(list)
             cost = ns.Owned.Cost(item.key, missing)
             if cost then total = total + cost else unpriced = true end
         end
-        rows[#rows + 1] = { kind = "line", key = item.key, itemID = id, name = name or ("item:" .. item.key),
+        rows[#rows + 1] = { kind = "line", list = list.name, key = item.key, itemID = id, name = name or ("item:" .. item.key),
             unnamed = name == nil, want = item.want, have = have, missing = missing, cost = cost }
     end
     if unpriced then total = nil end
@@ -392,6 +405,7 @@ end
 
 function Window:Refresh()
     if not (frame and frame:IsShown()) then return end
+    if focusedBox then deferred = true; return end
     if view and not ns.lists:Get(view) then view = nil end
     local list = view and ns.lists:Get(view)
     local query = searchBox:GetText()
