@@ -24,6 +24,7 @@ The zip's `INSTALL.txt` walks through this in more detail. Settings are under Es
 | EmoteWheel | Hold a key for a wheel of emotes | - | - |
 | EnchantConfirm | A tick to skip the "replace this enchant?" question | - | - |
 | EnemyCursor | A cursor of your choice over enemy-faction players | - | - |
+| ErrorLog | Saves every Lua error and blocked addon action, with its stack, in a window | - | - |
 | Fishing | One key to cast, lure and reel in, plus session stats | - | - |
 | FlightETA | Flight times learned from your own flights | - | - |
 | Gathering | Cycles Find Herbs, Find Minerals and Find Treasure for you | - | - |

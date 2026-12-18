@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: ErrorLog
+## Notes: Keeps every Lua error and blocked addon action, with its stack, across reloads and logouts.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: ErrorLogSettings, ErrorLogData
+
+Common.lua
+Core.lua
+Window.lua
+Options.lua
+Commands.lua
