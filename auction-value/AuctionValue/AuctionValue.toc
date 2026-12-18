@@ -2,6 +2,7 @@
 ## Title: AuctionValue
 ## Notes: Records auction house prices from your own scans and vendor buy prices, and shares them with other addons through AuctionValueAPI.
 ## Author: Alexamakans
+## OptionalDeps: GlobalInventory
 ## Version: 0.1.0
 ## SavedVariables: AuctionValueSettings, AuctionValueData
 
@@ -14,6 +15,7 @@ Lists.lua
 Shopping.lua
 Price.lua
 API.lua
+AHPanel.lua
 Search.lua
 Scanner.lua
 Vendor.lua

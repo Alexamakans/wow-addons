@@ -21,6 +21,5 @@ Reagents.lua
 Nav.lua
 QueueUI.lua
 Tracker.lua
-AHPanel.lua
 Options.lua
 Commands.lua

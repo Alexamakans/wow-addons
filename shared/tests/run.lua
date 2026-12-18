@@ -778,7 +778,7 @@ end)
 -- so they never show through each other. Only panels docked to a Blizzard frame build
 -- their own.
 local DOCKED_PANELS = {
-    ["craft-planner/CraftPlanner/AHPanel.lua"] = true, -- on the auction house
+    ["auction-value/AuctionValue/AHPanel.lua"] = true, -- on the auction house
     ["mail-stash/MailStash/Panel.lua"] = true, -- on the mailbox
 }
 test("addon windows are made with ns.NewWindow", function()
