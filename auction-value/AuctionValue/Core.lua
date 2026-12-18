@@ -26,5 +26,6 @@ end
 ns.OnLoaded(function()
     AuctionValueData = AuctionValueData or {}
     ns.db = ns.DB.New(AuctionValueData)
+    ns.lists = ns.Lists.New(AuctionValueData)
     ns.db:Prune(ns.Now())
 end)
