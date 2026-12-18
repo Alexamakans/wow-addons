@@ -11,6 +11,7 @@ Key.lua
 Stats.lua
 DB.lua
 Lists.lua
+Shopping.lua
 Price.lua
 API.lua
 Search.lua

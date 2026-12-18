@@ -199,5 +199,42 @@ test("lists: duplicate add ignored, want clamps, remove, show", function()
     L:Remove("A", "7"); eq(#L:Get("A").items, 0)
 end)
 
+test("shopping: queue stock is used first, then lists share the rest in order", function()
+    local S = loadModules("Shopping").Shopping
+    local lists = { { name = "A", show = true, items = { { key = "5", want = 40 } } } }
+    local rows = S.ListRows(lists, { ["5"] = 10 }, { [5] = 10 })
+    eq(#rows, 1); eq(rows[1].count, 40); eq(rows[1].source, "A"); eq(rows[1].itemID, 5)
+    local m = S.Merge({ rows[1], { key = "5", itemID = 5, count = 36, source = "Queue" } }, true)
+    eq(#m, 1); eq(m[1].count, 76); eq(#m[1].parts, 2)
+    -- own 10 with no queue use: shared in list order
+    lists = { { name = "A", show = true, items = { { key = "5", want = 5 } } },
+              { name = "B", show = true, items = { { key = "5", want = 20 } } },
+              { name = "C", show = false, items = { { key = "5", want = 9 } } } }
+    rows = S.ListRows(lists, { ["5"] = 10 }, {})
+    eq(#rows, 1); eq(rows[1].source, "B"); eq(rows[1].count, 15)
+    -- fromStock never applies to suffixed keys
+    lists = { { name = "A", show = true, items = { { key = "5:9", want = 4 } } } }
+    eq(S.ListRows(lists, { ["5:9"] = 1 }, { [5] = 1 })[1].count, 3)
+end)
+
+test("shopping: merge keeps suffix keys apart, separate mode, cost nil", function()
+    local S = loadModules("Shopping").Shopping
+    local rows = {
+        { key = "123", itemID = 123, count = 2, cost = 100, available = 3, source = "A" },
+        { key = "123:45", itemID = 123, count = 1, cost = 50, source = "A" },
+        { key = "123", itemID = 123, count = 3, cost = 200, available = 7, source = "B" },
+        { key = "9", itemID = 9, count = 1, source = "A" },
+        { key = "9", itemID = 9, count = 1, cost = 5, source = "B" },
+    }
+    local m = S.Merge(rows, true)
+    eq(#m, 3)
+    eq(m[1].key, "123"); eq(m[1].count, 5); eq(m[1].cost, 300); eq(m[1].available, 7)
+    eq(m[2].key, "123:45")
+    eq(m[3].key, "9"); eq(m[3].cost, nil); eq(m[3].count, 2)
+    local sep = S.Merge(rows, false)
+    eq(#sep, 5); eq(#sep[1].parts, 1)
+    eq(sep[1].cost, 200); eq(sep[#sep].cost, nil)
+end)
+
 print(("%d passed, %d failures"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)
