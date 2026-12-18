@@ -4,7 +4,7 @@ For working on MouseTooltip in this repository. What it does is in [`MouseToolti
 
 ## Install
 
-Link or copy the `MouseTooltip` folder into `_forever_/Interface/AddOns/` and restart the client.
+Link or copy the `MouseTooltip` folder into `_forever_/Interface/AddOns/`, then `/reload` (no restart needed).
 
 ## Detailed behaviour
 

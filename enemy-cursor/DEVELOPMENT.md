@@ -4,7 +4,7 @@ For working on EnemyCursor in this repository. What it does is in [`EnemyCursor/
 
 ## Install
 
-Link or copy the `EnemyCursor` folder into `_forever_/Interface/AddOns/` and restart the client.
+Link or copy the `EnemyCursor` folder into `_forever_/Interface/AddOns/`, then `/reload` (no restart needed).
 
 ## Tests
 

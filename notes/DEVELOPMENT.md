@@ -4,7 +4,7 @@ For working on Notes in this repository. What it does is in [`Notes/README.txt`]
 
 ## Install
 
-Link or copy the `Notes` folder into `_forever_/Interface/AddOns/` and restart the client.
+Link or copy the `Notes` folder into `_forever_/Interface/AddOns/`, then `/reload` (no restart needed).
 
 ## Tests
 

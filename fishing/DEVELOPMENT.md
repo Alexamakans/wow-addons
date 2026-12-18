@@ -4,7 +4,7 @@ For working on Fishing in this repository. What it does is in [`Fishing/README.t
 
 ## Install
 
-Link or copy the `Fishing` folder into `_forever_/Interface/AddOns/` and restart the client.
+Link or copy the `Fishing` folder into `_forever_/Interface/AddOns/`, then `/reload` (no restart needed).
 
 ## Tests
 

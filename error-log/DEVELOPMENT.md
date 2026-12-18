@@ -4,7 +4,7 @@ For working on ErrorLog in this repository. What it does is in [`ErrorLog/README
 
 ## Install
 
-Link or copy the `ErrorLog` folder into `_forever_/Interface/AddOns/` and restart the client.
+Link or copy the `ErrorLog` folder into `_forever_/Interface/AddOns/`, then `/reload` (no restart needed).
 
 ## Tests
 

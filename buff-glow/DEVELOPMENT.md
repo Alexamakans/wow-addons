@@ -4,7 +4,7 @@ For working on BuffGlow in this repository. What it does is in [`BuffGlow/README
 
 ## Install
 
-Link or copy the `BuffGlow` folder into `_forever_/Interface/AddOns/` and restart the client.
+Link or copy the `BuffGlow` folder into `_forever_/Interface/AddOns/`, then `/reload` (no restart needed).
 
 ## Tests
 

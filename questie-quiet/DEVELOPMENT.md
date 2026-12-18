@@ -4,7 +4,7 @@ For working on QuestieQuiet in this repository. What it does is in [`QuestieQuie
 
 ## Install
 
-Link or copy the `QuestieQuiet` folder into `_forever_/Interface/AddOns/` and restart the client.
+Link or copy the `QuestieQuiet` folder into `_forever_/Interface/AddOns/`, then `/reload` (no restart needed).
 
 ## Tests
 

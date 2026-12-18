@@ -4,7 +4,7 @@ For working on ProfessionPlan in this repository. What it does is in [`Professio
 
 ## Install
 
-Link or copy the `ProfessionPlan` folder into `_forever_/Interface/AddOns/` and restart the client.
+Link or copy the `ProfessionPlan` folder into `_forever_/Interface/AddOns/`, then `/reload` (no restart needed).
 
 ## Regenerating the recipe data
 

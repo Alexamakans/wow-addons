@@ -21,7 +21,7 @@ A global table for other addons. Everything answers for the current realm and fa
 
 ## Install
 
-Link or copy the `AuctionValue` folder into `_forever_/Interface/AddOns/` and restart the client.
+Link or copy the `AuctionValue` folder into `_forever_/Interface/AddOns/`, then `/reload` (no restart needed).
 
 ## Tests
 

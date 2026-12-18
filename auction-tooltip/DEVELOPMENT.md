@@ -4,7 +4,7 @@ For working on AuctionTooltip in this repository. What it does is in [`AuctionTo
 
 ## Install
 
-Link or copy the `AuctionTooltip` folder into `_forever_/Interface/AddOns/` and restart the client.
+Link or copy the `AuctionTooltip` folder into `_forever_/Interface/AddOns/`, then `/reload` (no restart needed).
 
 ## Detailed behaviour
 

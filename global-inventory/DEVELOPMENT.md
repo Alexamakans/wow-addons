@@ -14,7 +14,7 @@ A global table for other addons.
 
 ## Install
 
-Link or copy the `GlobalInventory` folder into `_forever_/Interface/AddOns/` and restart the client.
+Link or copy the `GlobalInventory` folder into `_forever_/Interface/AddOns/`, then `/reload` (no restart needed).
 
 ## Tests
 

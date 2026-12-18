@@ -4,7 +4,7 @@ For working on RankCheck in this repository. What it does is in [`RankCheck/READ
 
 ## Install
 
-Link or copy the `RankCheck` folder into `_forever_/Interface/AddOns/` and restart the client.
+Link or copy the `RankCheck` folder into `_forever_/Interface/AddOns/`, then `/reload` (no restart needed).
 
 ## Detailed behaviour
 

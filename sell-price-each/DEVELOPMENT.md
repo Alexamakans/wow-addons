@@ -4,7 +4,7 @@ For working on SellPriceEach in this repository. What it does is in [`SellPriceE
 
 ## Install
 
-Link or copy the `SellPriceEach` folder into `_forever_/Interface/AddOns/` and restart the client.
+Link or copy the `SellPriceEach` folder into `_forever_/Interface/AddOns/`, then `/reload` (no restart needed).
 
 ## Still to check in game
 

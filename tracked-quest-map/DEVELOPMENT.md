@@ -6,7 +6,7 @@ Players see it as **QuestMap** (`## Title`, `ns.TITLE`), but the folder, `.toc` 
 
 ## Install
 
-Link or copy the `TrackedQuestMap` folder into `_forever_/Interface/AddOns/` and restart the client.
+Link or copy the `TrackedQuestMap` folder into `_forever_/Interface/AddOns/`, then `/reload` (no restart needed).
 
 ## Tests
 

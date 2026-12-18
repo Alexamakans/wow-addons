@@ -4,7 +4,7 @@ For working on EnchantConfirm in this repository. What it does is in [`EnchantCo
 
 ## Install
 
-Link or copy the `EnchantConfirm` folder into `_forever_/Interface/AddOns/` and restart the client.
+Link or copy the `EnchantConfirm` folder into `_forever_/Interface/AddOns/`, then `/reload` (no restart needed).
 
 ## Tests
 

@@ -4,7 +4,7 @@ For working on PvPLog in this repository. What it does is in [`PvPLog/README.txt
 
 ## Install
 
-Symlink the `PvPLog` folder into `_forever_/Interface/AddOns/` and restart the client.
+Symlink the `PvPLog` folder into `_forever_/Interface/AddOns/`, then `/reload` (no restart needed).
 
 ## Tests
 

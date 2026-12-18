@@ -4,7 +4,7 @@ For working on ItemLock in this repository. What it does is in [`ItemLock/README
 
 ## Install
 
-Link or copy the `ItemLock` folder into `_forever_/Interface/AddOns/` and restart the client.
+Link or copy the `ItemLock` folder into `_forever_/Interface/AddOns/`, then `/reload` (no restart needed).
 
 ## Still to check in game
 

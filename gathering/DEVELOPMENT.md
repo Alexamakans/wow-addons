@@ -4,7 +4,7 @@ For working on Gathering in this repository. What it does is in [`Gathering/READ
 
 ## Install
 
-Link or copy the `Gathering` folder into `_forever_/Interface/AddOns/` and restart the client.
+Link or copy the `Gathering` folder into `_forever_/Interface/AddOns/`, then `/reload` (no restart needed).
 
 ## Tests
 
