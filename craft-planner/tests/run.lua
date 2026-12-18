@@ -532,6 +532,11 @@ test("needs: fromStock is what the queue takes from the character's own stock", 
     eq(needsFor({}).byChar[A].fromStock[30], nil)
 end)
 
+test("needs: fromStock also counts stock sent to another character's queue", function()
+    local r = needsFor({ stock = { [B] = { [30] = { bags = 4 } }, [C] = { [30] = { bank = 20 } } } })
+    eq(r.byChar[C].fromStock[30], 20); eq(r.byChar[B].fromStock[30], 4)
+end)
+
 test("needs: alts largest first, bags before bank", function()
     local r = needsFor({ stock = { [B] = { [30] = { bags = 4 } }, [C] = { [30] = { bank = 20 } } } })
     local a = r.byChar[A]

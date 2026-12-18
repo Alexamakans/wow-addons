@@ -76,7 +76,7 @@ COMMANDS
   /av          Opens or closes the search window
   /av <text>   Opens it and searches for <text>
   /av scan     Starts a full scan (at the auction house)
-  /av list <name>  Opens that shopping list
+  /av list <n> Opens the shopping list named <n>
   /av options  Opens the options
 
 MINIMAP BUTTON

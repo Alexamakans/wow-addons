@@ -47,7 +47,7 @@ end
 function Shopping.Merge(rows, consolidated)
     local out, byKey = {}, {}
     for _, r in ipairs(rows) do
-        local part = { source = r.source, count = r.count, note = r.note }
+        local part = { source = r.source, count = r.count, note = r.note, kind = r.kind }
         local o = consolidated and byKey[r.key]
         if o then
             o.count = o.count + r.count

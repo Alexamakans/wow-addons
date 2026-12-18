@@ -25,7 +25,15 @@ function Owned.Cost(key, count)
     local api = _G.AuctionValueAPI
     if api and api.CostFor then
         local cost, available = api.CostFor(key, count)
-        if cost then return cost, available end
+        if cost then
+            -- The ladder may list fewer than needed: the rest at the unit price (nil when unknown).
+            if type(available) == "number" and available < count then
+                local unit = ns.Price and ns.Price.Buy(key, "curLow")
+                if type(unit) ~= "number" then return nil, available end
+                cost = cost + (count - available) * unit
+            end
+            return cost, available
+        end
     end
     local unit = ns.Price and ns.Price.Buy(key, "curLow")
     if type(unit) == "number" then return unit * count end

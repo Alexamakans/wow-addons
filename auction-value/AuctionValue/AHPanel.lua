@@ -12,27 +12,30 @@ local frame, scrollBox, nextButton, mergeToggle
 local open = false      -- the auction house is open
 local current = nil     -- id of the row last opened (see rowID)
 local retryItemID = nil -- waiting for ITEM_KEY_ITEM_INFO_RECEIVED before opening this item
+local retryCount = nil
 local retryFill = nil   -- the fill row id to use on that retry
-local awaiting = nil    -- { itemID, rowID }: a commodity whose quantity is filled on its results
+local awaiting = nil    -- { itemID, rowID, count }: a commodity whose quantity is filled on its results
 
 local function consolidated() return ns.settings.shoppingMerge ~= false end
 
 local function rowID(row)
     if consolidated() then return row.key end
-    return row.key .. "|" .. tostring(row.parts[1].source)
+    local p = row.parts[1]
+    return row.key .. (p.kind == "list" and "|list:" or "|src:") .. tostring(p.source)
 end
 
 local function rows()
     local all, fromStock = {}, {}
     for _, src in ipairs(ns.API.ShoppingSources()) do
         local ok, list = pcall(src.fn)
+        if not ok then geterrorhandler()(list) end
         if ok and type(list) == "table" then
             for _, r in ipairs(list) do
                 if r.itemID then
                     -- count 0 rows only reserve stock (fromStock); they are not shown.
                     if r.count and r.count > 0 then
                         all[#all + 1] = { key = tostring(r.itemID), itemID = r.itemID, count = r.count,
-                            cost = r.cost, available = r.available, source = src.name, note = r.note }
+                            cost = r.cost, available = r.available, source = src.name, kind = "src", note = r.note }
                     end
                     if r.fromStock then fromStock[r.itemID] = (fromStock[r.itemID] or 0) + r.fromStock end
                 end
@@ -52,6 +55,7 @@ local function rows()
     end
     for _, r in ipairs(ns.Shopping.ListRows(lists, have, fromStock)) do
         r.cost, r.available = ns.Owned.Cost(r.key, r.count)
+        r.kind = "list"
         all[#all + 1] = r
     end
     local merged = ns.Shopping.Merge(all, consolidated())
@@ -74,16 +78,16 @@ end
 -- Opening an item's buy page -----------------------------------------------------------------
 
 -- SelectBrowseResult reads GetItemKeyInfo(key).isCommodity unguarded, so the info must exist.
-local function openItem(itemID, fillID)
+local function openItem(itemID, fillID, count)
     if not (AuctionHouseFrame and C_AuctionHouse) then return end
     local key = C_AuctionHouse.MakeItemKey(itemID)
     local info = C_AuctionHouse.GetItemKeyInfo(key)
     if not info then
-        retryItemID, retryFill = itemID, fillID -- ITEM_KEY_ITEM_INFO_RECEIVED brings us back
+        retryItemID, retryFill, retryCount = itemID, fillID, count -- ITEM_KEY_ITEM_INFO_RECEIVED brings us back
         return
     end
     retryItemID = nil
-    awaiting = info.isCommodity and fillID and { itemID = itemID, rowID = fillID } or nil
+    awaiting = info.isCommodity and fillID and { itemID = itemID, rowID = fillID, count = count } or nil
     AuctionHouseFrame:SelectBrowseResult({ itemKey = key, minPrice = 0 })
 end
 
@@ -96,7 +100,7 @@ end
 local function openRow(row)
     current = row.id
     -- A suffixed key opens the plain item and never fills a quantity.
-    openItem(row.itemID, not row.key:find(":", 1, true) and row.id or nil)
+    openItem(row.itemID, not row.key:find(":", 1, true) and row.id or nil, row.count)
     AHPanel.Redraw()
 end
 
@@ -225,19 +229,19 @@ ns.On("BAG_UPDATE_DELAYED", AHPanel.Redraw)
 
 ns.On("AUCTION_HOUSE_SHOW", function()
     open = true
-    current, retryItemID, retryFill, awaiting = nil, nil, nil, nil
+    current, retryItemID, retryFill, retryCount, awaiting = nil, nil, nil, nil, nil
     AHPanel.Redraw()
 end)
 
 ns.On("AUCTION_HOUSE_CLOSED", function()
     open = false
-    current, retryItemID, retryFill, awaiting = nil, nil, nil, nil
+    current, retryItemID, retryFill, retryCount, awaiting = nil, nil, nil, nil, nil
     AHPanel.Redraw()
 end)
 
 ns.On("ITEM_KEY_ITEM_INFO_RECEIVED", function(itemID)
     if retryItemID and retryItemID == itemID then
-        openItem(itemID, retryFill)
+        openItem(itemID, retryFill, retryCount)
     end
 end)
 
@@ -247,7 +251,7 @@ end)
 -- the first update and again when the full results are received (that one ends the wait).
 local function fillQuantity(itemID, last)
     if not (awaiting and awaiting.itemID == itemID) then return end
-    local count = math.floor(currentCount(awaiting.rowID) or 0)
+    local count = math.floor(currentCount(awaiting.rowID) or awaiting.count or 0)
     if last then awaiting = nil end
     if count > 0 and AuctionHouseFrame and AuctionHouseFrame.TriggerEvent
         and AuctionHouseFrameMixin and AuctionHouseFrameMixin.Event then

@@ -212,8 +212,14 @@ function Needs.Compute(input)
     walk(input, false, reserved, actual)
     local took = {}
     local byChar = walk(input, false, actual, took)
-    -- What each character's own queue takes from its own stock (bags, mail and bank).
-    for guid, c in pairs(byChar) do c.fromStock = took[guid] or {} end
+    -- What each character's own queue takes from its own stock (bags, mail and bank),
+    -- plus what it is to send to other characters' queues.
+    for guid, c in pairs(byChar) do
+        c.fromStock = took[guid] or {}
+        for _, s in ipairs(c.sends) do
+            c.fromStock[s.itemID] = (c.fromStock[s.itemID] or 0) + s.bags + s.bank + s.mail
+        end
+    end
     for _, c in pairs(byChar) do
         for _, row in ipairs(c.buys) do
             local cost, available

@@ -405,6 +405,7 @@ end
 
 function Window:Refresh()
     if not (frame and frame:IsShown()) then return end
+    if focusedBox and not focusedBox:HasFocus() then focusedBox = nil end
     if focusedBox then deferred = true; return end
     if view and not ns.lists:Get(view) then view = nil end
     local list = view and ns.lists:Get(view)
@@ -488,4 +489,8 @@ end
 ns.OnLoaded(function()
     if AuctionValueAPI then AuctionValueAPI.OnChange(function() Window:QueueRefresh() end) end
     ns.API.OnShoppingChanged(function() Window:QueueRefresh() end)
+    -- The list view's Have/Cost follow the bags and GlobalInventory.
+    local function listChanged() if view ~= nil then Window:QueueRefresh() end end
+    if _G.GlobalInventoryAPI and GlobalInventoryAPI.OnChange then GlobalInventoryAPI.OnChange(listChanged) end
+    ns.On("BAG_UPDATE_DELAYED", listChanged)
 end)
