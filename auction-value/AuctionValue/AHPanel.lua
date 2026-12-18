@@ -22,31 +22,6 @@ local function rowID(row)
     return row.key .. "|" .. tostring(row.parts[1].source)
 end
 
--- How many of itemID this character has: GlobalInventory's bags + bank + mail when present,
--- else bags only (the bank-inclusive GetItemCount form is unverified on Forever). A suffixed
--- key counts by its itemID too, an acceptable approximation.
-local function haveCount(itemID)
-    local GI = _G.GlobalInventoryAPI
-    if GI and GI.Holdings and UnitGUID then
-        local me = UnitGUID("player")
-        for _, h in ipairs(GI.Holdings(itemID) or {}) do
-            if h.guid == me then return (h.bags or 0) + (h.bank or 0) + (h.mail or 0) end
-        end
-        return 0
-    end
-    return (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(itemID)) or 0
-end
-
-local function listCost(key, count, itemID)
-    local api = _G.AuctionValueAPI
-    if api and api.CostFor then
-        local cost, available = api.CostFor(key, count)
-        if cost then return cost, available end
-    end
-    local unit = ns.Price and ns.Price.Buy(key, "curLow")
-    if type(unit) == "number" then return unit * count end
-end
-
 local function rows()
     local all, fromStock = {}, {}
     for _, src in ipairs(ns.API.ShoppingSources()) do
@@ -70,13 +45,13 @@ local function rows()
         if list.show ~= false then
             for _, item in ipairs(list.items) do
                 if have[item.key] == nil then
-                    have[item.key] = haveCount(tonumber(item.key:match("^(%d+)")))
+                    have[item.key] = ns.Owned.Have(tonumber(item.key:match("^(%d+)")))
                 end
             end
         end
     end
     for _, r in ipairs(ns.Shopping.ListRows(lists, have, fromStock)) do
-        r.cost, r.available = listCost(r.key, r.count, r.itemID)
+        r.cost, r.available = ns.Owned.Cost(r.key, r.count)
         all[#all + 1] = r
     end
     local merged = ns.Shopping.Merge(all, consolidated())

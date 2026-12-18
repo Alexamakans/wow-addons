@@ -1,0 +1,32 @@
+-- Owned: what this character has of an item and what buying more would cost. Shared by the
+-- shopping panel (AHPanel) and the list view in the /av window.
+local _, ns = ...
+
+local Owned = {}
+ns.Owned = Owned
+
+-- How many of itemID this character has: GlobalInventory's bags + bank + mail when present,
+-- else bags only (the bank-inclusive GetItemCount form is unverified on Forever). A suffixed
+-- key counts by its itemID too, an acceptable approximation.
+function Owned.Have(itemID)
+    local GI = _G.GlobalInventoryAPI
+    if GI and GI.Holdings and UnitGUID then
+        local me = UnitGUID("player")
+        for _, h in ipairs(GI.Holdings(itemID) or {}) do
+            if h.guid == me then return (h.bags or 0) + (h.bank or 0) + (h.mail or 0) end
+        end
+        return 0
+    end
+    return (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(itemID)) or 0
+end
+
+-- Copper to buy `count` of key, and how many are listed (nil when unknown); nil cost when unpriced.
+function Owned.Cost(key, count)
+    local api = _G.AuctionValueAPI
+    if api and api.CostFor then
+        local cost, available = api.CostFor(key, count)
+        if cost then return cost, available end
+    end
+    local unit = ns.Price and ns.Price.Buy(key, "curLow")
+    if type(unit) == "number" then return unit * count end
+end

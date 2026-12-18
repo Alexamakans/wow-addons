@@ -1,5 +1,5 @@
 -- /av (or /auctionvalue): the search window; /av <text> searches; /av scan starts a full
--- scan; /av options opens the options.
+-- scan; /av list <name> opens that shopping list; /av options opens the options.
 local _, ns = ...
 
 SLASH_AUCTIONVALUE1 = "/av"
@@ -11,6 +11,11 @@ SlashCmdList.AUCTIONVALUE = function(msg)
         ns.Scanner:Start()
     elseif word == "options" then
         ns.Options:Open()
+    elseif word:match("^list%s") or word == "list" then
+        local name = strtrim(msg:sub(5))
+        if not ns.Window:OpenList(name) then
+            ns.Print(name == "" and "Say which list: /av list <name>." or ('No shopping list called "%s".'):format(name))
+        end
     elseif msg == "" then
         ns.Window:Toggle()
     else
