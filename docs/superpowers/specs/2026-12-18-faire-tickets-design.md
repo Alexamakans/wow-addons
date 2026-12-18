@@ -8,7 +8,7 @@ The Faire pays tickets for repeatable turn-ins of materials and crafted items, a
 
 ## Goals
 
-- Learn the Faire's turn-ins (what each asks for, how many tickets it pays) and its prizes (what each costs in tickets) from what the player sees at the Faire NPCs. Nothing about them is hardcoded.
+- Learn the Faire's turn-ins (what each asks for, how many tickets it pays) and its prizes (what each costs in tickets at the prize vendors) from what the player sees at the Faire NPCs. Nothing about them is hardcoded.
 - Rank every learned turn-in by cost per ticket. Price each item asked for as bought on the auction house, and, where Forever's recipes can make it, as crafted from bought materials. Use the cheaper and say which.
 - Take a ticket target, either typed or as the total of the ticked prizes, and make a shopping list that reaches it as cheaply as possible, counting what the player already owns.
 
@@ -49,13 +49,9 @@ Turn-ins and prizes are world data, so they're shared by every character on the 
   - `QUEST_DETAIL` and `QUEST_COMPLETE`: rewards (`GetNumQuestRewards`, `GetQuestItemInfo("reward", i)`, `GetQuestItemLink("reward", i)`), plus required items on `QUEST_DETAIL` where the game gives them.
 
   A quest is a turn-in once a reward of item 19182 has been seen. If Forever only shows rewards on `QUEST_COMPLETE` (open question 1), a turn-in can't be recognised before the player has completed it once. For that case, any quest whose requirements were seen is also kept as a *candidate*, with the NPC (ID from `UnitGUID("npc")`, name from `UnitName("npc")`). The window lists candidates from NPCs that have at least one known turn-in or prize, as "tickets unknown: turn one in once, or type the count". A typed count is marked as typed and replaced by the real one once it's seen. If rewards do show on `QUEST_DETAIL`, candidates are dropped from the build.
-- **Prizes** are bought with tickets, either:
-  - as a quest whose required items include 19182 (count = tickets) and whose reward is the prize item(s), learned from the same events; or
-  - from a vendor: on `MERCHANT_SHOW` / `MERCHANT_UPDATE`, every merchant item with 19182 among its costs (`GetMerchantItemCostInfo`, `GetMerchantItemCostItem`), with the item ID from `GetMerchantItemID` or the link.
+- **Prizes** are sold by vendors for tickets (the user is fairly sure of this). On `MERCHANT_SHOW` / `MERCHANT_UPDATE`, every merchant item with 19182 among its costs (`GetMerchantItemCostInfo`, `GetMerchantItemCostItem`) is a prize, with its ticket count, its item ID from `GetMerchantItemID` (or the link) and the vendor. If it turns out prizes are quests instead, learning them from the quest events is a small addition.
 
-  Forever's way isn't known; the addon handles both.
-
-What still needs checking in game: which events carry requirements and rewards for these quests on Forever, whether reward info shows before the items are handed in, and whether the prize NPC is a quest giver or a vendor. Ask the user for a `/run` check before relying on any of it; see Open questions.
+What still needs checking in game: which events carry requirements and rewards for these quests on Forever, whether reward info shows before the items are handed in, and the vendor cost API on the prize vendor. Ask the user for a `/run` check before relying on any of it; see Open questions.
 
 ### Recipes
 
@@ -105,7 +101,7 @@ The exact layout (tabs or sections, columns) is the builder's call within this c
 
 ### Options
 
-`ns.Options`: buy price source (`BuyOptions`), whether to consider crafting (on), and the GlobalInventory tick (also in the window). No minimap button: the repo's ring of angles (150 round to 25, 20 apart) is full. `/faire` and the options button open the window.
+`ns.Options`: buy price source (`BuyOptions`), whether to consider crafting (on), and the GlobalInventory tick (also in the window). A minimap button (`ns.MinimapButton`, `showMinimap`) opens the window, as do `/faire` and the options. Default angle 135: the usual 20-degree slots are all taken, and the button can be dragged.
 
 ## Left to the builder
 
@@ -116,5 +112,5 @@ The exact layout (tabs or sections, columns) is the builder's call within this c
 ## Open questions (to check in game, not blockers)
 
 1. Do the turn-in quests show their ticket reward before the items are handed in (`QUEST_DETAIL`), or only on `QUEST_COMPLETE`?
-2. Is the prize NPC a vendor with ticket costs, or quests?
+2. Prize vendors: do `GetMerchantItemCostInfo` / `GetMerchantItemCostItem` report the ticket cost?
 3. Is the ticket's name "Darkmoon Faire Prize Ticket" (item 19182) on Forever?
