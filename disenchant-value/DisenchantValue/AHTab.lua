@@ -400,9 +400,9 @@ local function build()
     -- they are laid out (3 in game on 2026-12-19, though the XML says -15).
     local function place()
         local sell, auctions = AuctionHouseFrame.SellTab, AuctionHouseFrame.AuctionsTab
-        local gap = sell and sell:GetRight() and auctions:GetLeft() and (auctions:GetLeft() - sell:GetRight())
+        local right, left = sell and tonumber(sell:GetRight()), tonumber(auctions:GetLeft())
         tab:ClearAllPoints()
-        tab:SetPoint("LEFT", auctions, "RIGHT", tonumber(gap) or 3, 0)
+        tab:SetPoint("LEFT", auctions, "RIGHT", (right and left) and (left - right) or 3, 0)
     end
     place()
     tab:HookScript("OnShow", function() C_Timer.After(0, place) end)
