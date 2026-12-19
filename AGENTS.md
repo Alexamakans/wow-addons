@@ -11,7 +11,7 @@ Something working on retail, Classic or in community docs is not evidence that i
 1. **Prefer what the repo already uses.** A game function another addon here already calls has been proven in game.
 2. **Otherwise find evidence in Forever's own UI source**, best of all a Blizzard caller in code that loads on Forever. Being documented isn't enough.
 3. **Read game data at Forever's build**, not another version's.
-4. **If that doesn't settle it, ask the user** to run a short `/run ... print(...)` line in game before building on it.
+4. **If that doesn't settle it, ask the user** to run a short `/run ... print(...)` line in game before building on it. The chat box takes at most **255 bytes**, `/run ` included: count with `printf '%s' '<line>' | wc -c` before sending. Split anything longer into several lines that share globals.
 5. **Offline stubs prove nothing about the client.** Only stub a game function after confirming it exists.
 6. **Report what still needs checking in game.** Record what gets verified in `docs/forever-notes.md`.
 
