@@ -42,10 +42,12 @@ function SkyborneNodesPinMixin:OnMouseLeave()
     GameTooltip:Hide()
 end
 
--- Keep right-clicks (the map passes them through to zoom out by default) for the menu.
-function SkyborneNodesPinMixin:ShouldMouseButtonBePassthrough()
-    return false
-end
+-- Keep right-clicks (the map passes them through to zoom out by default) for the
+-- menu. The map calls this on every pin it hands out, and Blizzard's version calls
+-- SetPassThroughButtons, which is restricted: from an addon's AcquirePin it's blocked
+-- in combat ("Interface action failed because of an AddOn", taint.log 2026-12-19).
+-- A new frame passes no buttons through, and nothing here ever sets any.
+function SkyborneNodesPinMixin:CheckMouseButtonPassthrough() end
 
 -- The map calls this when a click is released over the pin.
 function SkyborneNodesPinMixin:OnClick(button)

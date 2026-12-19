@@ -6,6 +6,7 @@ version from the first one.
 
 ## Unreleased
 
+- **SkyborneNodes**: opening the world map in combat gave "Interface action failed because of an AddOn". Fixed.
 - **ErrorLog**: keeps the game's taint log on, so the cause of every "Interface action failed because of an AddOn" is written to Logs\taint.log in the game folder for whoever fixes it. **Keep the taint log on** in the options (on by default) turns this off.
 - **QuestMap**: "Interface action failed because of an AddOn" could still show up, mostly in combat, after you had looked at the continent or world map. QuestMap's zoomed-out markers no longer upset the map's own quest markers.
 - **LootTracker**: in a group, items others won counted as drops, with no way to see what you got yourself. Now what you actually received (items you took and rolls you won) is counted apart: the bottom line, each source and its tooltip show "you got", and an item shows "(got 2)" when you received fewer than dropped. Counted from this version on.
