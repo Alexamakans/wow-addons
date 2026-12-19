@@ -12,6 +12,11 @@ For working on DisenchantValue in this repository. What it does is in [`Disencha
 5. Real odds versus the Classic estimates in `Odds.lua`.
 6. Tooltip and options fit: line widths, the `+`, the breakdown, the coloured difference and the green or red label.
 7. A typed value persisting (`learnMinExact`) while the slider shows the nearest ten, and moving the slider clearing it.
+8. The Disenchant tab (`AHTab.lua`): its place right of Auctions and its look, switching to it and back to Blizzard's tabs (Blizzard's tab looks redrawn by `PanelTemplates_UpdateTabs`), the page covering Blizzard's (frame level +200), and no taint: after using the tab, buy and post through Blizzard's tabs and check `Logs/taint.log` and ErrorLog for blocked actions.
+9. `C_AuctionHouse.SendSearchQuery` from addon code and `ITEM_SEARCH_RESULTS_UPDATED`/`_ADDED`; whether a plain item key's search lists random-suffix auctions (suffixed rows keep only auctions whose link gives their key).
+10. `C_AuctionHouse.PlaceBid` from the Buy cheapest click, and `AUCTION_HOUSE_PURCHASE_COMPLETED` (or `AUCTION_HOUSE_SHOW_ERROR`) arriving so the next click is allowed (else after 5 s).
+11. The skill thresholds in `Skill.lua` (Warcraft Wiki's Classic values; Forever's `ItemDisenchantLoot.SkillRequired` is 0).
+12. `GetProfessionInfo`'s rank for Enchanting (skill line 333).
 
 ## Install
 
@@ -40,6 +45,8 @@ The generator also checks that every material in `Odds.lua` has Forever's item n
 
 ## APIs used
 
+- Disenchant tab: `AuctionValueAPI.CurrentKeys`/`Price`/`LastScan`/`OnChange`/`KeyFromLink`, `C_AuctionHouse.MakeItemKey`, `GetItemKeyInfo`, `SendSearchQuery`, `GetNumItemSearchResults`, `GetItemSearchResultInfo`, `PlaceBid`, `AuctionHouseFrameTabTemplate`, `PanelTemplates_TabResize`/`SelectTab`/`DeselectTab`/`UpdateTabs`, `GetProfessions`/`GetProfessionInfo`.
+
 - `TooltipDataProcessor.AddTooltipPostCall`, `C_Item.GetItemInfoInstant`, `GetMoneyString`.
 - `ns.Price.Sell`/`SellOptions`, `ns.ModifierHeld`, `ns.AddModifierHint`, `ns.RefreshTooltipOnModifier`, `ns.TooltipItemLink`, `ns.ItemName` (shared).
 - Learning: `hooksecurefunc(C_Container, "UseContainerItem")`, `C_Container.GetContainerItemID`, `UNIT_SPELLCAST_SENT`/`SUCCEEDED`, `LOOT_OPENED`, `GetNumLootItems`, `GetLootSlotType`, `GetLootSlotLink`, `GetLootSlotInfo`.
@@ -56,3 +63,7 @@ The generator also checks that every material in `Odds.lua` has Forever's item n
 - Tooltip: the `Disenchant` line, then with `breakdown` one line per material (`pct  amount name`, price each) and a grey `Classic odds` or `Your N disenchants`. Learned amounts are rounded.
 - Profit or loss: `compareWith` (`value` default, `vendor`, `off`). `value` is `ns.Price.Sell` of one item under the sell options, keyed by `AuctionValueAPI.KeyFromLink` when present (as AuctionTooltip's Value line); `vendor` is `ns.Price.VendorSell`. `ns.Compare(value, price)` is the difference, shown as ` (+X)` in green or ` (-X)` in red after the value, with the `Disenchant` label coloured the same; 0 is `(even)`. A partial value adds `+` to the difference. Nothing when either side is unknown. The grey footer gets `, vs. Value` or `, vs. vendor`.
 - Options: `learnMin` slider 10 to 1000 in tens; "Type a number" accepts 1 to 99999 and stores it in `learnMinExact` (0 = unset) while moving the slider to the nearest ten; moving the slider away clears it; `ns.LearnMin()` is the effective value; "Forget my disenchants" empties `learned`.
+- Disenchant tab (`AHTab.lua`, logic in `Profit.lua` and `Skill.lua`): built when `Blizzard_AuctionHouseUI` loads and `AuctionValueAPI.CurrentKeys` exists. Never writes Blizzard's auction house state (no `SetDisplayMode`, no change to `Tabs`, `numTabs` or `selectedTab`): its page is an addon frame over Blizzard's, and hooks on Blizzard's tab clicks and on `SetDisplayMode` hide it again.
+- List: `ns.ProfitRows` over `CurrentKeys()`: a key's item must have a bracket; cost is the key's `curLow` at the open auction house (or the live cheapest buyout per item once searched; these are dropped when `LastScan` changes); value is `ns.ValueOf` (the tooltip's value); only profit above 0, most profit first. Without `deShowAll` only brackets `ns.CanDisenchant(bracket, ns.EnchantingRank())`.
+- Skill: `ns.SkillFor(bracket)` by the bracket's lowest item level: up to 20 needs 1 (rares 25), 21 to 25 needs 25, then 25 more per 5 levels to 200 at 56 to 60, and 225 from 61. Epics use the same values.
+- Auctions: clicking a row runs `SendSearchQuery` sorted by buyout; `ns.LiveAuctions` keeps buyouts that aren't yours, cheapest per item first. Buy cheapest calls `PlaceBid(auctionID, buyout)` on the first profitable one (no popup), waits for the purchase (or 5 s) and searches again. When a search finds nothing profitable the next row is selected and searched.

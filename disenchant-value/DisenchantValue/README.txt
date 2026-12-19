@@ -25,6 +25,23 @@ is recorded by kind (type, quality and item level range). Once you have
 disenchanted enough of one kind (10 by default), your own results are used
 for it instead, and the grey line says "Your 25 disenchants".
 
+AT THE AUCTION HOUSE
+
+With AuctionValue installed, the auction house gets a Disenchant tab next
+to Buy, Sell and Auctions. It lists the items from AuctionValue's last
+scan that are worth more disenchanted than they cost, most profit first:
+what the cheapest one costs, what disenchanting it is expected to give, and
+the difference.
+
+- Only items your Enchanting skill can disenchant are listed. Tick Show
+  all to see everything (to buy for another character, say).
+- Click an item to see its auctions right now, with the profit of each.
+- Buy cheapest buys the cheapest auction that makes a profit, one per
+  click. When an item has none left, it moves on to the next item, so you
+  can keep clicking. Purchases arrive by mail.
+- Prices in the list are from the last scan, so they can be out of date
+  until you click an item. Scan again with AuctionValue's Scan button.
+
 OPTIONS
 
 Esc > Options > AddOns > DisenchantValue:
@@ -35,6 +52,7 @@ Esc > Options > AddOns > DisenchantValue:
 - Compare with: what disenchanting is weighed against. The item's sell
   price (the default, worked out with the sell options below), its vendor
   price, or nothing.
+- Disenchant tab: show all: the same as the tab's Show all tick.
 - Sell price: where prices come from (Vendor, or Now / 7d low, median or
   high), whether the vendor price is used when higher, and whether the
   auction house cut is taken off.

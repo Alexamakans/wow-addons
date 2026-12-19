@@ -21,6 +21,8 @@ ns.OnLoaded(function()
         "List each material under the value: its chance, amount and price, and whether the odds are Classic estimates or yours.")
     o:Dropdown("compareWith", "Compare with", ns.COMPARE_CHOICES,
         "Show how much more or less disenchanting gives than the item itself: green for profit, red for loss. Item's sell price uses the sell options below, like the Value line.")
+    o:Checkbox("deShowAll", "Disenchant tab: show all",
+        "List items your Enchanting skill is too low for too, at the auction house's Disenchant tab.")
     ns.Price.SellOptions(o)
     local tooltip = "The odds are Classic community estimates until you have disenchanted this many items of one kind (same type, quality and item level range). Then your own results are used. The slider moves in tens; the button below takes any number."
     learn = o:Slider("learnMin", "Use mine after", tooltip, 10, 1000, 10, function(v)

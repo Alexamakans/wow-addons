@@ -6,6 +6,8 @@ version from the first one.
 
 ## Unreleased
 
+- **DisenchantValue**: a **Disenchant** tab at the auction house (needs AuctionValue). It lists what is worth more disenchanted than it costs, most profit first, from your last scan. Click an item to see its auctions right now with the profit of each, and **Buy cheapest** buys the cheapest profitable one, one per click, moving on to the next item when one runs out. Only what your Enchanting skill can disenchant is listed; tick **Show all** for everything.
+- **AuctionValue**: other addons can now list the items in your last scan (DisenchantValue's Disenchant tab uses this).
 - **SkyborneNodes**: opening the world map in combat gave "Interface action failed because of an AddOn". Fixed.
 - **ErrorLog**: keeps the game's taint log on, so the cause of every "Interface action failed because of an AddOn" is written to Logs\taint.log in the game folder for whoever fixes it. **Keep the taint log on** in the options (on by default) turns this off.
 - **QuestMap**: "Interface action failed because of an AddOn" could still show up, mostly in combat, after you had looked at the continent or world map. QuestMap's zoomed-out markers no longer upset the map's own quest markers.
