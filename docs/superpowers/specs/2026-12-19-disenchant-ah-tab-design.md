@@ -58,22 +58,22 @@ The user picked 1.
 
 ### Skill requirements
 
-`Skill.lua`, hand-written like `Odds.lua`: required Enchanting rank per bracket, from the Classic rules by item level and quality. Starting values (Classic, to be checked in game):
+`Skill.lua`, hand-written like `Odds.lua`: required Enchanting rank per bracket, by item level and quality. Values from Warcraft Wiki's Disenchanting page (https://warcraft.wiki.gg/wiki/Disenchanting, "Required Enchanting skill"; no Forever source has them: foreverdb.net/disenchanting lists only materials, and `ItemDisenchantLoot.SkillRequired` is 0). The wiki notes that epics below item level 61 use the uncommon/rare ranges. To be checked in game.
 
-| Item level | Uncommon / Rare | Epic |
-|---|---|---|
-| 5 to 20 | 1 | - |
-| 21 to 25 | 25 | - |
-| 26 to 30 | 50 | - |
-| 31 to 35 | 75 | - |
-| 36 to 40 | 100 | - |
-| 41 to 45 | 125 | 225 |
-| 46 to 50 | 150 | 225 |
-| 51 to 55 | 175 | 225 |
-| 56 to 60 | 200 | 275 |
-| 61 and up | 225 | 300 |
+| Item level | Uncommon | Rare | Epic |
+|---|---|---|---|
+| 5 to 20 | 1 | 25 | 1 |
+| 21 to 25 | 25 | 25 | 25 |
+| 26 to 30 | 50 | 50 | 50 |
+| 31 to 35 | 75 | 75 | 75 |
+| 36 to 40 | 100 | 100 | 100 |
+| 41 to 45 | 125 | 125 | 125 |
+| 46 to 50 | 150 | 150 | 150 |
+| 51 to 55 | 175 | 175 | 175 |
+| 56 to 60 | 200 | 200 | 200 |
+| 61 and up | 225 | 225 | 225 |
 
-Keyed by the bracket's `minLevel` and quality, so `ns.SkillFor(bracketID)` is a lookup. Pure logic, tested.
+(Epics under item level 40 hardly exist; the column follows the wiki's rule.) Keyed by the bracket's `minLevel` and quality, so `ns.SkillFor(bracketID)` is a lookup. Pure logic, tested.
 
 ### Live auctions (bottom part of the tab)
 
