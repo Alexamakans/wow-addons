@@ -160,17 +160,14 @@ local function onResults(itemKey)
     end
     local value = selected.value or ns.ValueOf(selected.bracket, priceOf) or 0
     auctions = ns.LiveAuctions(results, value)
+    local complete = C_AuctionHouse.HasFullItemSearchResults and C_AuctionHouse.HasFullItemSearchResults(itemKey)
+    if #auctions == 0 and not complete then return drawAuctions() end -- more to come
     searching = nil
     local cheapest = auctions[1]
     live[selected.key] = cheapest and math.floor(cheapest.buyout / cheapest.quantity) or false
     -- Nothing profitable left: move on to the next item, so the next click buys from it.
-    if not ns.CheapestProfitable(auctions) then
-        local before = rows
-        local listed = false
-        for _, r in ipairs(before) do if r.key == selected.key then listed = true end end
-        local nextRow = listed and ns.NextRow(before, selected.key) or (not listed and before[1]) or nil
-        if nextRow and nextRow.key ~= selected.key then return selectRow(nextRow) end
-    end
+    local nextRow = ns.AfterSearch(rows, selected.key, auctions, complete)
+    if nextRow then return selectRow(nextRow) end
     redraw()
 end
 
@@ -378,9 +375,14 @@ local function build()
     emptyText:SetPoint("CENTER")
     emptyText:SetWidth(500)
 
-    tab = CreateFrame("Button", "DisenchantValueAHTab", AuctionHouseFrame, "AuctionHouseFrameTabTemplate")
+    -- The tab template adds every tab to its parent's Tabs (parentArray), so the tab's
+    -- parent is a frame of ours: AuctionHouseFrame.Tabs must stay Blizzard's own.
+    local holder = CreateFrame("Frame", nil, AuctionHouseFrame)
+    holder:SetAllPoints()
+    tab = CreateFrame("Button", "DisenchantValueAHTab", holder, "AuctionHouseFrameTabTemplate")
     tab:SetText("Disenchant")
-    tab:SetPoint("LEFT", AuctionHouseFrame.AuctionsTab, "RIGHT", -15, 0)
+    -- Blizzard's tabs use -15 to each other, but -15 here overlapped Auctions in game.
+    tab:SetPoint("LEFT", AuctionHouseFrame.AuctionsTab, "RIGHT", -7, 0)
     PanelTemplates_TabResize(tab, 20, nil, 70)
     PanelTemplates_DeselectTab(tab)
     tab:SetScript("OnClick", function()

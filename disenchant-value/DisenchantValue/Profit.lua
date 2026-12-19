@@ -71,3 +71,16 @@ function ns.NextRow(rows, key)
         if r.key == key then return rows[i + 1] end
     end
 end
+
+-- After a search for rows' key: the row to move on to when nothing it found is profitable,
+-- else nil. Auctions come cheapest first, so a page without a profitable one settles it;
+-- an empty list only counts once the search is complete. A key no longer listed starts
+-- again at the top.
+function ns.AfterSearch(rows, key, auctions, complete)
+    if ns.CheapestProfitable(auctions) then return nil end
+    if #auctions == 0 and not complete then return nil end
+    local listed = false
+    for _, r in ipairs(rows) do if r.key == key then listed = true end end
+    local nextRow = listed and ns.NextRow(rows, key) or (not listed and rows[1]) or nil
+    if nextRow and nextRow.key ~= key then return nextRow end
+end

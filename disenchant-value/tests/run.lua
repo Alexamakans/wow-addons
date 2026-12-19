@@ -244,5 +244,18 @@ test("profit: next row", function()
     eq(ns.NextRow(rows, "x"), nil)
 end)
 
+test("profit: after a search, move on only when it is settled and nothing is profitable", function()
+    local rows = { { key = "a" }, { key = "b" } }
+    local good, bad = { { profit = 5 } }, { { profit = -1 } }
+    eq(ns.AfterSearch(rows, "a", good, true), nil)
+    eq(ns.AfterSearch(rows, "a", bad, true).key, "b")
+    eq(ns.AfterSearch(rows, "a", bad, false).key, "b") -- cheapest first: later pages cost more
+    eq(ns.AfterSearch(rows, "a", {}, false), nil)      -- results not in yet
+    eq(ns.AfterSearch(rows, "a", {}, true).key, "b")
+    eq(ns.AfterSearch(rows, "b", bad, true), nil)      -- the last item
+    eq(ns.AfterSearch(rows, "x", bad, true).key, "a")  -- no longer listed: start at the top
+    eq(ns.AfterSearch({ { key = "x" } }, "x", bad, true), nil)
+end)
+
 print(string.format("%d passed, %d failed", passed, failures))
 os.exit(failures == 0 and 0 or 1)
