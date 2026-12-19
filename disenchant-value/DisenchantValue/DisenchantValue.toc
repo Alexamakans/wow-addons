@@ -9,6 +9,7 @@ Common.lua
 Core.lua
 Odds.lua
 Data.lua
+Skill.lua
 Learn.lua
 Tooltip.lua
 Options.lua

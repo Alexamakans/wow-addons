@@ -18,7 +18,7 @@ local function load(...)
     return ns
 end
 
-local ns = load("Core", "Odds", "Data")
+local ns = load("Core", "Odds", "Data", "Skill")
 
 local GREEN_BLUE = { 5, 16, 21, 26, 31, 36, 41, 46, 51, 56, 61 }
 local PURPLE = { 40, 46, 51, 56, 61 }
@@ -138,6 +138,38 @@ test("compare gives the difference or nil", function()
     eq(ns.Compare(100, 100), 0)
     eq(ns.Compare(nil, 100), nil)
     eq(ns.Compare(100, nil), nil)
+end)
+
+test("skill: thresholds by bracket", function()
+    for id in pairs(ns.DE_BRACKETS) do assert(ns.SkillFor(id), "no skill for bracket " .. id) end
+    eq(ns.SkillFor(4), 1)     -- armor uncommon 5-15
+    eq(ns.SkillFor(338), 25)  -- weapon rare 5-15
+    eq(ns.SkillFor(9), 25)    -- armor rare 21-25
+    eq(ns.SkillFor(44), 200)  -- armor rare 56-60
+    eq(ns.SkillFor(50), 225)  -- armor rare 61-99
+    eq(ns.SkillFor(38), 100)  -- armor epic 40-45
+    eq(ns.SkillFor(48), 200)  -- armor epic 56-60
+    eq(ns.SkillFor(99999), nil)
+end)
+
+test("skill: can disenchant", function()
+    eq(ns.CanDisenchant(44, 199), false)
+    eq(ns.CanDisenchant(44, 200), true)
+    eq(ns.CanDisenchant(44, nil), false)
+    eq(ns.CanDisenchant(99999, 300), false)
+end)
+
+test("skill: enchanting rank", function()
+    GetProfessions = function() return 1, 2 end
+    GetProfessionInfo = function(i)
+        if i == 1 then return "Mining", nil, 120, 150, nil, nil, 186 end
+        return "Enchanting", nil, 210, 225, nil, nil, 333
+    end
+    eq(ns.EnchantingRank(), 210)
+    GetProfessions = function() end
+    eq(ns.EnchantingRank(), nil)
+    GetProfessions, GetProfessionInfo = nil, nil
+    eq(ns.EnchantingRank(), nil)
 end)
 
 print(string.format("%d passed, %d failed", passed, failures))
