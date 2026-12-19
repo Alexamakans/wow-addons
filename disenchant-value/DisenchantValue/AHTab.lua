@@ -14,7 +14,7 @@ local ROW_H, AUCTION_H = 22, 20
 local SEARCH_TIMEOUT, BUY_TIMEOUT = 5, 5
 local TIME_LEFT = { [0] = "Short", [1] = "Medium", [2] = "Long", [3] = "Very long" }
 
-local tab, page, listBox, auctionBox, buyButton, showAllBox, footer, emptyText, auctionText
+local tab, page, listBox, auctionBox, buyButton, showAllBox, footer, emptyText, auctionText, auctionsTitle
 local rows = {}         -- the profit rows shown
 local neutral = false   -- the open auction house is a neutral one
 local selected = nil    -- the selected row (a copy, so it outlives redraws)
@@ -74,8 +74,10 @@ end
 local function drawAuctions()
     local list = auctions or {}
     auctionBox:SetDataProvider(CreateDataProvider(list), ScrollBoxConstants.RetainScrollPosition)
+    local name = selected and (ns.ItemName(selected.itemID) or ("item " .. selected.itemID))
+    auctionsTitle:SetText(name and ("Auctions of " .. name .. " right now") or "Auctions right now")
     if not selected then
-        auctionText:SetText("Click an item to see its auctions.")
+        auctionText:SetText("Click an item above to see its auctions.")
     elseif searching or waitingKeyInfo then
         auctionText:SetText("Searching...")
     elseif #list == 0 then
@@ -247,7 +249,12 @@ local function initAuction(row, data)
     if not row.price then
         text(row, "profit", "GameFontHighlightSmall", "RIGHT", -4, 110)
         text(row, "timeLeft", "GameFontHighlightSmall", "RIGHT", -120, 80)
-        text(row, "price", "GameFontHighlightSmall", "LEFT", 8, 300, "LEFT")
+        text(row, "price", "GameFontHighlightSmall", "RIGHT", -236, 110)
+        row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.name:SetPoint("LEFT", 8, 0)
+        row.name:SetPoint("RIGHT", row.price, "LEFT", -6, 0)
+        row.name:SetJustifyH("LEFT")
+        row.name:SetWordWrap(false)
         row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
         row:SetScript("OnEnter", function(self)
             if not (self.data and self.data.link) then return end
@@ -261,10 +268,11 @@ local function initAuction(row, data)
     local price = ns.MoneyText(data.buyout)
     if data.quantity > 1 then price = price .. "  (" .. data.quantity .. ")" end
     row.price:SetText(price)
+    row.name:SetText(data.link or "")
     row.timeLeft:SetText(TIME_LEFT[data.timeLeft] or "")
     row.profit:SetText(ns.GainText(data.profit))
     local alpha = data.profit > 0 and 1 or 0.45
-    row.price:SetAlpha(alpha); row.timeLeft:SetAlpha(alpha); row.profit:SetAlpha(alpha)
+    row.price:SetAlpha(alpha); row.name:SetAlpha(alpha); row.timeLeft:SetAlpha(alpha); row.profit:SetAlpha(alpha)
 end
 
 -- Tab and page ------------------------------------------------------------------------
@@ -354,7 +362,8 @@ local function build()
     auctionArea:SetPoint("BOTTOMLEFT", 4, 32)
     auctionArea:SetPoint("BOTTOMRIGHT", -4, 32)
     auctionArea:SetHeight(170)
-    heading(page, "Auctions", "BOTTOMLEFT", 10, 32 + 170 + 4)
+    auctionsTitle = heading(page, "Auctions right now", "BOTTOMLEFT", 10, 32 + 170 + 4)
+    heading(page, "Buyout", "BOTTOMRIGHT", -4 - 22 - 236, 32 + 170 + 4)
     heading(page, "Time left", "BOTTOMRIGHT", -4 - 22 - 120, 32 + 170 + 4)
     heading(page, "Profit", "BOTTOMRIGHT", -4 - 22 - 4, 32 + 170 + 4)
     auctionBox = ns.ScrollList(auctionArea, { extent = AUCTION_H, init = initAuction })
@@ -363,13 +372,19 @@ local function build()
 
     -- The profit list, filling the rest.
     local listArea = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
-    listArea:SetPoint("TOPLEFT", 4, -20)
-    listArea:SetPoint("TOPRIGHT", -4, -20)
+    -- Below the window's portrait, which covers the page's top left corner.
+    local intro = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    intro:SetPoint("TOPLEFT", 64, -8)
+    intro:SetPoint("TOPRIGHT", -8, -8)
+    intro:SetJustifyH("LEFT")
+    intro:SetText("Items on the auction house that are worth more disenchanted than their cheapest buyout, from your last scan. Click one to see its auctions now.")
+    listArea:SetPoint("TOPLEFT", 4, -50)
+    listArea:SetPoint("TOPRIGHT", -4, -50)
     listArea:SetPoint("BOTTOM", auctionArea, "TOP", 0, 22)
-    heading(page, "Item", "TOPLEFT", 10, -4)
-    heading(page, "Cost", "TOPRIGHT", -4 - 22 - 236, -4)
-    heading(page, "Value", "TOPRIGHT", -4 - 22 - 120, -4)
-    heading(page, "Profit", "TOPRIGHT", -4 - 22 - 4, -4)
+    heading(page, "Item", "TOPLEFT", 64, -34)
+    heading(page, "Cheapest buyout", "TOPRIGHT", -4 - 22 - 236, -34)
+    heading(page, "Disenchant value", "TOPRIGHT", -4 - 22 - 120, -34)
+    heading(page, "Profit", "TOPRIGHT", -4 - 22 - 4, -34)
     listBox = ns.ScrollList(listArea, { extent = ROW_H, init = initRow })
     emptyText = listArea:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     emptyText:SetPoint("CENTER")
