@@ -10,11 +10,16 @@
 -- Zoomed out: Blizzard's provider skips quests on continent, world and cosmic
 -- maps (MapUtil.ShouldMapTypeShowQuests), except the super-tracked one. On those
 -- maps the hook asks every zone below the shown map for its quests
--- (GetQuestsOnMapCached, the provider's own cache), moves each position from
+-- (C_QuestLog.GetQuestsOnMap), moves each position from
 -- the zone onto the shown map (C_Map.GetMapRectOnMap) and adds the pin through
 -- the provider's AddQuest, so it looks and behaves like Blizzard's (tooltip with
 -- the objectives, click to follow). Close markers are spread out by a quantizer
 -- of our own, as the provider does on zone maps.
+--
+-- Never GetQuestsOnMapCached, the provider's own cache: our call fills the
+-- zone's cache entry, the entry is then tainted, and when Blizzard later draws
+-- that zone it acquires its own quest pins tainted. Their SetPassThroughButtons
+-- is then blocked in combat (seen 2026-12-18, hundreds of times per session).
 --
 -- Those pins come from a pool of our own: QuestPinTemplate plus
 -- TrackedQuestMapPinTemplate (Pin.xml), whose mixin skips
@@ -153,7 +158,7 @@ function Map.AddZoomedOut(provider)
     local zones = Map.ZonesOn(mapID)
     Map.debug.zones = #zones
     for _, zone in ipairs(zones) do
-        for _, info in ipairs(GetQuestsOnMapCached(zone.mapID) or {}) do
+        for _, info in ipairs(C_QuestLog.GetQuestsOnMap(zone.mapID) or {}) do
             local questID = info.questID
             if not placed[questID] and info.x and info.y and wanted(info, focused) then
                 local x = zone.left + info.x * (zone.right - zone.left)

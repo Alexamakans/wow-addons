@@ -96,9 +96,13 @@ local function setup(opts)
         end,
     }
     _G.GetCVarBool = function(cvar) assert(cvar == "questPOI"); return game.questPOI end
-    _G.GetQuestsOnMapCached = function(id) return game.zoneQuests[id] end
+    -- Filling Blizzard's quest cache from the addon taints it (blocked pins in combat).
+    _G.GetQuestsOnMapCached = function() error("addon must not fill GetQuestsOnMapCached's cache") end
     _G.HaveQuestData = function(id) return not game.noData[id] end
-    _G.C_QuestLog = { GetQuestWatchType = function(id) return game.watched[id] and 0 or nil end }
+    _G.C_QuestLog = {
+        GetQuestWatchType = function(id) return game.watched[id] and 0 or nil end,
+        GetQuestsOnMap = function(id) return game.zoneQuests[id] end,
+    }
     _G.C_SuperTrack = { GetSuperTrackedQuestID = function() return game.superTracked end }
     _G.QuestMapFrame_GetFocusedQuestID = function() return game.focused end
     _G.hooksecurefunc = function(t, name, fn)

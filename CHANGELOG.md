@@ -6,6 +6,7 @@ version from the first one.
 
 ## Unreleased
 
+- **QuestMap**: "Interface action failed because of an AddOn" could still show up, mostly in combat, after you had looked at the continent or world map. QuestMap's zoomed-out markers no longer upset the map's own quest markers.
 - **LootTracker**: in a group, items others won counted as drops, with no way to see what you got yourself. Now what you actually received (items you took and rolls you won) is counted apart: the bottom line, each source and its tooltip show "you got", and an item shows "(got 2)" when you received fewer than dropped. Counted from this version on.
 - **LootTracker**: the window is 20% bigger, and its totals read more easily: "Dropped" and "You got" side by side with the loot count apart on the right, at the bottom and above a source's loot (its per-loot value is in the source's tooltip).
 - **LootTracker**: mobs looted in dungeons and raids showed as "npc:10812", because the game hides their names from addons there. Their names are now looked up from the game's own memory of mobs you've seen, old entries included; a name it can't find shows where it was looted, like "Stratholme: mob 10812".
