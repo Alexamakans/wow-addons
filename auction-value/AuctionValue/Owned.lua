@@ -38,3 +38,21 @@ function Owned.Cost(key, count)
     local unit = ns.Price and ns.Price.Buy(key, "curLow")
     if type(unit) == "number" then return unit * count end
 end
+
+-- Copper of this character's auctions (C_AuctionHouse.GetOwnedAuctions rows): sold, then still
+-- listed. On Forever (seen in game 2026-12-20) a listed auction's price is per unit (81 dust
+-- show their price per dust), so it counts price x quantity (its buyout, else its current bid);
+-- a sold one already shows the whole sale (3 essences at 8s95 show 26s85), counted as is.
+-- `soldStatus` is Enum.AuctionStatus.Sold.
+function Owned.AuctionTotals(auctions, soldStatus)
+    local sold, listed = 0, 0
+    for _, a in ipairs(auctions or {}) do
+        local qty = a.quantity or 1
+        if a.status == soldStatus then
+            sold = sold + (a.buyoutAmount or a.bidAmount or 0)
+        else
+            listed = listed + (a.buyoutAmount or a.bidAmount or 0) * qty
+        end
+    end
+    return sold, listed
+end

@@ -33,7 +33,7 @@ luajit tests/run.lua          # from auction-value/
 luajit shared/tests/run.lua   # from the repository root
 ```
 
-Not checked in game: prices from a neutral auction house landing in the neutral group, and the window's Neutral AH box. Not covered by tests: a ladder recorded after a full scan and after a commodity search, and `CostFor` matching the auction house's quoted total for a commodity. Also unchecked in game, for the shopping lists: the Shopping panel after its move from CraftPlanner (Next, the commodity quantity fill, rows counting down once the mail is seen), list rows in the panel and merging with the craft queue's buys, the Merge tick's placement, the view picker, the Want boxes in scroll rows (focus, committing on Enter and focus lost), the right-click menus, and Have counts from GlobalInventory's `Holdings`. Check those in game.
+Not checked in game: prices from a neutral auction house landing in the neutral group, and the window's Neutral AH box. Not covered by tests: a ladder recorded after a full scan and after a commodity search, and `CostFor` matching the auction house's quoted total for a commodity. Also unchecked in game, for the shopping lists: the Shopping panel after its move from CraftPlanner (Next, the commodity quantity fill, rows counting down once the mail is seen), list rows in the panel and merging with the craft queue's buys, the Merge tick's placement, the view picker, the Want boxes in scroll rows (focus, committing on Enter and focus lost), the right-click menus, and Have counts from GlobalInventory's `Holdings`. Also unchecked in game: the auction totals line (its place left of Cancel Auction, hiding with the All Auctions list, updating on `OWNED_AUCTIONS_UPDATED` and after a cancel), and how a sold auction won by a bid, or a listed bid-only auction, reports its price. Check those in game.
 
 ## Detailed behaviour
 
@@ -93,3 +93,7 @@ Docked to the right of the auction house (`AHPanel.lua`), shown only when there 
 - **Redraws** on: shopping source changes (`ShoppingChanged`), list edits, `AuctionValueAPI` data changes, GlobalInventory changes, `BAG_UPDATE_DELAYED`, opening or closing the auction house, and the auction house UI loading. Only `ShoppingChanged` is throttled (at most one redraw per frame); the others redraw directly. A deleted or renamed list just disappears from the next redraw. Purchases arrive by mail, so rows count down once GlobalInventory sees the mail.
 
 `fromStock` (from CraftPlanner) counts the stock this character's queue uses plus what it is to send to other characters' queues.
+
+### Auction totals
+
+One line in Blizzard's Auctions tab (`AuctionTotals.lua`), a font string of the All Auctions list anchored left of Cancel Auction, so it shows only with that list. It reads `C_AuctionHouse.GetOwnedAuctions()` and shows **Sold**, **Listed** and **Total** (`Owned.AuctionTotals`). A listed auction's price is per unit, so it counts buyout (else its current bid) times quantity; a sold auction's price is already the whole sale (Blizzard shows it as the incoming amount), counted as is. Amounts are before the auction house cut. It updates on `OWNED_AUCTIONS_UPDATED`, a frame after `AUCTION_CANCELED`, and when the list is shown. Nothing of Blizzard's is written.

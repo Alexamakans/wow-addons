@@ -17,6 +17,7 @@ Price.lua
 API.lua
 Owned.lua
 AHPanel.lua
+AuctionTotals.lua
 Search.lua
 Scanner.lua
 Vendor.lua

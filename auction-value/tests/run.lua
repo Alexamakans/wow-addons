@@ -258,5 +258,19 @@ test("shopping: merge keeps suffix keys apart, separate mode, cost nil", functio
     eq(sep[1].cost, 200); eq(sep[#sep].cost, nil)
 end)
 
+test("owned: auction totals split sold (whole sale) from listed (per unit times quantity)", function()
+    local ns = loadModules("Owned")
+    local ACTIVE, SOLD = 0, 1
+    local sold, listed = ns.Owned.AuctionTotals({
+        { status = ACTIVE, quantity = 81, buyoutAmount = 143 },
+        { status = ACTIVE, quantity = 1, bidAmount = 500 },   -- bid only: its current bid
+        { status = ACTIVE, quantity = 2 },                    -- no price at all
+        { status = SOLD, quantity = 3, buyoutAmount = 2685 }, -- sold rows show the whole sale
+        { status = SOLD, quantity = 1, bidAmount = 700 },
+    }, SOLD)
+    eq(listed, 81 * 143 + 500)
+    eq(sold, 2685 + 700)
+end)
+
 print(("%d passed, %d failures"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

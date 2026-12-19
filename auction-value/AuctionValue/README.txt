@@ -64,6 +64,12 @@ SHOPPING LISTS
   Without it, only your bags count, so purchases waiting in the mail do not
   count yet.
 
+YOUR AUCTIONS
+
+- In the auction house's Auctions tab, left of Cancel Auction, a line adds
+  up your auctions: Sold (money on its way to your mail), Listed (still up
+  for sale, at their buyout) and Total.
+
 OPTIONS
 
 Esc > Options > AddOns > AuctionValue: scan automatically when the auction
