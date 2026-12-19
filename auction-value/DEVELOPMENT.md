@@ -15,6 +15,7 @@ A global table for other addons. Everything answers for the current realm and fa
 | `VendorBuy(itemID)` | The recorded vendor buy price |
 | `UnitCost(itemID, source)` | The lower of the vendor price and the auction price from `source` |
 | `CostFor(key, count)` | Copper to buy the cheapest `count` units from the latest ladder, and how many units are listed. When fewer are listed the cost covers all of them. nil without a ladder, or when **keepLadders** is off |
+| `CurrentKeys()` | The keys (suffixed ones included) the latest data lists for the open auction house, or your faction's when it's closed, leaving out items the latest scan missed; second value: whether that is the neutral auction house (pass it on to `Price`) |
 | `KeyFromLink(link)` | The item key of an item link |
 | `AH_CUT` | `0.95` |
 | `OnChange(fn)` | Calls `fn()` after new prices are recorded (a scan, browsing, a merchant), at most once per half second |

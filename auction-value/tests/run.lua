@@ -101,6 +101,28 @@ test("api: price by item id or key, unit cost prefers cheaper vendor", function(
     eq(calls, 1)
 end)
 
+test("api: current keys skip items the scan missed, and follow the open auction house", function()
+    CreateFrame = CreateFrame or function() return { RegisterEvent = function() end, SetScript = function() end } end
+    C_Timer = { After = function(_, f) f() end }
+    time = time or os.time
+    local ns = loadModules("Common", "Core", "Key", "Stats", "DB", "Price", "API")
+    ns.db = ns.DB.New({})
+    ns.Group = function() return "g" end
+    ns.MyRealmID = function() return 1 end
+    ns.Now = function() return NOW end
+    local open = nil
+    ns.Scanner = { OpenGroup = function() return open end }
+    ns.API.Install()
+    ns.db:RecordScan("g", { ["7"] = { l = 1, m = 1, h = 1, q = 1 }, ["9:5"] = { l = 2, m = 2, h = 2, q = 1 } }, NOW - 10)
+    ns.db:RecordScan("g", { ["9:5"] = { l = 2, m = 2, h = 2, q = 1 } }, NOW)
+    local keys, neutral = AuctionValueAPI.CurrentKeys()
+    eq(#keys, 1); eq(keys[1], "9:5"); eq(neutral, false)
+    open = ns.NeutralGroup()
+    ns.db:RecordScan(open, { ["3"] = { l = 1, m = 1, h = 1, q = 1 } }, NOW)
+    keys, neutral = AuctionValueAPI.CurrentKeys()
+    eq(#keys, 1); eq(keys[1], "3"); eq(neutral, true)
+end)
+
 test("db: item names are kept while the item is, and keys list a group's items", function()
     local ns = loadModules("DB")
     local db = ns.DB.New({})

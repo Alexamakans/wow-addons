@@ -307,6 +307,9 @@ local function createButton()
     bar:Hide()
 end
 
+-- The price group of the open auction house, or nil when it's closed.
+function Scanner.OpenGroup() return ahGroup end
+
 ns.On("AUCTION_HOUSE_SHOW", function()
     ahOpen = true
     ahGroup = openGroup()

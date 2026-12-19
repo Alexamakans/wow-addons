@@ -107,6 +107,19 @@ function API.Install()
             return cost, available
         end,
 
+        -- The keys the latest data lists for the open auction house (your faction's when
+        -- it's closed), leaving out items the latest scan missed, and whether that
+        -- auction house is the neutral one.
+        CurrentKeys = function()
+            local g = ns.Scanner and ns.Scanner.OpenGroup() or ns.Group()
+            if not g then return nil end
+            local out = {}
+            for _, k in ipairs(ns.db:Keys(g)) do
+                if type(ns.db:Current(g, k)) == "table" then out[#out + 1] = k end
+            end
+            return out, g == ns.NeutralGroup()
+        end,
+
         KeyFromLink = function(link) return ns.Key.FromLink(link) end,
 
         OnChange = function(fn) listeners[#listeners + 1] = fn end,
