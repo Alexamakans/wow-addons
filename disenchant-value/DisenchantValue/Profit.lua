@@ -1,0 +1,73 @@
+-- Pure logic for the auction house's Disenchant tab: which listed items are worth
+-- buying to disenchant, and the live auctions of one of them.
+local _, ns = ...
+
+-- Expected copper of disenchanting one item of a bracket (and whether it is partial),
+-- with your own odds once you have enough of them. priceOf(itemID) gives copper or nil.
+function ns.ValueOf(bracketID, priceOf)
+    local outcomes = ns.Outcomes(bracketID, DisenchantValueDB and DisenchantValueDB.learned, ns.LearnMin())
+    return ns.ExpectedValue(outcomes, priceOf)
+end
+
+local function byProfit(a, b)
+    if a.profit ~= b.profit then return a.profit > b.profit end
+    if a.itemID ~= b.itemID then return a.itemID < b.itemID end
+    return a.key < b.key
+end
+
+-- Rows { key, itemID, bracket, cost, value, partial, profit } for the price keys worth
+-- disenchanting, most profit first. costOf(key) and valueOf(bracketID) give copper or
+-- nil (valueOf also whether the value is partial). Without showAll, only brackets
+-- rank can disenchant are listed.
+function ns.ProfitRows(keys, costOf, valueOf, rank, showAll)
+    local rows = {}
+    for _, key in ipairs(keys) do
+        local itemID = tonumber(key:match("^%d+"))
+        local bracket = itemID and ns.BracketOf(itemID)
+        if bracket and (showAll or ns.CanDisenchant(bracket, rank)) then
+            local cost = costOf(key)
+            local value, partial = nil, nil
+            if cost then value, partial = valueOf(bracket) end
+            if value and value - cost > 0 then
+                rows[#rows + 1] = { key = key, itemID = itemID, bracket = bracket, cost = cost,
+                    value = value, partial = partial and true or false, profit = value - cost }
+            end
+        end
+    end
+    table.sort(rows, byProfit)
+    return rows
+end
+
+local function byUnitPrice(a, b)
+    local ua, ub = a.buyout / a.quantity, b.buyout / b.quantity
+    if ua ~= ub then return ua < ub end
+    return a.auctionID < b.auctionID
+end
+
+-- The auctions of an item search (GetItemSearchResultInfo tables) that can be bought
+-- out and aren't yours, cheapest per item first, each with its profit at value per item.
+function ns.LiveAuctions(results, value)
+    local list = {}
+    for _, r in ipairs(results) do
+        local quantity = r.quantity or 1
+        if r.buyoutAmount and r.buyoutAmount > 0 and quantity > 0 and not r.containsOwnerItem then
+            list[#list + 1] = { auctionID = r.auctionID, buyout = r.buyoutAmount, quantity = quantity,
+                link = r.itemLink, timeLeft = r.timeLeft, profit = value * quantity - r.buyoutAmount }
+        end
+    end
+    table.sort(list, byUnitPrice)
+    return list
+end
+
+function ns.CheapestProfitable(list)
+    for _, a in ipairs(list) do
+        if a.profit > 0 then return a end
+    end
+end
+
+-- The row after the one with key; nil at the end or when key isn't listed.
+function ns.NextRow(rows, key)
+    for i, r in ipairs(rows) do
+        if r.key == key then return rows[i + 1] end
+    end
+end

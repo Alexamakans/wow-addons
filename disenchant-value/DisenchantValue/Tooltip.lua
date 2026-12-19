@@ -64,7 +64,7 @@ local function addLines(tooltip)
 
     local outcomes, source, n = ns.Outcomes(bracket, DisenchantValueDB and DisenchantValueDB.learned,
         ns.LearnMin())
-    local value, partial = ns.ExpectedValue(outcomes, priceOf)
+    local value, partial = ns.ValueOf(bracket, priceOf)
     local diff = ns.Compare(value, itemPrice(link, itemID))
     local diffText, color = difference(diff, partial)
     add(tooltip, "Disenchant", value and (ns.MoneyText(value) .. (partial and "+" or "") .. diffText) or "?", color)

@@ -10,6 +10,7 @@ Core.lua
 Odds.lua
 Data.lua
 Skill.lua
+Profit.lua
 Learn.lua
 Tooltip.lua
 Options.lua

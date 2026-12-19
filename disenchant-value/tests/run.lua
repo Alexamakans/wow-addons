@@ -18,7 +18,7 @@ local function load(...)
     return ns
 end
 
-local ns = load("Core", "Odds", "Data", "Skill")
+local ns = load("Core", "Odds", "Data", "Skill", "Profit")
 
 local GREEN_BLUE = { 5, 16, 21, 26, 31, 36, 41, 46, 51, 56, 61 }
 local PURPLE = { 40, 46, 51, 56, 61 }
@@ -170,6 +170,78 @@ test("skill: enchanting rank", function()
     eq(ns.EnchantingRank(), nil)
     GetProfessions, GetProfessionInfo = nil, nil
     eq(ns.EnchantingRank(), nil)
+end)
+
+local function keysOf(rows)
+    local out = {}
+    for _, r in ipairs(rows) do out[#out + 1] = r.key end
+    return table.concat(out, ",")
+end
+
+test("profit: rows by profit, suffixed keys kept apart", function()
+    ns.DE_ITEMS[900001] = 4
+    local costs = { ["900001"] = 100, ["900001:7"] = 50 }
+    local function costOf(k) return costs[k] end
+    local function valueOf(b) eq(b, 4); return 120, false end
+    local rows = ns.ProfitRows({ "900001", "900001:7", "12345" }, costOf, valueOf, 300, false)
+    eq(keysOf(rows), "900001:7,900001")
+    eq(rows[1].profit, 70); eq(rows[1].itemID, 900001); eq(rows[1].bracket, 4)
+    eq(rows[1].cost, 50); eq(rows[1].value, 120); eq(rows[1].partial, false)
+    eq(rows[2].profit, 20)
+    costs["900001"] = 200
+    eq(keysOf(ns.ProfitRows({ "900001" }, costOf, valueOf, 300, false)), "")
+    costs["900001"] = 120 -- profit 0 is not listed
+    eq(keysOf(ns.ProfitRows({ "900001" }, costOf, valueOf, 300, false)), "")
+    costs["900001"] = nil
+    eq(keysOf(ns.ProfitRows({ "900001" }, costOf, valueOf, 300, false)), "")
+    ns.DE_ITEMS[900001] = nil
+end)
+
+test("profit: unknown value dropped, partial carried", function()
+    ns.DE_ITEMS[900001] = 4
+    local function costOf() return 10 end
+    eq(#ns.ProfitRows({ "900001" }, costOf, function() return nil end, 300, false), 0)
+    local rows = ns.ProfitRows({ "900001" }, costOf, function() return 50, true end, 300, false)
+    eq(rows[1].partial, true)
+    ns.DE_ITEMS[900001] = nil
+end)
+
+test("profit: skill filter and show all", function()
+    ns.DE_ITEMS[900001] = 44 -- needs 200
+    local function costOf() return 10 end
+    local function valueOf() return 50 end
+    eq(#ns.ProfitRows({ "900001" }, costOf, valueOf, nil, false), 0)
+    eq(#ns.ProfitRows({ "900001" }, costOf, valueOf, 199, false), 0)
+    eq(#ns.ProfitRows({ "900001" }, costOf, valueOf, 200, false), 1)
+    eq(#ns.ProfitRows({ "900001" }, costOf, valueOf, nil, true), 1)
+    ns.DE_ITEMS[900001] = nil
+end)
+
+test("profit: live auctions skip own and no-buyout, stacks priced per item", function()
+    local list = ns.LiveAuctions({
+        { auctionID = 1, buyoutAmount = 150, quantity = 2, itemLink = "a", timeLeft = 1 },
+        { auctionID = 2, buyoutAmount = 60, quantity = 1 },
+        { auctionID = 3, buyoutAmount = 10, quantity = 1, containsOwnerItem = true },
+        { auctionID = 4, quantity = 1, bidAmount = 5 },
+        { auctionID = 5, buyoutAmount = 0, quantity = 1 },
+    }, 100)
+    eq(#list, 2)
+    eq(list[1].auctionID, 2); eq(list[1].profit, 40); eq(list[1].buyout, 60)
+    eq(list[2].auctionID, 1); eq(list[2].profit, 50); eq(list[2].quantity, 2); eq(list[2].link, "a")
+end)
+
+test("profit: cheapest profitable skips break-even", function()
+    local list = { { auctionID = 1, profit = 0 }, { auctionID = 2, profit = -5 }, { auctionID = 3, profit = 1 } }
+    eq(ns.CheapestProfitable(list).auctionID, 3)
+    eq(ns.CheapestProfitable({ { profit = 0 } }), nil)
+    eq(ns.CheapestProfitable({}), nil)
+end)
+
+test("profit: next row", function()
+    local rows = { { key = "a" }, { key = "b" }, { key = "c" } }
+    eq(ns.NextRow(rows, "b").key, "c")
+    eq(ns.NextRow(rows, "c"), nil)
+    eq(ns.NextRow(rows, "x"), nil)
 end)
 
 print(string.format("%d passed, %d failed", passed, failures))
