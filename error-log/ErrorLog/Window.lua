@@ -40,6 +40,10 @@ local function details(e)
         lines[#lines + 1] = "In combat: " .. (e.combat == "both" and "sometimes" or e.combat and "yes" or "no")
     end
     if e.build then lines[#lines + 1] = "Build: " .. tostring(e.build) end
+    if e.combat ~= nil then
+        lines[#lines + 1] = "Cause: see Logs\\taint.log in the game folder (taint log"
+            .. (ns.settings.taintLog and " on)" or " off: turn it on in the options)")
+    end
     lines[#lines + 1] = ""
     lines[#lines + 1] = "Message:"
     lines[#lines + 1] = e.message or "?"

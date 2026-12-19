@@ -12,6 +12,10 @@
 -- Blocked actions: ADDON_ACTION_BLOCKED ("Interface action failed because of an AddOn")
 -- and ADDON_ACTION_FORBIDDEN (the "disable this addon?" popup) give (addon, function);
 -- MACRO_ACTION_BLOCKED / _FORBIDDEN give (function).
+--
+-- Taint log: the events don't say why the call was tainted. The game writes that to
+-- Logs/taint.log while the taintLog CVar is on (default 0; SetCVar from an addon works,
+-- verified 2026-12-19). Addons can't read that file, so this only keeps it on.
 local _, ns = ...
 ns.COLOR = "ff5555"
 
@@ -21,6 +25,7 @@ ns.DEFAULTS = {
     windowY = 0,
     windowWidth = 640,
     windowHeight = 480,
+    taintLog = true,
 }
 
 local MAX_ENTRIES = 500 -- oldest (by last seen) dropped beyond this
@@ -149,8 +154,18 @@ ns.On("ADDON_ACTION_FORBIDDEN", blocked("forbidden"))
 ns.On("MACRO_ACTION_BLOCKED", macroBlocked("macro blocked"))
 ns.On("MACRO_ACTION_FORBIDDEN", macroBlocked("macro forbidden"))
 
+-- Level 1 logs blocked actions with their taint source; a level set by hand stays.
+function ns.ApplyTaintLog()
+    if ns.settings.taintLog then
+        if (tonumber(GetCVar("taintLog")) or 0) < 1 then SetCVar("taintLog", "1") end
+    else
+        SetCVar("taintLog", "0")
+    end
+end
+
 ns.OnLoaded(function()
     Log.Entries()
+    if ns.settings.taintLog then ns.ApplyTaintLog() end
     hookErrors()
 end)
 -- In case Blizzard's error frame wasn't there yet when this addon loaded.
