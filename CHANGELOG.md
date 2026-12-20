@@ -20,7 +20,7 @@ version from the first one.
   - **New controls**:
     - **No bubbles in dungeons** in the options (off by default): turns party and raid chat bubbles off while you're in a dungeon or raid, and back on when you leave.
 - **AuctionValue**: shopping lists. Make named lists of whatever you want to buy, with how many of each you want; each line shows how many you have and what the rest would cost. Lists are shared by all your characters.
-  - The panel that docks to the auction house is now AuctionValue's **Shopping** panel (it was CraftPlanner's "Craft Queue" panel). It lists your lists' items together with CraftPlanner's craft queue buys: click a row or **Next** to open its buy page, as before. A list and the craft queue add up, and what you own counts once.
+  - The panel that docks to the auction house is now AuctionValue's **Shopping** panel (it was CraftPlanner's "Craft Queue" panel). It lists your lists' items together with CraftPlanner's craft queue buys: click a row or **Next** to open its buy page, as before. A list and the craft queue add up, what you own counts once, and a merged row costs what buying them all at once does.
   - Purchases waiting in the mail only count with GlobalInventory on.
   - **New controls**:
     - A picker at the top of the `/av` window: **Prices**, each list, or **New list…**. In a list: type an item's name to add it, type how many you want, right-click a line to remove it; **Show at AH**, **Rename** and **Delete** at the bottom.

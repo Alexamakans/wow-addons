@@ -24,7 +24,8 @@ local liveScan = nil    -- LastScan the live costs belong to
 local searching = nil   -- item ID being searched
 local waitingKeyInfo = nil -- item ID waiting for ITEM_KEY_ITEM_INFO_RECEIVED
 local pending = nil     -- auction ID bought, awaiting the outcome
-local token = 0         -- bumps on every search and purchase, so stale timers do nothing
+local token = 0         -- bumps on every search, so stale search timers do nothing
+local buyToken = 0      -- bumps on every purchase; its own, so a search can't void the buy timeout
 
 local function api() return _G.AuctionValueAPI end
 
@@ -197,13 +198,13 @@ end
 local function buy()
     local best = auctions and ns.CheapestProfitable(auctions)
     if not best or pending or searching or GetMoney() < best.buyout then return end
-    token = token + 1
-    local mine = token
+    buyToken = buyToken + 1
+    local mine = buyToken
     pending = best.auctionID
     C_AuctionHouse.PlaceBid(best.auctionID, best.buyout)
     updateBuy()
     C_Timer.After(BUY_TIMEOUT, function()
-        if token == mine and pending then purchaseDone() end
+        if buyToken == mine and pending then purchaseDone() end
     end)
 end
 
@@ -494,6 +495,7 @@ ns.On("AUCTION_HOUSE_CLOSED", function()
     if tab then PanelTemplates_DeselectTab(tab) end
     selected, auctions, searching, waitingKeyInfo, pending = nil, nil, nil, nil, nil
     token = token + 1
+    buyToken = buyToken + 1
 end)
 ns.On("ITEM_SEARCH_RESULTS_UPDATED", onResults)
 ns.On("ITEM_SEARCH_RESULTS_ADDED", onResults)

@@ -59,7 +59,11 @@ local function rows()
         all[#all + 1] = r
     end
     local merged = ns.Shopping.Merge(all, consolidated())
-    for _, m in ipairs(merged) do m.id = rowID(m) end
+    for _, m in ipairs(merged) do
+        -- Parts priced alone each count the same cheapest listings: price the total once.
+        if #m.parts > 1 then m.cost, m.available = ns.Owned.Cost(m.key, m.count) end
+        m.id = rowID(m)
+    end
     return merged
 end
 
