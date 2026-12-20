@@ -15,6 +15,9 @@ WHAT IT SHOWS
 - After the value, in brackets: how much more (green, +) or less (red, -)
   disenchanting gives than selling the item. The Disenchant label turns
   green or red too. "even" means the same.
+- Profit worst / best: the profit if the disenchant gives the least it
+  can (the poorest material, fewest of it) and the most it can. Without a
+  comparison it reads Worst / best and shows the value itself.
 - The breakdown lists each material: its chance, the amount, and its price
   each. A grey line says where the odds come from.
 
@@ -31,7 +34,8 @@ With AuctionValue installed, the auction house gets a Disenchant tab next
 to Buy, Sell and Auctions. It lists the items from AuctionValue's last
 scan that are worth more disenchanted than they cost, most profit first:
 what the cheapest one costs, what disenchanting it is expected to give, and
-the difference.
+the difference. Worst and Best are the profit from the poorest and the
+richest disenchant it can give.
 
 - Only items your Enchanting skill can disenchant are listed. Tick Show
   all to see everything (to buy for another character, say).

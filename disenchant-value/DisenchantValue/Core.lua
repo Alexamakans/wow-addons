@@ -124,6 +124,22 @@ function ns.ExpectedValue(outcomes, priceOf)
     return math.floor(sum), partial
 end
 
+-- The least and most copper one disenchant can give: the smallest and largest amount of a
+-- material at its price, as a disenchant gives one material (Classic's rule; learned odds are
+-- read the same way). An unpriced material counts 0 like in ns.ExpectedValue, so the least
+-- is then 0; with no prices at all both are nil.
+function ns.ValueRange(outcomes, priceOf)
+    local lo, hi
+    for _, o in ipairs(outcomes) do
+        local price = priceOf(o.itemID)
+        local least, most = price and math.floor(o.min * price) or 0, price and math.floor(o.max * price)
+        if not lo or least < lo then lo = least end
+        if most and (not hi or most > hi) then hi = most end
+    end
+    if not hi then return nil end
+    return lo, hi
+end
+
 -- Adds one disenchant to learned; drops = { [itemID] = quantity }.
 function ns.Record(learned, bracketID, drops)
     local b = learned[bracketID]

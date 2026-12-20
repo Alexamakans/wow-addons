@@ -64,10 +64,20 @@ local function addLines(tooltip)
 
     local outcomes, source, n = ns.Outcomes(bracket, DisenchantValueDB and DisenchantValueDB.learned,
         ns.LearnMin())
-    local value, partial = ns.ValueOf(bracket, priceOf)
-    local diff = ns.Compare(value, itemPrice(link, itemID))
+    local value, partial, lo, hi = ns.ValueOf(bracket, priceOf)
+    local price = itemPrice(link, itemID)
+    local diff = ns.Compare(value, price)
     local diffText, color = difference(diff, partial)
     add(tooltip, "Disenchant", value and (ns.MoneyText(value) .. (partial and "+" or "") .. diffText) or "?", color)
+    if lo then
+        -- The worst and best single disenchant: as profit when compared, else as value.
+        local plus = partial and "+" or ""
+        if diff then
+            add(tooltip, "  Profit worst / best", ns.GainText(lo - price) .. " / " .. ns.GainText(hi - price) .. plus)
+        else
+            add(tooltip, "  Worst / best", ns.MoneyText(lo) .. " / " .. ns.MoneyText(hi) .. plus)
+        end
+    end
 
     if not ns.settings.breakdown then return end
     for _, o in ipairs(outcomes) do

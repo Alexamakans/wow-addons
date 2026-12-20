@@ -49,11 +49,10 @@ local function buildRows()
     local function valueOf(bracket)
         local v = values[bracket]
         if not v then
-            local value, partial = ns.ValueOf(bracket, priceOf)
-            v = { value, partial }
+            v = { ns.ValueOf(bracket, priceOf) }
             values[bracket] = v
         end
-        return v[1], v[2]
+        return v[1], v[2], v[3], v[4]
     end
     return ns.ProfitRows(keys or {}, costOf, valueOf, ns.EnchantingRank(), ns.settings.deShowAll,
         ns.settings.deSort)
@@ -219,9 +218,11 @@ end
 local LIST_COLUMNS = {
     { key = "roi", label = "ROI", width = 60, sort = "roi",
       explain = "Best return on what you pay first: profit as a share of the cheapest buyout." },
-    { key = "profit", label = "Profit", width = 120, sort = "profit", explain = "Most profit first." },
-    { key = "value", label = "Disenchant value", width = 130 },
-    { key = "cost", label = "Cheapest buyout", width = 130 },
+    { key = "best", label = "Best", width = 95 },
+    { key = "worst", label = "Worst", width = 95 },
+    { key = "profit", label = "Profit", width = 105, sort = "profit", explain = "Most profit first." },
+    { key = "value", label = "Disenchant value", width = 115 },
+    { key = "cost", label = "Cheapest buyout", width = 115 },
 }
 local AUCTION_COLUMNS = {
     { key = "profit", label = "Profit", width = 120 },
@@ -307,6 +308,8 @@ local function initRow(row, data)
     row.cost:SetText(ns.MoneyText(data.cost))
     row.value:SetText(ns.MoneyText(data.value) .. (data.partial and "+" or ""))
     row.profit:SetText(ns.GainText(data.profit))
+    row.worst:SetText(ns.GainText(data.worst, true))
+    row.best:SetText(ns.GainText(data.best, true) .. (data.partial and "+" or ""))
     row.roi:SetText(roiText(data.roi))
     row.selectedTex:SetShown(selected ~= nil and selected.key == data.key)
 end

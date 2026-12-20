@@ -135,6 +135,16 @@ test("no prices gives nil", function()
     eq(ns.ExpectedValue(o, function() return nil end), nil)
 end)
 
+test("value range: least and most one disenchant gives", function()
+    local o = ns.Outcomes(4, nil, 10) -- dust 1-2 at 100, essence 1-2 at 300
+    local prices = { [10940] = 100, [10938] = 300 }
+    local lo, hi = ns.ValueRange(o, function(id) return prices[id] end)
+    eq(lo, 100); eq(hi, 600)
+    lo, hi = ns.ValueRange(o, function(id) if id == 10940 then return 100 end end)
+    eq(lo, 0, "unpriced counts 0"); eq(hi, 200)
+    eq(ns.ValueRange(o, function() return nil end), nil)
+end)
+
 test("learned odds take over at learnMin, not one below", function()
     for _, min in ipairs({ 10, 25 }) do
         local learned = {}
@@ -261,6 +271,9 @@ test("profit: unknown value dropped, partial carried", function()
     eq(#ns.ProfitRows({ "900001" }, costOf, function() return nil end, 300, false), 0)
     local rows = ns.ProfitRows({ "900001" }, costOf, function() return 50, true end, 300, false)
     eq(rows[1].partial, true)
+    eq(rows[1].worst, nil); eq(rows[1].best, nil)
+    rows = ns.ProfitRows({ "900001" }, costOf, function() return 50, false, 5, 90 end, 300, false)
+    eq(rows[1].worst, -5); eq(rows[1].best, 80)
     ns.DE_ITEMS[900001] = nil
 end)
 

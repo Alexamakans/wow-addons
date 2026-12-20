@@ -2,11 +2,15 @@
 -- buying to disenchant, and the live auctions of one of them.
 local _, ns = ...
 
--- Expected copper of disenchanting one item of a bracket (and whether it is partial),
--- with your own odds once you have enough of them. priceOf(itemID) gives copper or nil.
+-- Expected copper of disenchanting one item of a bracket, whether it is partial, and the
+-- least and most it can give (ns.ValueRange), with your own odds once you have enough of
+-- them. priceOf(itemID) gives copper or nil.
 function ns.ValueOf(bracketID, priceOf)
     local outcomes = ns.Outcomes(bracketID, DisenchantValueDB and DisenchantValueDB.learned, ns.LearnMin())
-    return ns.ExpectedValue(outcomes, priceOf)
+    local value, partial = ns.ExpectedValue(outcomes, priceOf)
+    if not value then return nil end
+    local lo, hi = ns.ValueRange(outcomes, priceOf)
+    return value, partial, lo, hi
 end
 
 local function byProfit(a, b)
@@ -20,11 +24,12 @@ local function byROI(a, b)
     return byProfit(a, b)
 end
 
--- Rows { key, itemID, bracket, cost, value, partial, profit, roi } for the price keys worth
+-- Rows { key, itemID, bracket, cost, value, partial, profit, roi, worst, best } for the price keys worth
 -- disenchanting, most profit first, or with sortBy "roi" the best return on the buyout
 -- (roi = profit / cost) first. costOf(key) and valueOf(bracketID) give copper or nil
--- (valueOf also whether the value is partial). Without showAll, only brackets rank can
--- disenchant are listed.
+-- (valueOf also whether the value is partial, and the least and most one disenchant gives,
+-- which make worst and best: the least and most profit, nil when unknown). Without
+-- showAll, only brackets rank can disenchant are listed.
 function ns.ProfitRows(keys, costOf, valueOf, rank, showAll, sortBy)
     local rows = {}
     for _, key in ipairs(keys) do
@@ -32,12 +37,13 @@ function ns.ProfitRows(keys, costOf, valueOf, rank, showAll, sortBy)
         local bracket = itemID and ns.BracketOf(itemID)
         if bracket and (showAll or ns.CanDisenchant(bracket, rank)) then
             local cost = costOf(key)
-            local value, partial = nil, nil
-            if cost then value, partial = valueOf(bracket) end
+            local value, partial, lo, hi = nil, nil, nil, nil
+            if cost then value, partial, lo, hi = valueOf(bracket) end
             if value and value - cost > 0 then
                 rows[#rows + 1] = { key = key, itemID = itemID, bracket = bracket, cost = cost,
                     value = value, partial = partial and true or false, profit = value - cost,
-                    roi = cost > 0 and (value - cost) / cost or math.huge }
+                    roi = cost > 0 and (value - cost) / cost or math.huge,
+                    worst = lo and lo - cost, best = hi and hi - cost }
             end
         end
     end
