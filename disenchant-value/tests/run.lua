@@ -135,6 +135,31 @@ test("no prices gives nil", function()
     eq(ns.ExpectedValue(o, function() return nil end), nil)
 end)
 
+test("classic odds: every bracket adds up to 1; weapons never give astral essence", function()
+    for class, byQuality in pairs(ns.ODDS) do
+        for quality, byLevel in pairs(byQuality) do
+            for level, rows in pairs(byLevel) do
+                local sum = 0
+                for _, r in ipairs(rows) do
+                    sum = sum + r[1]
+                    if class == 2 then
+                        assert(r[2] ~= ns.MAT.lesserAstralEssence and r[2] ~= ns.MAT.greaterAstralEssence,
+                            "weapon astral essence at " .. quality .. "/" .. level)
+                    end
+                end
+                assert(math.abs(sum - 1) < 1e-9, ("odds %d/%d/%d add up to %s"):format(class, quality, level, sum))
+            end
+        end
+    end
+    -- Green weapons 21-25: 75% 1-2 Greater Magic Essence, 15% 4-6 Strange Dust, 10% shard.
+    local w = ns.ODDS[2][2][21]
+    eq(w[2][2], ns.MAT.greaterMagicEssence); eq(w[2][1], 0.75)
+    eq(w[1][2], ns.MAT.strangeDust); eq(w[1][1], 0.15); eq(w[3][1], 0.10)
+    eq(ns.ODDS[2][2][26][2][2], ns.MAT.greaterMagicEssence)
+    eq(ns.ODDS[4][2][21][2][2], ns.MAT.lesserAstralEssence, "armor keeps it")
+    eq(ns.ODDS[2][2][56][1][1], 0.22); eq(ns.ODDS[2][2][56][3][1], 0.03)
+end)
+
 test("value range: least and most one disenchant gives", function()
     local o = ns.Outcomes(4, nil, 10) -- dust 1-2 at 100, essence 1-2 at 300
     local prices = { [10940] = 100, [10938] = 300 }

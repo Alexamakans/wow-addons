@@ -1,4 +1,7 @@
--- Classic disenchant odds. These are Classic 1.12 community estimates, not Forever data.
+-- Classic disenchant odds. These are Classic 1.12 community estimates, not Forever data:
+-- Wowpedia's Disenchanting tables (checked 2026-12-20), which agree with Forever for green
+-- weapons of item level 21 to 30 (forever-bugs issue 351: Greater Magic Essence, never an
+-- astral essence, which only armor gives).
 -- ns.MAT[name] = itemID; ns.ODDS[class][quality][minLevel] = { { chance, itemID, min, max }, ... }
 -- class 2 = weapon, 4 = armor; quality 2 green, 3 blue, 4 purple.
 local _, ns = ...
@@ -33,7 +36,8 @@ ns.MAT = {
 local M = ns.MAT
 
 -- Green armor, by minLevel: { min, dust, dustMin, dustMax, dustChance, essence, essMin, essMax,
--- essChance, shard, shardChance }. Weapons swap the dust and essence chances.
+-- essChance, shard, shardChance }. Weapons swap the dust and essence chances, except where
+-- GREEN_WEAPON says otherwise.
 local GREEN = {
     { 5,  M.strangeDust,   1, 2, 0.80, M.lesserMagicEssence,    1, 2, 0.20 },
     { 16, M.strangeDust,   2, 3, 0.75, M.greaterMagicEssence,   1, 2, 0.20, M.smallGlimmeringShard, 0.05 },
@@ -46,6 +50,17 @@ local GREEN = {
     { 51, M.dreamDust,     2, 5, 0.75, M.lesserEternalEssence,  1, 2, 0.20, M.smallBrilliantShard,  0.05 },
     { 56, M.illusionDust,  1, 2, 0.75, M.greaterEternalEssence, 1, 2, 0.20, M.largeBrilliantShard,   0.05 },
     { 61, M.illusionDust,  2, 5, 0.75, M.greaterEternalEssence, 2, 3, 0.20, M.largeBrilliantShard,   0.05 },
+}
+
+-- Green weapons where they differ from swapped armor, by minLevel: { essence, essMin, essMax }
+-- replaces the essence (astral essences come only from armor), { dust, shard } chances
+-- replace the swapped ones.
+local GREEN_WEAPON = {
+    [21] = { essence = { M.greaterMagicEssence, 1, 2 } },
+    [26] = { essence = { M.greaterMagicEssence, 1, 2 } },
+    [51] = { chances = { 0.22, 0.03 } },
+    [56] = { chances = { 0.22, 0.03 } },
+    [61] = { chances = { 0.22, 0.03 } },
 }
 
 -- Blue: one shard by minLevel (56 and 61 add a rare Nexus Crystal).
@@ -63,13 +78,17 @@ local PURPLE = {
 }
 
 local function greenRows(g, weapon)
-    local dust, ess = g[5], g[9]
+    local dust, ess, shard = g[5], g[9], g[11]
+    local essence = { g[6], g[7], g[8] }
+    local w = weapon and GREEN_WEAPON[g[1]] or {}
     if weapon then dust, ess = ess, dust end
+    if w.chances then dust, shard = w.chances[1], w.chances[2] end
+    if w.essence then essence = w.essence end
     local rows = {
         { dust, g[2], g[3], g[4] },
-        { ess, g[6], g[7], g[8] },
+        { ess, essence[1], essence[2], essence[3] },
     }
-    if g[10] then rows[#rows + 1] = { g[11], g[10], 1, 1 } end
+    if g[10] then rows[#rows + 1] = { shard, g[10], 1, 1 } end
     return rows
 end
 
