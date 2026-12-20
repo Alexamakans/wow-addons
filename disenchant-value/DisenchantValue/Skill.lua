@@ -1,7 +1,8 @@
 -- The Enchanting skill needed to disenchant each bracket, and this character's skill.
 -- Forever's game data has none (ItemDisenchantLoot.SkillRequired is 0 everywhere), so
--- these are the Classic values from Warcraft Wiki's Disenchanting page, unverified on
--- Forever. Keyed by the bracket's lowest item level; epics use the uncommon values.
+-- these are the Classic values from Wowpedia's Disenchanting page (checked 2026-12-20; the
+-- same as Warcraft Wiki's), unverified on Forever. Keyed by the bracket's lowest item level;
+-- epics below 61 use the uncommon and rare values.
 local _, ns = ...
 
 ns.ENCHANTING = 333 -- skill line (SkillLine DB2, build 70938)
