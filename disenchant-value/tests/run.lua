@@ -83,11 +83,14 @@ test("brackets come from the client's live item info, the data only until it loa
         [700002] = { 4, 2, 3 },    -- below item level 5
         [700003] = { 15, 2, 15 },  -- not a weapon or armour
         [9758] = { 4, 2, 12 },     -- Cadet Belt: white in ItemSparse, green live
-        [12633] = { 4, 2, 30 },    -- Whitesoul Helm: rare level 60 in the data, live says otherwise
     }
+    local asked = 0
     C_Item = {
         GetItemInfoInstant = function(id) local i = info[id]; if i then return id, nil, nil, nil, nil, i[1] end end,
-        GetItemInfo = function(id) local i = info[id]; if i then return "x", "link", i[2], i[3] end end,
+        GetItemInfo = function(id)
+            asked = asked + 1
+            local i = info[id]; if i then return "x", "link", i[2], i[3] end
+        end,
     }
     eq(ns.DE_ITEMS[9765], nil, "vest in data")
     local b = ns.DE_BRACKETS[ns.BracketOf(9765)]
@@ -98,16 +101,17 @@ test("brackets come from the client's live item info, the data only until it loa
     eq(ns.BracketOf(700002), nil, "level 3")
     eq(ns.BracketOf(700003), nil, "class 15")
     eq(ns.DE_BRACKETS[ns.BracketOf(9758)].quality, 2, "live green beats the data's white")
-    local h = ns.DE_BRACKETS[ns.BracketOf(12633)]
-    eq(h.quality, 2, "live beats the data"); assert(h.minLevel <= 30 and 30 <= h.maxLevel)
-    -- Not loaded yet: the data's bracket, nil when unlisted; live once the client has it.
-    info[12633] = nil
+    -- Whitesoul Helm (rare, level 60 in the data): the data's bracket until the client has it,
+    -- then the live one; an unlisted, unloaded item is nil.
     eq(ns.BracketOf(12633), ns.DE_ITEMS[12633], "unloaded uses the data")
     eq(ns.BracketOf(700004), nil, "unloaded and unlisted")
-    info[700004] = { 2, 3, 40 }
-    local w = ns.DE_BRACKETS[ns.BracketOf(700004)]
-    assert(w, "loaded later")
-    eq(w.class, 2); eq(w.quality, 3)
+    info[12633] = { 4, 2, 30 }
+    local h = ns.DE_BRACKETS[ns.BracketOf(12633)]
+    eq(h.quality, 2, "live beats the data"); assert(h.minLevel <= 30 and 30 <= h.maxLevel)
+    -- A loaded item's bracket is remembered: asking again doesn't ask the client.
+    local before = asked
+    for _ = 1, 3 do ns.BracketOf(9765); ns.BracketOf(700001); ns.BracketOf(12633) end
+    eq(asked, before, "asked the client again")
     C_Item = saved
 end)
 

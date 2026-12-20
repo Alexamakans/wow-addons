@@ -59,15 +59,23 @@ end
 -- item level 5 or more. Live because many items are missing from Forever's ItemSparse (Cadet
 -- Vest of the Wolf, 9765) and the server's item can differ from it. Only the never-disenchant
 -- flag (ns.DE_NEVER) has no live source. Until the client has loaded the item, the generated
--- ns.DE_ITEMS answers.
+-- ns.DE_ITEMS answers. A loaded item's answer is remembered (false: never disenchantable), as
+-- the Disenchant tab asks for every scanned item on each redraw.
+local judged = {}
 function ns.BracketOf(itemID)
     if not itemID or (ns.DE_NEVER and ns.DE_NEVER[itemID]) then return nil end
+    local known = judged[itemID]
+    if known ~= nil then return known or nil end
     local class = C_Item and select(6, C_Item.GetItemInfoInstant(itemID))
-    local quality, level
-    if class then quality, level = select(3, C_Item.GetItemInfo(itemID)) end
+    if not class then return ns.DE_ITEMS[itemID] end
+    if class ~= 2 and class ~= 4 then
+        judged[itemID] = false
+        return nil
+    end
+    local quality, level = select(3, C_Item.GetItemInfo(itemID))
     if not (quality and level) then return ns.DE_ITEMS[itemID] end
-    if (class ~= 2 and class ~= 4) or quality < 2 or quality > 4 or level < 5 then return nil end
-    return bracketFor(class, quality, level)
+    judged[itemID] = quality >= 2 and quality <= 4 and level >= 5 and bracketFor(class, quality, level) or false
+    return judged[itemID] or nil
 end
 
 local function byChance(a, b)

@@ -58,7 +58,7 @@ end
 
 -- The page ----------------------------------------------------------------------------
 
-local search, redraw -- defined below
+local search, redraw, requestRedraw -- defined below
 
 local function updateBuy()
     local best = auctions and ns.CheapestProfitable(auctions)
@@ -108,6 +108,18 @@ function redraw()
     drawAuctions()
 end
 AHTab.Redraw = redraw
+
+-- One redraw a moment later however many ask: item names arriving and AuctionValue's data
+-- changing come in bursts, and each redraw walks every scanned item.
+local redrawQueued = false
+function requestRedraw()
+    if redrawQueued then return end
+    redrawQueued = true
+    C_Timer.After(0.1, function()
+        redrawQueued = false
+        redraw()
+    end)
+end
 
 -- Live search -------------------------------------------------------------------------
 
@@ -234,7 +246,7 @@ local function initRow(row, data)
     end
     row.data = data
     row.icon:SetTexture(C_Item.GetItemIconByID and C_Item.GetItemIconByID(data.itemID))
-    local name = ns.ItemName(data.itemID, redraw) or ("item " .. data.itemID)
+    local name = ns.ItemName(data.itemID, requestRedraw) or ("item " .. data.itemID)
     row.name:SetText(name)
     local quality = ns.DE_BRACKETS[data.bracket] and ns.DE_BRACKETS[data.bracket].quality
     local color = quality and ITEM_QUALITY_COLORS[quality]
@@ -312,7 +324,9 @@ local function build()
     page = CreateFrame("Frame", "DisenchantValueAHPage", AuctionHouseFrame)
     page:SetPoint("TOPLEFT", 4, -26)
     page:SetPoint("BOTTOMRIGHT", -4, 28)
-    page:SetFrameLevel((tonumber(AuctionHouseFrame:GetFrameLevel()) or 1) + 200)
+    -- Above the Sell page's item slot and Post button (frame level 350 in Blizzard's XML),
+    -- below Blizzard's dialogs and overlays (1000).
+    page:SetFrameLevel((tonumber(AuctionHouseFrame:GetFrameLevel()) or 1) + 500)
     page:EnableMouse(true)
     page:Hide()
     local bg = page:CreateTexture(nil, "BACKGROUND")
@@ -419,7 +433,7 @@ local function build()
         if t then t:HookScript("OnClick", hidePage) end
     end
     hooksecurefunc(AuctionHouseFrame, "SetDisplayMode", hidePage)
-    a.OnChange(redraw)
+    a.OnChange(requestRedraw)
 end
 
 ns.On("ADDON_LOADED", function(name)
