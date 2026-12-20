@@ -24,9 +24,25 @@ local function byROI(a, b)
     return byProfit(a, b)
 end
 
+-- Most of a field first; rows without it (nil) last; then by profit.
+local function byField(field)
+    return function(a, b)
+        local x, y = a[field], b[field]
+        if x ~= y then
+            if x == nil then return false end
+            if y == nil then return true end
+            return x > y
+        end
+        return byProfit(a, b)
+    end
+end
+
+local SORTS = { profit = byProfit, roi = byROI, worst = byField("worst"), best = byField("best") }
+
 -- Rows { key, itemID, bracket, cost, value, partial, profit, roi, worst, best } for the price keys worth
--- disenchanting, most profit first, or with sortBy "roi" the best return on the buyout
--- (roi = profit / cost) first. costOf(key) and valueOf(bracketID) give copper or nil
+-- disenchanting, most profit first; with sortBy "roi" the best return on the buyout
+-- (roi = profit / cost) first, "worst" the highest worst-case profit first, "best" the
+-- highest best-case profit first. costOf(key) and valueOf(bracketID) give copper or nil
 -- (valueOf also whether the value is partial, and the least and most one disenchant gives,
 -- which make worst and best: the least and most profit, nil when unknown). Without
 -- showAll, only brackets rank can disenchant are listed.
@@ -47,7 +63,7 @@ function ns.ProfitRows(keys, costOf, valueOf, rank, showAll, sortBy)
             end
         end
     end
-    table.sort(rows, sortBy == "roi" and byROI or byProfit)
+    table.sort(rows, SORTS[sortBy] or byProfit)
     return rows
 end
 

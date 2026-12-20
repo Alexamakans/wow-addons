@@ -265,6 +265,22 @@ test("profit: ROI order puts the best return per copper first", function()
     ns.DE_ITEMS[900001], ns.DE_ITEMS[900002] = nil, nil
 end)
 
+test("profit: worst and best orders, unknown last", function()
+    ns.DE_ITEMS[900001], ns.DE_ITEMS[900002], ns.DE_ITEMS[900003] = 4, 4, 4
+    -- cost 100 each. 900001: profit 50, worst -60, best 300. 900002: profit 40, worst 10, best 90.
+    -- 900003: profit 60, no range.
+    local vals = { ["900001"] = { 150, false, 40, 400 }, ["900002"] = { 140, false, 110, 190 },
+        ["900003"] = { 160, false } }
+    local current
+    local function cost(k) current = k; return 100 end
+    local function valueOf() return unpack(vals[current]) end
+    local keys = { "900001", "900002", "900003" }
+    eq(keysOf(ns.ProfitRows(keys, cost, valueOf, 300, false, "worst")), "900002,900001,900003")
+    eq(keysOf(ns.ProfitRows(keys, cost, valueOf, 300, false, "best")), "900001,900002,900003")
+    eq(keysOf(ns.ProfitRows(keys, cost, valueOf, 300, false, "nonsense")), "900003,900001,900002")
+    ns.DE_ITEMS[900001], ns.DE_ITEMS[900002], ns.DE_ITEMS[900003] = nil, nil, nil
+end)
+
 test("profit: unknown value dropped, partial carried", function()
     ns.DE_ITEMS[900001] = 4
     local function costOf() return 10 end

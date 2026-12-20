@@ -7,7 +7,7 @@ version from the first one.
 ## Unreleased
 
 - **DisenchantValue**: the auction house's Disenchant tab now looks like part of the auction house instead of a dark panel laid over it: the window's own background, auction house lists with striped rows and column headings, the window title reads Disenchant, and Show all and Buy cheapest sit on the bottom row beside your money.
-- **DisenchantValue**: shows the worst and best a single disenchant can turn out: a **Profit worst / best** line in the tooltip (just **Worst / best** values when nothing is compared), and **Worst** and **Best** columns in the auction house's Disenchant tab.
+- **DisenchantValue**: shows the worst and best a single disenchant can turn out: a **Profit worst / best** line in the tooltip (just **Worst / best** values when nothing is compared), and **Worst** and **Best** columns in the auction house's Disenchant tab. Click either heading to sort by it: Worst puts the safest buys first.
 
 ## Version 21 (2026-12-20)
 

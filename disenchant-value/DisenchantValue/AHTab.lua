@@ -218,8 +218,10 @@ end
 local LIST_COLUMNS = {
     { key = "roi", label = "ROI", width = 60, sort = "roi",
       explain = "Best return on what you pay first: profit as a share of the cheapest buyout." },
-    { key = "best", label = "Best", width = 95 },
-    { key = "worst", label = "Worst", width = 95 },
+    { key = "best", label = "Best", width = 95, sort = "best",
+      explain = "Highest best-case profit first: what the richest disenchant would make." },
+    { key = "worst", label = "Worst", width = 95, sort = "worst",
+      explain = "Highest worst-case profit first: the safest buys, what even the poorest disenchant makes." },
     { key = "profit", label = "Profit", width = 105, sort = "profit", explain = "Most profit first." },
     { key = "value", label = "Disenchant value", width = 115 },
     { key = "cost", label = "Cheapest buyout", width = 115 },
@@ -373,7 +375,7 @@ local function listArea(parent, atlas, columns, rightWidth, firstLabel, init)
     return area, box
 end
 
--- The Profit and ROI headings: click one to sort by it. The sorted one has the arrow.
+-- The Profit, ROI, Worst and Best headings: click one to sort by it. The sorted one has the arrow.
 local function updateSortHeadings()
     for _, c in ipairs(LIST_COLUMNS) do
         local b = c.sort and c.button
