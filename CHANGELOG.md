@@ -6,6 +6,7 @@ version from the first one.
 
 ## Unreleased
 
+- **DisenchantValue**: many items had no disenchant lines in their tooltip and never showed in the Disenchant tab, such as Cadet Vest of the Wolf, because the game files the addon was built from leave them out. What an item disenchants into is now worked out from the item itself in game.
 - **AuctionValue**: the auction house's Auctions tab shows what your auctions add up to, left of Cancel Auction: **Sold** (on its way to your mail), **Listed** (still up, at their buyout) and **Total**.
 - **DisenchantValue**: a **Disenchant** tab at the auction house (needs AuctionValue). It lists what is worth more disenchanted than it costs, most profit first, from your last scan. Click an item to see its auctions right now with the profit of each, and **Buy cheapest** buys the cheapest profitable one, one per click, moving on to the next item when one runs out. Only what your Enchanting skill can disenchant is listed; tick **Show all** for everything.
 - **AuctionValue**: other addons can now list the items in your last scan (DisenchantValue's Disenchant tab uses this).

@@ -45,9 +45,29 @@ function ns.LearnMin()
     return s.learnMin
 end
 
--- The bracket (ns.DE_BRACKETS id) a disenchantable item belongs to, or nil.
+-- The bracket (ns.DE_BRACKETS id) of a weapon or armour of this class, quality and item level.
+local function bracketFor(class, quality, level)
+    for bid, b in pairs(ns.DE_BRACKETS) do
+        if b.class == class and b.quality == quality and b.minLevel <= level and level <= b.maxLevel then
+            return bid
+        end
+    end
+end
+
+-- The bracket (ns.DE_BRACKETS id) a disenchantable item belongs to, or nil. Read live from the
+-- client's item info like the generator reads the game data: weapon or armour, green to epic,
+-- item level 5 or more. Live because many items are missing from Forever's ItemSparse (Cadet
+-- Vest of the Wolf, 9765) and the server's item can differ from it. Only the never-disenchant
+-- flag (ns.DE_NEVER) has no live source. Until the client has loaded the item, the generated
+-- ns.DE_ITEMS answers.
 function ns.BracketOf(itemID)
-    return ns.DE_ITEMS[itemID]
+    if not itemID or (ns.DE_NEVER and ns.DE_NEVER[itemID]) then return nil end
+    local class = C_Item and select(6, C_Item.GetItemInfoInstant(itemID))
+    local quality, level
+    if class then quality, level = select(3, C_Item.GetItemInfo(itemID)) end
+    if not (quality and level) then return ns.DE_ITEMS[itemID] end
+    if (class ~= 2 and class ~= 4) or quality < 2 or quality > 4 or level < 5 then return nil end
+    return bracketFor(class, quality, level)
 end
 
 local function byChance(a, b)

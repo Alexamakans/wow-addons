@@ -4,7 +4,7 @@ For working on DisenchantValue in this repository. What it does is in [`Disencha
 
 ## Untested in game
 
-1. The `0x8000` item flag used to decide what can be disenchanted (`Data.lua`).
+1. The `0x8000` item flag used to decide what can't be disenchanted (`ns.DE_NEVER` in `Data.lua`), and that brackets from live item info (`ns.BracketOf`: `C_Item.GetItemInfoInstant` class, `C_Item.GetItemInfo` quality and item level) match what disenchanting gives, for items missing from ItemSparse such as Cadet Vest of the Wolf.
 2. The loot window after a Disenchant: `LOOT_OPENED`, `GetLootSlotInfo`/`GetLootSlotLink` quantities.
 3. The bag-click hook (`C_Container.UseContainerItem`, always remembered) and its order versus `UNIT_SPELLCAST_SENT`; `Learn.lua` pairs them within a 0.5 second window. Without a target name only a click before the cast is accepted; the click is used up by every SENT.
 4. The `UNIT_SPELLCAST_SENT` target being the item's name for an item (used to reject a mismatched click), and the cast GUID possibly being secret (GUIDs are compared only when both are known).
@@ -55,7 +55,7 @@ The generator also checks that every material in `Odds.lua` has Forever's item n
 ## Detailed behaviour
 
 - Disenchant is spell 13262 (Forever's SpellName, build 70938).
-- `ns.DE_ITEMS[itemID]` gives the bracket (an `ItemDisenchantLoot` row) of a disenchantable item. `ns.ODDS[class][quality][minLevel]` lists `{ chance, itemID, min, max }` rows, each bracket's chances adding up to 1.
+- `ns.BracketOf(itemID)` gives the bracket (an `ItemDisenchantLoot` row) of a disenchantable item, worked out live from the client's item info the way the generator works it out from the game data: weapon or armour (class 2 or 4), green to epic, item level 5 or more, then the bracket for that class, quality and level. Items in `ns.DE_NEVER` (flagged never disenchantable in ItemSparse) are never disenchantable; that flag has no live source. Until the client has loaded the item, the generated `ns.DE_ITEMS[itemID]` answers. Live first because ItemSparse at build 70938 lacks 11231 of Item's 19079 weapons and armour, and can disagree with the server (Cadet Belt is white there). `ns.ODDS[class][quality][minLevel]` lists `{ chance, itemID, min, max }` rows, each bracket's chances adding up to 1.
 - `ns.Outcomes` uses your recorded disenchants for a bracket once it has `learnMin` or more (exactly that number, not one more), else Classic odds. Learned data is keyed by `ItemDisenchantLoot` IDs, which must stay stable across builds. Saved in `DisenchantValueDB.learned[bracket] = { n, drops = { [itemID] = { times, total, lo, hi } } }`.
 - `ns.ExpectedValue`: sum of `chance * average amount * price`. A material without a price counts 0 and marks the value partial (`+`); with no prices at all it is nil (`?`).
 - Prices use the shared sell options (`sellSource` default `weekMed`, `vendorWhenHigher`, `ahCut`).

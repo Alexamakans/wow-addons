@@ -43,14 +43,18 @@ def main(d):
 
     lists = {}
     unbracketed = []
+    # Weapons and armour flagged as never disenchantable. Only the flag comes from here: class,
+    # quality and item level are read live in game (many items are missing from ItemSparse).
+    never = []
     for item_id, r in sorted(sparse.items()):
         cls = classes.get(item_id)
         if cls not in (2, 4):
             continue
         quality, level = int(r["OverallQualityID"]), int(r["ItemLevel"])
-        if quality not in (2, 3, 4) or level < 5:
-            continue
         if (int(r["Flags_0"]) & 0xFFFFFFFF) & 0x8000:
+            never.append(item_id)
+            continue
+        if quality not in (2, 3, 4) or level < 5:
             continue
         for bid, (bc, bq, lo, hi) in sorted(brackets.items()):
             if bc == cls and bq == quality and lo <= level <= hi:
@@ -61,7 +65,9 @@ def main(d):
     count = sum(len(v) for v in lists.values())
     lines = [
         "-- Disenchantable weapons and armor: ns.DE_BRACKETS[bracketID] = { class, quality,",
-        "-- minLevel, maxLevel }; ns.DE_ITEMS[itemID] = bracketID.",
+        "-- minLevel, maxLevel }; ns.DE_ITEMS[itemID] = bracketID, used until the client has loaded",
+        "-- the item (ns.BracketOf reads class, quality and level live). ns.DE_NEVER[itemID] = true",
+        "-- for weapons and armor flagged as never disenchantable.",
         "-- Generated from the ItemDisenchantLoot, ItemSparse and Item DB2s of build",
         "-- 1.60.1.70938 by scripts/gen-disenchant.py; don't edit.",
         "-- Items listed: %d" % count,
@@ -86,10 +92,15 @@ def main(d):
         "        ns.DE_ITEM_COUNT = ns.DE_ITEM_COUNT + 1",
         "    end",
         "end",
+        "",
+        "ns.DE_NEVER = {}",
+        'for id in ("%s"):gmatch("%%d+") do' % ",".join(map(str, never)),
+        "    ns.DE_NEVER[tonumber(id)] = true",
+        "end",
     ]
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
-    print("items:", count, "no bracket:", len(unbracketed), unbracketed[:10])
+    print("items:", count, "never:", len(never), "no bracket:", len(unbracketed), unbracketed[:10])
     for bid in sorted(lists):
         c, q, lo, hi = brackets[bid]
         print("  bracket %d class %d quality %d %d-%d: %d" % (bid, c, q, lo, hi, len(lists[bid])))

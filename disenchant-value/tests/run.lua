@@ -74,6 +74,43 @@ test("DE_ITEMS gives the bracket", function()
     assert(b.minLevel <= 60 and 60 <= b.maxLevel)
 end)
 
+test("brackets come from the client's live item info, the data only until it loads", function()
+    local saved = C_Item
+    local info = {
+        [9765] = { 4, 2, 15 },     -- Cadet Vest of the Wolf: not in ItemSparse, green armour, level 15
+        [206382] = { 4, 2, 10 },   -- Tempest Icon: in ItemSparse, flagged not disenchantable
+        [700001] = { 4, 1, 15 },   -- white
+        [700002] = { 4, 2, 3 },    -- below item level 5
+        [700003] = { 15, 2, 15 },  -- not a weapon or armour
+        [9758] = { 4, 2, 12 },     -- Cadet Belt: white in ItemSparse, green live
+        [12633] = { 4, 2, 30 },    -- Whitesoul Helm: rare level 60 in the data, live says otherwise
+    }
+    C_Item = {
+        GetItemInfoInstant = function(id) local i = info[id]; if i then return id, nil, nil, nil, nil, i[1] end end,
+        GetItemInfo = function(id) local i = info[id]; if i then return "x", "link", i[2], i[3] end end,
+    }
+    eq(ns.DE_ITEMS[9765], nil, "vest in data")
+    local b = ns.DE_BRACKETS[ns.BracketOf(9765)]
+    assert(b, "vest has no bracket")
+    eq(b.class, 4); eq(b.quality, 2); assert(b.minLevel <= 15 and 15 <= b.maxLevel)
+    eq(ns.BracketOf(206382), nil, "flagged item")
+    eq(ns.BracketOf(700001), nil, "white")
+    eq(ns.BracketOf(700002), nil, "level 3")
+    eq(ns.BracketOf(700003), nil, "class 15")
+    eq(ns.DE_BRACKETS[ns.BracketOf(9758)].quality, 2, "live green beats the data's white")
+    local h = ns.DE_BRACKETS[ns.BracketOf(12633)]
+    eq(h.quality, 2, "live beats the data"); assert(h.minLevel <= 30 and 30 <= h.maxLevel)
+    -- Not loaded yet: the data's bracket, nil when unlisted; live once the client has it.
+    info[12633] = nil
+    eq(ns.BracketOf(12633), ns.DE_ITEMS[12633], "unloaded uses the data")
+    eq(ns.BracketOf(700004), nil, "unloaded and unlisted")
+    info[700004] = { 2, 3, 40 }
+    local w = ns.DE_BRACKETS[ns.BracketOf(700004)]
+    assert(w, "loaded later")
+    eq(w.class, 2); eq(w.quality, 3)
+    C_Item = saved
+end)
+
 test("classic expected value", function()
     local rows = ns.ODDS[4][2][5]  -- armor green 5: dust .8 1-2, essence .2 1-2
     local o, src = ns.Outcomes(4, nil, 10)
