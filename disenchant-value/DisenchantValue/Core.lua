@@ -12,6 +12,7 @@ ns.DEFAULTS = {
     learnMinExact = 0,       -- a typed value the slider can't show (0 = none); wins over learnMin
     learnMin = 10,           -- your own disenchants replace Classic odds from this many
     compareWith = "value",   -- ns.COMPARE_CHOICES: what the disenchant value is weighed against
+    deSort = "profit",       -- auction house Disenchant tab order: "profit" or "roi"
     deShowAll = false,       -- auction house Disenchant tab: also list what your skill can't disenchant
 }
 

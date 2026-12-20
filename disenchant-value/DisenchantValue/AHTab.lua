@@ -53,12 +53,13 @@ local function buildRows()
         end
         return v[1], v[2]
     end
-    return ns.ProfitRows(keys or {}, costOf, valueOf, ns.EnchantingRank(), ns.settings.deShowAll)
+    return ns.ProfitRows(keys or {}, costOf, valueOf, ns.EnchantingRank(), ns.settings.deShowAll,
+        ns.settings.deSort)
 end
 
 -- The page ----------------------------------------------------------------------------
 
-local search, redraw, requestRedraw -- defined below
+local search, redraw, requestRedraw, sortHeading -- defined below
 
 local function updateBuy()
     local best = auctions and ns.CheapestProfitable(auctions)
@@ -218,14 +219,23 @@ local function text(row, key, font, point, x, width, justify)
     return fs
 end
 
+local ROI_W = 50
+
+-- "+45%" in the gain colour; "" when the buyout is free.
+local function roiText(roi)
+    if not roi or roi == math.huge then return "" end
+    return "|cff40ff40+" .. math.floor(roi * 100 + 0.5) .. "%|r"
+end
+
 local function initRow(row, data)
     if not row.name then
         row.icon = row:CreateTexture(nil, "ARTWORK")
         row.icon:SetSize(ROW_H - 4, ROW_H - 4)
         row.icon:SetPoint("LEFT", 4, 0)
-        text(row, "profit", "GameFontHighlightSmall", "RIGHT", -4, 110)
-        text(row, "value", "GameFontHighlightSmall", "RIGHT", -120, 110)
-        text(row, "cost", "GameFontHighlightSmall", "RIGHT", -236, 110)
+        text(row, "roi", "GameFontHighlightSmall", "RIGHT", -4, ROI_W)
+        text(row, "profit", "GameFontHighlightSmall", "RIGHT", -4 - ROI_W - 6, 110)
+        text(row, "value", "GameFontHighlightSmall", "RIGHT", -120 - ROI_W - 6, 110)
+        text(row, "cost", "GameFontHighlightSmall", "RIGHT", -236 - ROI_W - 6, 110)
         row.name = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
         row.name:SetPoint("RIGHT", row.cost, "LEFT", -6, 0)
@@ -254,6 +264,7 @@ local function initRow(row, data)
     row.cost:SetText(ns.MoneyText(data.cost))
     row.value:SetText(ns.MoneyText(data.value) .. (data.partial and "+" or ""))
     row.profit:SetText(ns.GainText(data.profit))
+    row.roi:SetText(roiText(data.roi))
     row.selectedTex:SetShown(selected ~= nil and selected.key == data.key)
 end
 
@@ -296,6 +307,39 @@ local function heading(parent, label, point, x, y)
     fs:SetPoint(point, x, y)
     fs:SetText(label)
     return fs
+end
+
+-- The Profit and ROI headings: click one to sort by it. The one sorted by is white.
+local sortHeadings = {}
+
+local function updateSortHeadings()
+    for key, b in pairs(sortHeadings) do
+        local c = (ns.settings.deSort or "profit") == key and HIGHLIGHT_FONT_COLOR or NORMAL_FONT_COLOR
+        b.label:SetTextColor(c.r, c.g, c.b)
+    end
+end
+
+function sortHeading(key, label, x, explain)
+    local b = CreateFrame("Button", nil, page)
+    b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    b.label:SetText(label)
+    b.label:SetPoint("TOPRIGHT")
+    b:SetSize((tonumber(b.label:GetStringWidth()) or 40) + 4, 14)
+    b:SetPoint("TOPRIGHT", x, -34) -- where the other headings sit
+    b:SetScript("OnClick", function()
+        ns.settings.deSort = key
+        updateSortHeadings()
+        redraw()
+    end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Sort by " .. label)
+        GameTooltip:AddLine(explain, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    sortHeadings[key] = b
+    updateSortHeadings()
 end
 
 local function showPage()
@@ -395,10 +439,13 @@ local function build()
     listArea:SetPoint("TOPLEFT", 4, -50)
     listArea:SetPoint("TOPRIGHT", -4, -50)
     listArea:SetPoint("BOTTOM", auctionArea, "TOP", 0, 22)
+    local shift = ROI_W + 6
     heading(page, "Item", "TOPLEFT", 64, -34)
-    heading(page, "Cheapest buyout", "TOPRIGHT", -4 - 22 - 236, -34)
-    heading(page, "Disenchant value", "TOPRIGHT", -4 - 22 - 120, -34)
-    heading(page, "Profit", "TOPRIGHT", -4 - 22 - 4, -34)
+    heading(page, "Cheapest buyout", "TOPRIGHT", -4 - 22 - 236 - shift, -34)
+    heading(page, "Disenchant value", "TOPRIGHT", -4 - 22 - 120 - shift, -34)
+    sortHeading("profit", "Profit", -4 - 22 - 4 - shift, "Most profit first.")
+    sortHeading("roi", "ROI", -4 - 22 - 4,
+        "Best return on what you pay first: profit as a share of the cheapest buyout.")
     listBox = ns.ScrollList(listArea, { extent = ROW_H, init = initRow })
     emptyText = listArea:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     emptyText:SetPoint("CENTER")

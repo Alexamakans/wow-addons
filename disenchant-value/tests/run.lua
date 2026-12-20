@@ -238,6 +238,23 @@ test("profit: rows by profit, suffixed keys kept apart", function()
     ns.DE_ITEMS[900001] = nil
 end)
 
+test("profit: ROI order puts the best return per copper first", function()
+    ns.DE_ITEMS[900001], ns.DE_ITEMS[900002] = 4, 4
+    -- 900001 costs 1000 and gives 1500: profit 500, ROI 0.5. 900002 costs 100: profit 200, ROI 2.
+    local costs = { ["900001"] = 1000, ["900002"] = 100 }
+    local values = { ["900001"] = 1500, ["900002"] = 300 }
+    local function costOf(k) return costs[k] end
+    local current
+    local function valueOf() return values[current], false end
+    local function cost(k) current = k; return costOf(k) end
+    local keys = { "900001", "900002" }
+    eq(keysOf(ns.ProfitRows(keys, cost, valueOf, 300, false)), "900001,900002")
+    local rows = ns.ProfitRows(keys, cost, valueOf, 300, false, "roi")
+    eq(keysOf(rows), "900002,900001")
+    eq(rows[1].roi, 2); eq(rows[2].roi, 0.5)
+    ns.DE_ITEMS[900001], ns.DE_ITEMS[900002] = nil, nil
+end)
+
 test("profit: unknown value dropped, partial carried", function()
     ns.DE_ITEMS[900001] = 4
     local function costOf() return 10 end

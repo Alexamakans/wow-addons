@@ -15,11 +15,17 @@ local function byProfit(a, b)
     return a.key < b.key
 end
 
--- Rows { key, itemID, bracket, cost, value, partial, profit } for the price keys worth
--- disenchanting, most profit first. costOf(key) and valueOf(bracketID) give copper or
--- nil (valueOf also whether the value is partial). Without showAll, only brackets
--- rank can disenchant are listed.
-function ns.ProfitRows(keys, costOf, valueOf, rank, showAll)
+local function byROI(a, b)
+    if a.roi ~= b.roi then return a.roi > b.roi end
+    return byProfit(a, b)
+end
+
+-- Rows { key, itemID, bracket, cost, value, partial, profit, roi } for the price keys worth
+-- disenchanting, most profit first, or with sortBy "roi" the best return on the buyout
+-- (roi = profit / cost) first. costOf(key) and valueOf(bracketID) give copper or nil
+-- (valueOf also whether the value is partial). Without showAll, only brackets rank can
+-- disenchant are listed.
+function ns.ProfitRows(keys, costOf, valueOf, rank, showAll, sortBy)
     local rows = {}
     for _, key in ipairs(keys) do
         local itemID = tonumber(key:match("^%d+"))
@@ -30,11 +36,12 @@ function ns.ProfitRows(keys, costOf, valueOf, rank, showAll)
             if cost then value, partial = valueOf(bracket) end
             if value and value - cost > 0 then
                 rows[#rows + 1] = { key = key, itemID = itemID, bracket = bracket, cost = cost,
-                    value = value, partial = partial and true or false, profit = value - cost }
+                    value = value, partial = partial and true or false, profit = value - cost,
+                    roi = cost > 0 and (value - cost) / cost or math.huge }
             end
         end
     end
-    table.sort(rows, byProfit)
+    table.sort(rows, sortBy == "roi" and byROI or byProfit)
     return rows
 end
 

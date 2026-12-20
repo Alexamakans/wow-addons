@@ -35,6 +35,8 @@ the difference.
 
 - Only items your Enchanting skill can disenchant are listed. Tick Show
   all to see everything (to buy for another character, say).
+- Click the Profit or ROI heading to sort by it. ROI is the profit as a
+  share of the price: +50% means you get back what you paid and half again.
 - Click an item to see its auctions right now, with the profit of each.
 - Buy cheapest buys the cheapest auction that makes a profit, one per
   click. When an item has none left, it moves on to the next item, so you
