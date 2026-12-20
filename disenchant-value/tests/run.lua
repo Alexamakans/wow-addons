@@ -306,6 +306,30 @@ test("profit: worst and best orders, unknown last", function()
     ns.DE_ITEMS[900001], ns.DE_ITEMS[900002], ns.DE_ITEMS[900003] = nil, nil, nil
 end)
 
+test("refresh queue: materials once, then items once with all their keys", function()
+    local rows = {
+        { key = "900001", itemID = 900001, bracket = 4 },
+        { key = "900001:7", itemID = 900001, bracket = 4 },
+        { key = "900002", itemID = 900002, bracket = 5 },
+    }
+    local outcomes = { [4] = { { itemID = 10940 }, { itemID = 10938 } }, [5] = { { itemID = 10940 }, { itemID = 10978 } } }
+    local asked = 0
+    local q = ns.RefreshQueue(rows, function(b) asked = asked + 1; return outcomes[b] end)
+    eq(asked, 2, "each bracket once")
+    local got = {}
+    for _, e in ipairs(q) do got[#got + 1] = e.kind .. e.itemID end
+    eq(table.concat(got, ","), "mat10940,mat10938,mat10978,item900001,item900002")
+    eq(table.concat(q[4].keys, ","), "900001,900001:7")
+    eq(#ns.RefreshQueue({}, function() return {} end), 0)
+end)
+
+test("live field: low, median or high for the sell source", function()
+    local s = { l = 10, m = 20, h = 30 }
+    eq(ns.LiveField(s, "curLow"), 10); eq(ns.LiveField(s, "weekLow"), 10)
+    eq(ns.LiveField(s, "weekMed"), 20); eq(ns.LiveField(s, "curHigh"), 30)
+    eq(ns.LiveField(s, "vendor"), nil); eq(ns.LiveField(nil, "curLow"), nil)
+end)
+
 test("profit: unknown value dropped, partial carried", function()
     ns.DE_ITEMS[900001] = 4
     local function costOf() return 10 end

@@ -122,6 +122,10 @@ function API.Install()
 
         KeyFromLink = function(link) return ns.Key.FromLink(link) end,
 
+        -- { l, m, h, q } of a list of { unit, qty } auction levels, computed the way a
+        -- scan's prices are (quantity-weighted median and 75th percentile), or nil.
+        Summarize = function(levels) return ns.Stats.Summarize(levels) end,
+
         OnChange = function(fn) listeners[#listeners + 1] = fn end,
 
         ShoppingSource = shoppingSource,

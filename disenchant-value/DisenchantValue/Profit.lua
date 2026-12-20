@@ -113,3 +113,39 @@ function ns.AfterSearch(rows, key, auctions, complete)
     local nextRow = listed and ns.NextRow(rows, key) or (not listed and rows[1]) or nil
     if nextRow and nextRow.key ~= key then return nextRow end
 end
+
+-- What the Refresh button searches, in order: first every material the rows' brackets can
+-- give (so values are fresh before costs), then every item, each once. outcomesOf(bracket)
+-- gives ns.Outcomes rows. { kind = "mat" | "item", itemID, keys (items: the rows' keys) }.
+function ns.RefreshQueue(rows, outcomesOf)
+    local mats, items, seenMat, seenItem, brackets = {}, {}, {}, {}, {}
+    for _, r in ipairs(rows) do
+        if not brackets[r.bracket] then
+            brackets[r.bracket] = true
+            for _, o in ipairs(outcomesOf(r.bracket) or {}) do
+                if not seenMat[o.itemID] then
+                    seenMat[o.itemID] = true
+                    mats[#mats + 1] = { kind = "mat", itemID = o.itemID }
+                end
+            end
+        end
+        local item = seenItem[r.itemID]
+        if not item then
+            item = { kind = "item", itemID = r.itemID, keys = {} }
+            seenItem[r.itemID] = item
+            items[#items + 1] = item
+        end
+        item.keys[#item.keys + 1] = r.key
+    end
+    for _, it in ipairs(items) do mats[#mats + 1] = it end
+    return mats
+end
+
+local LIVE_FIELD = { curLow = "l", weekLow = "l", curMed = "m", weekMed = "m", curHigh = "h", weekHigh = "h" }
+
+-- A refreshed material's price for a sell source field: its low, median or high right
+-- now ({ l, m, h } from AuctionValueAPI.Summarize), whichever the field asks for.
+function ns.LiveField(summary, field)
+    local k = LIVE_FIELD[field]
+    return k and summary and summary[k] or nil
+end

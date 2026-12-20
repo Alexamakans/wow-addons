@@ -9,6 +9,7 @@ version from the first one.
 - **DisenchantValue**: the auction house's Disenchant tab now looks like part of the auction house instead of a dark panel laid over it: the window's own background, auction house lists with striped rows and column headings, the window title reads Disenchant, and Show all and Buy cheapest sit on the bottom row beside your money.
 - **DisenchantValue**: green weapons of item level 21 to 30 were valued as if they disenchanted into Lesser or Greater Astral Essence; they give Greater Magic Essence. Green weapons from item level 51 also had slightly wrong dust and shard chances. Your own recorded disenchants were not affected.
 - **DisenchantValue**: shows the worst and best a single disenchant can turn out: a **Profit worst / best** line in the tooltip (just **Worst / best** values when nothing is compared), and **Worst** and **Best** columns in the auction house's Disenchant tab. Click either heading to sort by it: Worst puts the safest buys first.
+- **DisenchantValue**: a **Refresh** button in the auction house's Disenchant tab. It searches every listed item and every material they disenchant into, one at a time, so costs, values and profits are from right now instead of your last scan. Click **Stop** to stop. Refreshed material prices also show in tooltips until your next scan.
 
 ## Version 21 (2026-12-20)
 

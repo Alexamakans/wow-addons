@@ -47,7 +47,11 @@ richest disenchant it can give.
   click. When an item has none left, it moves on to the next item, so you
   can keep clicking. Purchases arrive by mail.
 - Prices in the list are from the last scan, so they can be out of date
-  until you click an item. Scan again with AuctionValue's Scan button.
+  until you click an item. Scan again with AuctionValue's Scan button, or
+  click Refresh: it searches every listed item and every material they
+  disenchant into, one at a time, so the list's costs and values are from
+  right now. Click it again (Stop) to stop. Refreshed material prices are
+  used in tooltips too, until your next scan.
 
 OPTIONS
 

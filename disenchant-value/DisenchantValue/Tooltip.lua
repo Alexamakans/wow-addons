@@ -24,9 +24,7 @@ local function amount(o, source)
     return lo == hi and tostring(lo) or (lo .. "-" .. hi)
 end
 
-local function priceOf(itemID)
-    return (ns.Price.Sell(itemID, ns.settings))
-end
+local function priceOf(itemID) return ns.MatPrice(itemID) end
 
 -- What one of the item is worth under the "Compare with" option, or nil.
 local function itemPrice(link, itemID)

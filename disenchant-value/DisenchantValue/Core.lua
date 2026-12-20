@@ -34,6 +34,19 @@ ns.OnLoaded(function()
     DisenchantValueDB.learned = DisenchantValueDB.learned or {}
 end)
 
+-- Material prices from the Disenchant tab's Refresh: itemID -> { l, m, h, q } of its
+-- auctions then. They beat the scan's prices until the next scan.
+ns.liveMats = {}
+
+-- What one of a material sells for under the sell options: from a refresh when there is
+-- one (its low, median or high now, for the chosen source's kind), else the scan's.
+function ns.MatPrice(itemID)
+    local live, s = ns.liveMats[itemID], ns.settings
+    if not live then return (ns.Price.Sell(itemID, s)) end
+    return (ns.Price.PickSell(s.sellSource, s.vendorWhenHigher, s.ahCut, ns.Price.VendorSell(itemID),
+        function(field) return ns.LiveField(live, field) end))
+end
+
 -- The slider's value for a typed number: rounded to tens, 10 to 1000.
 function ns.SliderLearnMin(n)
     return math.max(10, math.min(1000, math.floor(n / 10 + 0.5) * 10))
