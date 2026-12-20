@@ -4,7 +4,7 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
-## Unreleased
+## Version 22 (2026-12-20)
 
 - **DisenchantValue**: the auction house's Disenchant tab now looks like part of the auction house instead of a dark panel laid over it: the window's own background, auction house lists with striped rows and column headings, the window title reads Disenchant, and Show all and Buy cheapest sit on the bottom row beside your money.
 - **DisenchantValue**: green weapons of item level 21 to 30 were valued as if they disenchanted into Lesser or Greater Astral Essence; they give Greater Magic Essence. Green weapons from item level 51 also had slightly wrong dust and shard chances. Your own recorded disenchants were not affected.
