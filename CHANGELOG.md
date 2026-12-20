@@ -4,6 +4,10 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
+## Unreleased
+
+- **DisenchantValue**: the auction house's Disenchant tab now looks like part of the auction house instead of a dark panel laid over it: the window's own background, auction house lists with striped rows and column headings, the window title reads Disenchant, and Show all and Buy cheapest sit on the bottom row beside your money.
+
 ## Version 21 (2026-12-20)
 
 - **DisenchantValue**: many items had no disenchant lines in their tooltip and never showed in the Disenchant tab, such as Cadet Vest of the Wolf, because the game files the addon was built from leave them out. What an item disenchants into is now worked out from the item itself in game.

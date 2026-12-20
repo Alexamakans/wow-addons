@@ -3,14 +3,15 @@
 -- button that buys the cheapest profitable one per click.
 --
 -- Blizzard's auction house state is never written: no SetDisplayMode, no changes to
--- AuctionHouseFrame's Tabs, numTabs or selectedTab. The tab's page is our own frame
--- laid over Blizzard's, and the tab looks are drawn per tab button.
+-- AuctionHouseFrame's Tabs, numTabs or selectedTab. The tab's page is our own frame in
+-- the window, built from the auction house's own textures; Blizzard's pages stay shown
+-- under it at alpha 0, and the tab looks are drawn per tab button.
 local _, ns = ...
 
 local AHTab = {}
 ns.AHTab = AHTab
 
-local ROW_H, AUCTION_H = 22, 20
+local ROW_H, AUCTION_H = 20, 20
 local SEARCH_TIMEOUT, BUY_TIMEOUT = 5, 5
 local TIME_LEFT = { [0] = "Short", [1] = "Medium", [2] = "Long", [3] = "Very long" }
 
@@ -60,7 +61,7 @@ end
 
 -- The page ----------------------------------------------------------------------------
 
-local search, redraw, requestRedraw, sortHeading -- defined below
+local search, redraw, requestRedraw, selectRow -- defined below
 
 local function updateBuy()
     local best = auctions and ns.CheapestProfitable(auctions)
@@ -75,6 +76,7 @@ end
 
 local function drawAuctions()
     local list = auctions or {}
+    for i, a in ipairs(list) do a.index = i end
     auctionBox:SetDataProvider(CreateDataProvider(list), ScrollBoxConstants.RetainScrollPosition)
     local name = selected and (ns.ItemName(selected.itemID) or ("item " .. selected.itemID))
     auctionsTitle:SetText(name and ("Auctions of " .. name .. " right now") or "Auctions right now")
@@ -93,6 +95,7 @@ end
 function redraw()
     if not (page and page:IsShown()) then return end
     rows = buildRows()
+    for i, r in ipairs(rows) do r.index = i end
     listBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
     local scan = api().LastScan(neutral)
     if not scan then
@@ -155,7 +158,7 @@ function search(row)
     drawAuctions()
 end
 
-local function selectRow(row)
+function selectRow(row)
     selected = row and { key = row.key, itemID = row.itemID, bracket = row.bracket, value = row.value } or nil
     auctions = nil
     if selected then search(selected) end
@@ -209,18 +212,64 @@ local function buy()
 end
 
 -- Rows --------------------------------------------------------------------------------
+-- Styled like Blizzard's auction lists (Blizzard_AuctionHouseItemList.xml): alternating
+-- row stripes, its highlight and selection atlases, the small item icon border.
 
-local function text(row, key, font, point, x, width, justify)
-    local fs = row:CreateFontString(nil, "OVERLAY", font)
-    fs:SetPoint(point, x, 0)
-    if width then fs:SetWidth(width) end
-    fs:SetJustifyH(justify or "RIGHT")
-    fs:SetWordWrap(false)
-    row[key] = fs
-    return fs
+-- Columns, from the right edge of a list. The item name takes what is left.
+local LIST_COLUMNS = {
+    { key = "roi", label = "ROI", width = 60, sort = "roi",
+      explain = "Best return on what you pay first: profit as a share of the cheapest buyout." },
+    { key = "profit", label = "Profit", width = 120, sort = "profit", explain = "Most profit first." },
+    { key = "value", label = "Disenchant value", width = 130 },
+    { key = "cost", label = "Cheapest buyout", width = 130 },
+}
+local AUCTION_COLUMNS = {
+    { key = "profit", label = "Profit", width = 120 },
+    { key = "timeLeft", label = "Time left", width = 90 },
+    { key = "price", label = "Buyout", width = 150 },
+}
+
+-- Where each column's right edge sits, counted from the list's right edge.
+local function placeColumns(columns)
+    local right = 0
+    for _, c in ipairs(columns) do
+        c.right = right
+        right = right + c.width
+    end
+    return right
+end
+local LIST_RIGHT, AUCTION_RIGHT = placeColumns(LIST_COLUMNS), placeColumns(AUCTION_COLUMNS)
+
+local function stripe(row, index)
+    row.stripe:SetAtlas(index % 2 == 0 and "auctionhouse-rowstripe-1" or "auctionhouse-rowstripe-2")
 end
 
-local ROI_W = 50
+-- The parts every row has: stripe, highlight, cells (right aligned in their columns),
+-- the name filling the rest, and a tooltip.
+local function rowBase(row, columns, nameLeft, nameRight, tooltip)
+    row.stripe = row:CreateTexture(nil, "BACKGROUND")
+    row.stripe:SetAllPoints()
+    row:SetHighlightAtlas("auctionhouse-ui-row-highlight", "ADD")
+    for _, c in ipairs(columns) do
+        local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        fs:SetPoint("RIGHT", -(c.right + 6), 0)
+        fs:SetWidth(c.width - 12)
+        fs:SetJustifyH("RIGHT")
+        fs:SetWordWrap(false)
+        row[c.key] = fs
+    end
+    row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    row.name:SetPoint("LEFT", nameLeft, 0)
+    row.name:SetPoint("RIGHT", -(nameRight + 6), 0)
+    row.name:SetJustifyH("LEFT")
+    row.name:SetWordWrap(false)
+    row:SetScript("OnEnter", function(self)
+        if not self.data then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if tooltip(self.data) then GameTooltip:Show() else GameTooltip:Hide() end
+    end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
 
 -- "+45%" in the gain colour; "" when the buyout is free.
 local function roiText(roi)
@@ -233,29 +282,22 @@ local function initRow(row, data)
         row.icon = row:CreateTexture(nil, "ARTWORK")
         row.icon:SetSize(ROW_H - 4, ROW_H - 4)
         row.icon:SetPoint("LEFT", 4, 0)
-        text(row, "roi", "GameFontHighlightSmall", "RIGHT", -4, ROI_W)
-        text(row, "profit", "GameFontHighlightSmall", "RIGHT", -4 - ROI_W - 6, 110)
-        text(row, "value", "GameFontHighlightSmall", "RIGHT", -120 - ROI_W - 6, 110)
-        text(row, "cost", "GameFontHighlightSmall", "RIGHT", -236 - ROI_W - 6, 110)
-        row.name = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
-        row.name:SetPoint("RIGHT", row.cost, "LEFT", -6, 0)
-        row.name:SetJustifyH("LEFT")
-        row.name:SetWordWrap(false)
-        row.selectedTex = row:CreateTexture(nil, "BACKGROUND")
-        row.selectedTex:SetAllPoints()
-        row.selectedTex:SetColorTexture(1, 0.82, 0, 0.15)
-        row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-        row:SetScript("OnEnter", function(self)
-            if not self.data then return end
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetItemByID(self.data.itemID)
-            GameTooltip:Show()
+        row.iconBorder = row:CreateTexture(nil, "OVERLAY")
+        row.iconBorder:SetAtlas("auctionhouse-itemicon-small-border")
+        row.iconBorder:SetPoint("TOPLEFT", row.icon, -1, 1)
+        row.iconBorder:SetPoint("BOTTOMRIGHT", row.icon, 1, -1)
+        rowBase(row, LIST_COLUMNS, ROW_H + 6, LIST_RIGHT, function(d)
+            GameTooltip:SetItemByID(d.itemID)
+            return true
         end)
-        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        row.selectedTex = row:CreateTexture(nil, "OVERLAY")
+        row.selectedTex:SetAllPoints()
+        row.selectedTex:SetAtlas("auctionhouse-ui-row-select")
+        row.selectedTex:SetBlendMode("ADD")
         row:SetScript("OnClick", function(self) if self.data then selectRow(self.data) end end)
     end
     row.data = data
+    stripe(row, data.index)
     row.icon:SetTexture(C_Item.GetItemIconByID and C_Item.GetItemIconByID(data.itemID))
     local name = ns.ItemName(data.itemID, requestRedraw) or ("item " .. data.itemID)
     row.name:SetText(name)
@@ -271,24 +313,14 @@ end
 
 local function initAuction(row, data)
     if not row.price then
-        text(row, "profit", "GameFontHighlightSmall", "RIGHT", -4, 110)
-        text(row, "timeLeft", "GameFontHighlightSmall", "RIGHT", -120, 80)
-        text(row, "price", "GameFontHighlightSmall", "RIGHT", -236, 110)
-        row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        row.name:SetPoint("LEFT", 8, 0)
-        row.name:SetPoint("RIGHT", row.price, "LEFT", -6, 0)
-        row.name:SetJustifyH("LEFT")
-        row.name:SetWordWrap(false)
-        row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-        row:SetScript("OnEnter", function(self)
-            if not (self.data and self.data.link) then return end
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetHyperlink(self.data.link)
-            GameTooltip:Show()
+        rowBase(row, AUCTION_COLUMNS, 8, AUCTION_RIGHT, function(d)
+            if not d.link then return false end
+            GameTooltip:SetHyperlink(d.link)
+            return true
         end)
-        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end
     row.data = data
+    stripe(row, data.index)
     local price = ns.MoneyText(data.buyout)
     if data.quantity > 1 then price = price .. "  (" .. data.quantity .. ")" end
     row.price:SetText(price)
@@ -302,45 +334,107 @@ end
 -- Tab and page ------------------------------------------------------------------------
 
 local BLIZZARD_TABS = { "BuyTab", "SellTab", "AuctionsTab" }
+local TITLE = "Disenchant"
 
-local function heading(parent, label, point, x, y)
-    local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    fs:SetPoint(point, x, y)
-    fs:SetText(label)
-    return fs
+-- A list like Blizzard's (AuctionHouseItemListTemplate): an inset with an auction house
+-- background, a row of column headers, the scrolling rows below them.
+local function listArea(parent, atlas, columns, rightWidth, firstLabel, init)
+    local area = CreateFrame("Frame", nil, parent, "InsetFrameTemplate")
+    local bg = area:CreateTexture(nil, "BACKGROUND", nil, 1)
+    bg:SetAtlas(atlas)
+    bg:SetPoint("TOPLEFT", 3, -22)
+    bg:SetPoint("BOTTOMRIGHT", -3, 3)
+    local header = CreateFrame("Frame", nil, area)
+    header:SetPoint("TOPLEFT", 4, -1)
+    header:SetPoint("TOPRIGHT", -26, -1)
+    header:SetHeight(19)
+    area.headers = {}
+    local function column(label, width)
+        local b = CreateFrame("Button", nil, header, "ColumnDisplayButtonShortTemplate")
+        b:SetText(label)
+        b:SetHeight(19)
+        if width then b:SetWidth(width + 2) end -- Blizzard's headers overlap by 2
+        b:SetEnabled(false)
+        return b
+    end
+    local first = column(firstLabel)
+    first:SetPoint("TOPLEFT")
+    first:SetPoint("TOPRIGHT", -rightWidth + 2, 0)
+    for _, c in ipairs(columns) do
+        local b = column(c.label, c.width)
+        b:SetPoint("TOPRIGHT", -c.right, 0)
+        area.headers[c.key] = b
+    end
+    local box = ns.ScrollList(area, { extent = columns == LIST_COLUMNS and ROW_H or AUCTION_H, init = init,
+        left = 4, top = 26, right = 26, bottom = 3, gap = 9 })
+    return area, box
 end
 
--- The Profit and ROI headings: click one to sort by it. The one sorted by is white.
-local sortHeadings = {}
-
+-- The Profit and ROI headings: click one to sort by it. The sorted one has the arrow.
 local function updateSortHeadings()
-    for key, b in pairs(sortHeadings) do
-        local c = (ns.settings.deSort or "profit") == key and HIGHLIGHT_FONT_COLOR or NORMAL_FONT_COLOR
-        b.label:SetTextColor(c.r, c.g, c.b)
+    for _, c in ipairs(LIST_COLUMNS) do
+        local b = c.sort and c.button
+        if b then b.Arrow:SetShown((ns.settings.deSort or "profit") == c.sort) end
     end
 end
 
-function sortHeading(key, label, x, explain)
-    local b = CreateFrame("Button", nil, page)
-    b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    b.label:SetText(label)
-    b.label:SetPoint("TOPRIGHT")
-    b:SetSize((tonumber(b.label:GetStringWidth()) or 40) + 4, 14)
-    b:SetPoint("TOPRIGHT", x, -34) -- where the other headings sit
+local function sortable(b, c)
+    c.button = b
+    b:SetEnabled(true)
+    b.Arrow = b:CreateTexture(nil, "OVERLAY")
+    b.Arrow:SetAtlas("auctionhouse-ui-sortarrow", true)
+    b.Arrow:SetPoint("LEFT", b.Text, "RIGHT", 3, 0)
+    b.Arrow:SetTexCoord(0, 1, 0, 1)
     b:SetScript("OnClick", function()
-        ns.settings.deSort = key
+        ns.settings.deSort = c.sort
         updateSortHeadings()
         redraw()
     end)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Sort by " .. label)
-        GameTooltip:AddLine(explain, 1, 1, 1, true)
+        GameTooltip:SetText("Sort by " .. c.label)
+        GameTooltip:AddLine(c.explain, 1, 1, 1, true)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    sortHeadings[key] = b
-    updateSortHeadings()
+end
+
+-- Blizzard's own pages stay shown underneath (hiding them would run their OnHide scripts
+-- as our addon); they are only made invisible, which runs no Blizzard code.
+local faded = {}  -- frame -> its alpha before
+local savedTitle = nil
+
+local function titleText()
+    local c = AuctionHouseFrame.TitleContainer
+    return c and c.TitleText
+end
+
+local function onPageShow()
+    for _, mode in pairs(AuctionHouseFrameDisplayMode or {}) do
+        if type(mode) == "table" then
+            for _, key in ipairs(mode) do
+                local f = type(key) == "string" and AuctionHouseFrame[key]
+                if type(f) == "table" and f.SetAlpha and faded[f] == nil then
+                    faded[f] = f:GetAlpha()
+                    f:SetAlpha(0)
+                end
+            end
+        end
+    end
+    local t = titleText()
+    if t then
+        savedTitle = t:GetText()
+        t:SetText(TITLE)
+    end
+end
+
+local function onPageHide()
+    for f, alpha in pairs(faded) do f:SetAlpha(alpha) end
+    wipe(faded)
+    local t = titleText()
+    -- Blizzard sets its own title when its tab changes; only undo ours.
+    if t and savedTitle and t:GetText() == TITLE then t:SetText(savedTitle) end
+    savedTitle = nil
 end
 
 local function showPage()
@@ -366,22 +460,22 @@ local function build()
     local a = api()
     if not (a and a.CurrentKeys) then return end
 
+    -- The page has no background of its own: the auction house window's shows through.
     page = CreateFrame("Frame", "DisenchantValueAHPage", AuctionHouseFrame)
-    page:SetPoint("TOPLEFT", 4, -26)
-    page:SetPoint("BOTTOMRIGHT", -4, 28)
-    -- Above the Sell page's item slot and Post button (frame level 350 in Blizzard's XML),
-    -- below Blizzard's dialogs and overlays (1000).
+    page:SetPoint("TOPLEFT", 2, -24)
+    page:SetPoint("BOTTOMRIGHT", -2, 2)
+    -- Above Blizzard's invisible pages, so they get no clicks: the Buy page's favourite
+    -- stars are strata HIGH, the Sell page's item slot and Post button frame level 350.
+    -- Blizzard's dialogs are strata DIALOG.
+    page:SetFrameStrata("HIGH")
     page:SetFrameLevel((tonumber(AuctionHouseFrame:GetFrameLevel()) or 1) + 500)
     page:EnableMouse(true)
     page:Hide()
-    local bg = page:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0.05, 0.05, 0.05, 1)
 
-    -- Bottom bar: Show all, the footer, Buy.
+    -- Bottom row, beside Blizzard's money frame: Show all, the footer, Buy.
     buyButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
     buyButton:SetSize(240, 22)
-    buyButton:SetPoint("BOTTOMRIGHT", -6, 4)
+    buyButton:SetPoint("BOTTOMRIGHT", -1, 1)
     buyButton:SetScript("OnClick", buy)
     buyButton:SetMotionScriptsWhileDisabled(true)
     buyButton:SetScript("OnEnter", function(self)
@@ -393,8 +487,8 @@ local function build()
     buyButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     showAllBox = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
-    showAllBox:SetSize(22, 22)
-    showAllBox:SetPoint("BOTTOMLEFT", 6, 4)
+    showAllBox:SetSize(24, 24)
+    showAllBox:SetPoint("BOTTOMLEFT", 172, 0) -- right of the money frame
     showAllBox.label = showAllBox:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     showAllBox.label:SetText("Show all")
     showAllBox.label:SetPoint("LEFT", showAllBox, "RIGHT", 2, 0)
@@ -412,52 +506,53 @@ local function build()
     showAllBox:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     footer = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    footer:SetPoint("LEFT", showAllBox, "RIGHT", 80, 0)
+    footer:SetPoint("LEFT", showAllBox, "RIGHT", 70, 0)
     footer:SetPoint("RIGHT", buyButton, "LEFT", -8, 0)
     footer:SetJustifyH("LEFT")
 
-    -- Live auctions, above the bottom bar.
-    local auctionArea = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
-    auctionArea:SetPoint("BOTTOMLEFT", 4, 32)
-    auctionArea:SetPoint("BOTTOMRIGHT", -4, 32)
-    auctionArea:SetHeight(170)
-    auctionsTitle = heading(page, "Auctions right now", "BOTTOMLEFT", 10, 32 + 170 + 4)
-    heading(page, "Buyout", "BOTTOMRIGHT", -4 - 22 - 236, 32 + 170 + 4)
-    heading(page, "Time left", "BOTTOMRIGHT", -4 - 22 - 120, 32 + 170 + 4)
-    heading(page, "Profit", "BOTTOMRIGHT", -4 - 22 - 4, 32 + 170 + 4)
-    auctionBox = ns.ScrollList(auctionArea, { extent = AUCTION_H, init = initAuction })
+    -- Live auctions, above the bottom row.
+    local auctionArea
+    auctionArea, auctionBox = listArea(page, "auctionhouse-background-auctions", AUCTION_COLUMNS,
+        AUCTION_RIGHT, "Item", initAuction)
+    auctionArea:SetPoint("BOTTOMLEFT", 3, 26)
+    auctionArea:SetPoint("BOTTOMRIGHT", -3, 26)
+    auctionArea:SetHeight(160)
     auctionText = auctionArea:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-    auctionText:SetPoint("CENTER")
+    auctionText:SetPoint("CENTER", 0, -10)
+    auctionsTitle = page:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    auctionsTitle:SetPoint("BOTTOMLEFT", auctionArea, "TOPLEFT", 6, 4)
+    auctionsTitle:SetPoint("BOTTOMRIGHT", auctionArea, "TOPRIGHT", -6, 4)
+    auctionsTitle:SetJustifyH("LEFT")
+    auctionsTitle:SetWordWrap(false)
 
-    -- The profit list, filling the rest.
-    local listArea = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
-    -- Below the window's portrait, which covers the page's top left corner.
+    -- The profit list, filling the rest. Its intro sits right of the window's portrait.
     local intro = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    intro:SetPoint("TOPLEFT", 64, -8)
-    intro:SetPoint("TOPRIGHT", -8, -8)
+    intro:SetPoint("TOPLEFT", 60, -8)
+    intro:SetPoint("TOPRIGHT", -10, -8)
     intro:SetJustifyH("LEFT")
     intro:SetText("Items on the auction house that are worth more disenchanted than their cheapest buyout, from your last scan. Click one to see its auctions now.")
-    listArea:SetPoint("TOPLEFT", 4, -50)
-    listArea:SetPoint("TOPRIGHT", -4, -50)
-    listArea:SetPoint("BOTTOM", auctionArea, "TOP", 0, 22)
-    local shift = ROI_W + 6
-    heading(page, "Item", "TOPLEFT", 64, -34)
-    heading(page, "Cheapest buyout", "TOPRIGHT", -4 - 22 - 236 - shift, -34)
-    heading(page, "Disenchant value", "TOPRIGHT", -4 - 22 - 120 - shift, -34)
-    sortHeading("profit", "Profit", -4 - 22 - 4 - shift, "Most profit first.")
-    sortHeading("roi", "ROI", -4 - 22 - 4,
-        "Best return on what you pay first: profit as a share of the cheapest buyout.")
-    listBox = ns.ScrollList(listArea, { extent = ROW_H, init = initRow })
-    emptyText = listArea:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-    emptyText:SetPoint("CENTER")
+    local list
+    list, listBox = listArea(page, "auctionhouse-background-index", LIST_COLUMNS, LIST_RIGHT, "Item", initRow)
+    list:SetPoint("TOPLEFT", 3, -36)
+    list:SetPoint("TOPRIGHT", -3, -36)
+    list:SetPoint("BOTTOM", auctionArea, "TOP", 0, 22)
+    for _, c in ipairs(LIST_COLUMNS) do
+        if c.sort then sortable(list.headers[c.key], c) end
+    end
+    updateSortHeadings()
+    emptyText = list:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+    emptyText:SetPoint("CENTER", 0, -10)
     emptyText:SetWidth(500)
+
+    page:SetScript("OnShow", onPageShow)
+    page:SetScript("OnHide", onPageHide)
 
     -- The tab template adds every tab to its parent's Tabs (parentArray), so the tab's
     -- parent is a frame of ours: AuctionHouseFrame.Tabs must stay Blizzard's own.
     local holder = CreateFrame("Frame", nil, AuctionHouseFrame)
     holder:SetAllPoints()
     tab = CreateFrame("Button", "DisenchantValueAHTab", holder, "AuctionHouseFrameTabTemplate")
-    tab:SetText("Disenchant")
+    tab:SetText(TITLE)
     -- Spaced like Blizzard's own tabs: the gap between Sell and Auctions, measured once
     -- they are laid out (3 in game on 2026-12-19, though the XML says -15).
     local function place()
