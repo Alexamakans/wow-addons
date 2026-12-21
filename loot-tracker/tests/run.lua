@@ -296,5 +296,19 @@ test("clock: rate per hour", function()
     eq(ns.Clock.Rate(500, 1800), 1000)
 end)
 
+test("bar: value is money plus what you got", function()
+    local B = load("Core", "Store", "Clock", "Bar").Bar
+    local sources = {
+        a = { loots = 2, copper = 100, items = { ["1"] = { n = 3, k = 2, g = 1 }, ["2"] = { n = 1, k = 1 } } },
+        b = { loots = 1, copper = 5, items = {} },
+    }
+    eq(B.Value(sources, function(k) return k == "1" and 10 or 1000 end), 100 + 10 + 5)
+end)
+
+test("bar: bag space colour", function()
+    local B = load("Core", "Store", "Clock", "Bar").Bar
+    eq(B.BagColor(0), "ff4040"); eq(B.BagColor(1), "ff9900"); eq(B.BagColor(5), "ff9900"); eq(B.BagColor(6), nil)
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

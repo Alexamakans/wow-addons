@@ -89,6 +89,7 @@ local function itemInfo(itemKey)
     if info.path then infoCache[itemKey] = info end
     return info
 end
+Window.ItemInfo = itemInfo -- the bar filters with it too
 
 -- A tree node's label, named as the AH names it (see AHTree.lua's labels).
 local function nodeName(id)

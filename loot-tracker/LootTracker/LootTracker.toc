@@ -16,5 +16,6 @@ ItemFilter.lua
 Source.lua
 Loot.lua
 Window.lua
+Bar.lua
 Options.lua
 Commands.lua

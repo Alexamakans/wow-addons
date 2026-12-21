@@ -186,6 +186,7 @@ local function record(isFromItem)
     addPending(key, items)
     current = { key = key, money = GetMoney() }
     if ns.Window then ns.Window:Refresh() end
+    if ns.Bar then ns.Bar:Refresh() end
 end
 
 ns.On("LOOT_OPENED", function(_, isFromItem)
@@ -215,7 +216,10 @@ ns.On("CHAT_MSG_LOOT", function(text)
             changed = true
         end
     end
-    if changed and ns.Window then ns.Window:Refresh() end
+    if changed then
+        if ns.Window then ns.Window:Refresh() end
+        if ns.Bar then ns.Bar:Refresh() end
+    end
 end)
 
 -- Money taken while the window is open (a group's split share arrives this way too).
@@ -229,6 +233,7 @@ ns.On("PLAYER_MONEY", function()
             store:AddCopper(ns.PlayerFullName(), current.key, gained)
         end
         if ns.Window then ns.Window:Refresh() end
+        if ns.Bar then ns.Bar:Refresh() end
     end
 end)
 
