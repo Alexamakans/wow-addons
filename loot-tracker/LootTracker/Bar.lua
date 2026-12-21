@@ -43,7 +43,7 @@ local frame, ticker
 local LABEL = "|cffffd100%s|r %s"
 
 local function create()
-    frame = ns.NewWindow({ title = "Gold per hour", width = 560, height = 62, strata = "MEDIUM", save = "bar" })
+    frame = ns.NewWindow({ title = "Gold per hour", width = 660, height = 62, strata = "MEDIUM", save = "bar" })
     frame.Inset:Hide()
     frame.Text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     frame.Text:SetPoint("LEFT", frame, "TOPLEFT", 14, -42)
@@ -60,6 +60,10 @@ local function create()
     frame.Pause = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     frame.Pause:SetSize(72, 22)
     frame.Pause:SetPoint("RIGHT", frame.Reset, "LEFT", -4, 0)
+    -- Never under the buttons: large amounts are cut short instead.
+    frame.Text:SetPoint("RIGHT", frame.Pause, "LEFT", -8, 0)
+    frame.Text:SetJustifyH("LEFT")
+    frame.Text:SetWordWrap(false)
     frame.Pause:SetScript("OnClick", function()
         local clock = ns.bar.clock
         if clock:Counting() then clock:Pause(GetTime()) else clock:Resume(GetTime()) end
