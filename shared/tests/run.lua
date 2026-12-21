@@ -583,6 +583,29 @@ test("options: setting types follow the defaults, callbacks fire", function()
     eq(settings.opened, "Demo")
 end)
 
+test("tag setting: resolves through ItemTagsAPI, falls back by name", function()
+    local ns, env = common("Demo", {})
+    local TS = ns.TagSetting
+    eq(TS.Available(), false); eq(TS.Resolve(0, "DE"), nil, "no ItemTags")
+    local tags = { { id = 1, name = "Vendor" }, { id = 5, name = "de" } }
+    env.ItemTagsAPI = {
+        Tags = function() return tags end,
+        FindTag = function(name)
+            for _, t in ipairs(tags) do if t.name:lower() == name:lower() then return t end end
+        end,
+        ItemTag = function(id) return id == 42 and tags[1] or nil end,
+    }
+    eq(TS.Available(), true)
+    eq(TS.Resolve(TS.AUTO, "DE"), 5, "automatic: the tag named DE")
+    eq(TS.Resolve(1, "DE"), 1, "chosen")
+    eq(TS.Resolve(9, "DE"), 5, "deleted choice falls back")
+    eq(TS.Resolve(TS.NONE, "DE"), nil, "none")
+    eq(TS.ItemTagID(42), 1); eq(TS.ItemTagID(43), nil)
+    local c = TS.Choices("Vendor")
+    eq(#c, 4); eq(c[1][1], 0); eq(c[1][2], 'Automatic (a tag named "Vendor")')
+    eq(c[2][1], 1); eq(c[2][2], "Vendor"); eq(c[4][1], -1); eq(c[4][2], "None")
+end)
+
 local function priceAH(t) return function(f) return t[f] end end
 
 test("price: PickSell", function()

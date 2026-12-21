@@ -316,6 +316,32 @@ test("a label in the tag's colour follows the cursor while tagging", function()
     eq(label:IsShown(), false, "hidden after stopping")
 end)
 
+-- ItemTagsAPI ----------------------------------------------------------------------
+
+test("API: tags are copies, found by name in any case", function()
+    _G.CreateFrame = nil
+    load({ "Common", "Core", "Tags", "API" }, nil)
+    local list = ItemTagsAPI.Tags()
+    eq(#list, 3); eq(list[1].name, "Crafting"); eq(list[2].id, 2)
+    list[1].name = "Changed"
+    eq(Tags:List()[1].name, "Crafting", "a copy")
+    eq(ItemTagsAPI.FindTag("vendor").name, "Vendor")
+    eq(ItemTagsAPI.FindTag("nope"), nil)
+end)
+
+test("API: an item's tag, and change callbacks", function()
+    _G.CreateFrame = nil
+    load({ "Common", "Core", "Tags", "API" }, nil)
+    local calls = 0
+    ItemTagsAPI.OnChange(function() calls = calls + 1 end)
+    eq(ItemTagsAPI.ItemTag(100), nil)
+    Tags:SetItemTag(100, 2)
+    eq(ItemTagsAPI.ItemTag(100).name, "Vendor")
+    eq(ItemTagsAPI.ItemTag(100).color, "FFFF2020")
+    Tags:Add("DE", "FF000000")
+    eq(calls, 2)
+end)
+
 -- Disenchant button ---------------------------------------------------------------
 
 local WEAPON, ARMOR, TRADE = 2, 4, 7

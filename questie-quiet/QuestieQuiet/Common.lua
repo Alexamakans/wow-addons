@@ -835,6 +835,46 @@ function MinimapButton.Checkbox(o)
             :format(ns.TITLE or ADDON, mmOpts.click), MinimapButton.Refresh)
 end
 
+-- Tag settings ------------------------------------------------------------------
+-- A setting naming one of ItemTags' tags (through its global ItemTagsAPI, so ItemTags
+-- isn't needed): AUTO means the tag with a given name, NONE no tag, anything else a tag
+-- ID. A chosen tag that was deleted falls back to AUTO.
+local TagSetting = { AUTO = 0, NONE = -1 }
+ns.TagSetting = TagSetting
+
+function TagSetting.Available()
+    return type(ItemTagsAPI) == "table" and type(ItemTagsAPI.FindTag) == "function"
+end
+
+-- The tag ID the setting value means, or nil.
+function TagSetting.Resolve(value, defaultName)
+    if value == TagSetting.NONE or not TagSetting.Available() then return nil end
+    if value ~= TagSetting.AUTO then
+        for _, t in ipairs(ItemTagsAPI.Tags()) do
+            if t.id == value then return t.id end
+        end
+    end
+    local t = ItemTagsAPI.FindTag(defaultName)
+    return t and t.id or nil
+end
+
+-- The item's tag ID, or nil.
+function TagSetting.ItemTagID(itemID)
+    if not TagSetting.Available() then return nil end
+    local t = ItemTagsAPI.ItemTag(itemID)
+    return t and t.id or nil
+end
+
+-- Choices for Options:Dropdown: automatic, every tag, then none.
+function TagSetting.Choices(defaultName)
+    local out = { { TagSetting.AUTO, ('Automatic (a tag named "%s")'):format(defaultName) } }
+    if TagSetting.Available() then
+        for _, t in ipairs(ItemTagsAPI.Tags()) do out[#out + 1] = { t.id, t.name } end
+    end
+    out[#out + 1] = { TagSetting.NONE, "None" }
+    return out
+end
+
 -- Money ------------------------------------------------------------------------
 
 -- Money as the game shows it: coin icons, thousands separated, rounded to whole
