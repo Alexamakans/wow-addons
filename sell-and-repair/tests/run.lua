@@ -19,7 +19,7 @@ local function load(...)
     return ns
 end
 
-local ns = load("Core", "Junk")
+local ns = load("Core", "Junk", "Sell")
 local Pick = ns.Junk.Pick
 
 local GREY, WHITE, GREEN = 0, 1, 2
@@ -65,6 +65,16 @@ test("equal values keep bag order", function()
     local list = Pick({ slot(1, 2, 100, GREY, 1, 5), slot(0, 3, 101, GREY, 1, 5), slot(1, 1, 102, GREY, 1, 5) },
         nil, tagOf, {})
     eq(list[1].itemID, 101); eq(list[2].itemID, 102); eq(list[3].itemID, 100)
+end)
+
+test("a slot is sold only while it still holds what was picked", function()
+    local still = ns.Sell.StillThere
+    local entry = { bag = 0, slot = 1, itemID = 100, count = 3 }
+    eq(still(entry, { itemID = 100, stackCount = 3, isLocked = false }), true)
+    eq(still(entry, nil), false, "emptied")
+    eq(still(entry, { itemID = 101, stackCount = 3, isLocked = false }), false, "another item")
+    eq(still(entry, { itemID = 100, stackCount = 2, isLocked = false }), false, "stack split")
+    eq(still(entry, { itemID = 100, stackCount = 3, isLocked = true }), false, "picked up")
 end)
 
 print(string.format("%d passed, %d failed", passed, failures))

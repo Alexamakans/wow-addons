@@ -9,4 +9,6 @@
 Common.lua
 Core.lua
 Junk.lua
+Sell.lua
+Merchant.lua
 Options.lua

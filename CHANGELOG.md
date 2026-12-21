@@ -7,6 +7,7 @@ version from the first one.
 ## Unreleased
 
 - **DisenchantValue**: disenchant your tagged items one press at a time. Tag them with a tag named **DE** in ItemTags, then make a macro with `/click DisenchantValueNext`, or bind a key under Key Bindings > AddOns > Disenchant next tagged item: each press disenchants the first green, blue or purple weapon or armour in your bags with that tag (pick another tag under Esc > Options > AddOns > DisenchantValue > Disenchant tag). Items locked with ItemLock are skipped, and if the cast fails the item is left alone. It can't move on to the next item during combat. Needs ItemTags.
+- **SellAndRepair**: a new addon. A **Sell junk** button below every merchant window sells your grey items, and items tagged **Vendor** in ItemTags, in one click; hover it to see what it will sell. Items locked with ItemLock are never sold. Repairs happen on their own when you open a merchant who repairs. Esc > Options > AddOns > SellAndRepair can make selling automatic too (off at first: a merchant buys back only your last 12 sales), turn off the repairs, or pick another tag to sell.
 
 ## Version 22 (2026-12-20)
 
