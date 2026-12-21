@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: SellAndRepair
+## Notes: A Sell junk button at merchants for greys and Vendor-tagged items, and automatic repairs.
+## Author: Alexamakans
+## Version: 0.1.0
+## OptionalDeps: ItemTags, ItemLock
+## SavedVariables: SellAndRepairSettings
+
+Common.lua
+Core.lua
+Junk.lua
+Options.lua
