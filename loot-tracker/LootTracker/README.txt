@@ -74,21 +74,23 @@ their vendor price.
 
 GOLD PER HOUR
 
-A small bar with what your farming session earns: Gold/hour, the Session
-total, how long you've been at it, and how many bag slots are free.
+A small bar with what your farming session earns: gold per hour in large
+text, the Session total, how long you've been at it, and how many bag slots
+are free.
 
 - It counts money you took and items you received yourself (not what
   others won), at the window's prices, leaving out what the Filter hides.
 - The clock starts at your first loot after a Reset, so time spent in town
   before you start doesn't lower the rate. Time logged out isn't counted.
-- Pause stops the clock and the counting, for a break or a trip to town.
-  Resume carries on.
-- Reset starts over. It doesn't touch the window's "This session".
+- The pause button stops the clock and the counting, for a break or a trip
+  to town. The play button carries on.
+- The circular arrow (Reset) starts over. It doesn't touch the window's
+  "This session".
 - The count is kept through /reload and logging out.
 - Bag slots turn orange at 5 free and red when your bags are full.
 
 /lt bar or Esc > Options > AddOns > LootTracker shows or hides it. Drag it
-by its title; the X hides it.
+anywhere; the X hides it.
 
 COMMANDS
 

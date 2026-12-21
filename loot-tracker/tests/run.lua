@@ -310,5 +310,13 @@ test("bar: bag space colour", function()
     eq(B.BagColor(0), "ff4040"); eq(B.BagColor(1), "ff9900"); eq(B.BagColor(5), "ff9900"); eq(B.BagColor(6), nil)
 end)
 
+test("bar: headline before loot, in the first minute, then the rate", function()
+    local B = load("Core", "Store", "Clock", "Bar").Bar
+    local money = function(c) return c .. "c" end
+    eq(B.Headline(nil, 0, money), "|cff999999No loot yet|r")
+    eq(B.Headline(nil, 500, money), "|cff999999Rate after a minute|r")
+    eq(B.Headline(7200, 500, money), "7200c |cffccccccper hour|r")
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

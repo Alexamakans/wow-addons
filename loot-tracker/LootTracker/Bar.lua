@@ -39,36 +39,91 @@ local function duration(seconds)
     return ("%dh %02dm"):format(math.floor(m / 60), m % 60)
 end
 
-local frame, ticker
 local LABEL = "|cffffd100%s|r %s"
 
+-- The big line: the rate, or why there is none yet. money(copper) formats copper.
+function Bar.Headline(rate, value, money)
+    if not value or value <= 0 then return "|cff999999No loot yet|r" end
+    if not rate then return "|cff999999Rate after a minute|r" end
+    return money(rate) .. " |cffccccccper hour|r"
+end
+
+local frame, ticker
+local WIDTH, HEIGHT = 300, 52
+
+-- A small icon button with a tooltip, like the stopwatch's.
+local function iconButton(parent, texture, tip, onClick)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(20, 20)
+    b:SetNormalTexture(texture)
+    b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    b:SetScript("OnClick", onClick)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(self.tip or tip)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return b
+end
+
+local function savePosition()
+    local p, _, _, x, y = frame:GetPoint()
+    ns.settings.barPoint, ns.settings.barX, ns.settings.barY = p, x, y
+end
+
 local function create()
-    frame = ns.NewWindow({ title = "Gold per hour", width = 660, height = 62, strata = "MEDIUM", save = "bar" })
-    frame.Inset:Hide()
-    frame.Text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    frame.Text:SetPoint("LEFT", frame, "TOPLEFT", 14, -42)
-    frame.Reset = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    frame.Reset:SetSize(64, 22)
-    frame.Reset:SetPoint("RIGHT", frame, "TOPRIGHT", -10, -42)
-    frame.Reset:SetText("Reset")
-    frame.Reset:SetScript("OnClick", function()
+    -- Not ns.NewWindow: a one-line HUD wants no title bar. Same drag and saved position.
+    frame = CreateFrame("Frame", nil, UIParent, "TooltipBackdropTemplate")
+    frame:SetSize(WIDTH, HEIGHT)
+    local s = ns.settings
+    if s.barPoint then
+        frame:SetPoint(s.barPoint, UIParent, s.barPoint, s.barX or 0, s.barY or 0)
+    else
+        frame:SetPoint("CENTER", 0, 200)
+    end
+    frame:SetFrameStrata("MEDIUM")
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        savePosition()
+    end)
+
+    -- Its close button turns the bar off (hiding at logout mustn't).
+    frame.Close = CreateFrame("Button", nil, frame, "UIPanelCloseButtonNoScripts")
+    frame.Close:SetSize(20, 20)
+    frame.Close:SetPoint("TOPRIGHT", -4, -4)
+    frame.Close:SetScript("OnClick", function() Bar:SetShown(false) end)
+    frame.Reset = iconButton(frame, "Interface\\TimeManager\\ResetButton", "Reset", function()
         ns.Confirm("Start the gold per hour count over?", function()
             ns.BarReset()
             Bar:Refresh()
         end)
     end)
-    frame.Pause = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    frame.Pause:SetSize(72, 22)
-    frame.Pause:SetPoint("RIGHT", frame.Reset, "LEFT", -4, 0)
-    -- Never under the buttons: large amounts are cut short instead.
-    frame.Text:SetPoint("RIGHT", frame.Pause, "LEFT", -8, 0)
-    frame.Text:SetJustifyH("LEFT")
-    frame.Text:SetWordWrap(false)
-    frame.Pause:SetScript("OnClick", function()
+    frame.Reset:SetPoint("RIGHT", frame.Close, "LEFT", -2, 0)
+    frame.Pause = iconButton(frame, "Interface\\TimeManager\\PauseButton", "Pause", function()
         local clock = ns.bar.clock
         if clock:Counting() then clock:Pause(GetTime()) else clock:Resume(GetTime()) end
         Bar:Refresh()
     end)
+    frame.Pause:SetPoint("RIGHT", frame.Reset, "LEFT", 2, 0)
+
+    frame.Time = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    frame.Time:SetPoint("RIGHT", frame.Pause, "LEFT", -4, 0)
+    frame.Rate = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    frame.Rate:SetPoint("LEFT", frame, "TOPLEFT", 10, -15)
+    frame.Rate:SetPoint("RIGHT", frame.Time, "LEFT", -6, 0)
+    frame.Rate:SetJustifyH("LEFT")
+    frame.Rate:SetWordWrap(false)
+    frame.Session = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    frame.Session:SetPoint("BOTTOMLEFT", 10, 9)
+    frame.Bags = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    frame.Bags:SetPoint("BOTTOMRIGHT", -10, 9)
+
     frame:SetScript("OnShow", function()
         ticker = C_Timer.NewTicker(TICK, function() Bar:Refresh() end)
         Bar:Refresh()
@@ -77,8 +132,6 @@ local function create()
         if ticker then ticker:Cancel() end
         ticker = nil
     end)
-    -- Its close button turns the bar off (hiding at logout mustn't).
-    frame.CloseButton:HookScript("OnClick", function() ns.settings.showBar = false end)
 end
 
 function Bar:Refresh()
@@ -98,18 +151,23 @@ function Bar:Refresh()
     local sources = ns.ItemFilter.Apply(ns.filter, ns.bar.store:Sources(ns.PlayerFullName()), ns.Window.ItemInfo)
     local value = Bar.Value(sources, valueOf)
     local seconds = clock:Seconds()
-    local rate = ns.Clock.Rate(value, seconds)
+    local money = function(c) return ns.MoneyText(c, true) end
+    frame.Rate:SetText(Bar.Headline(ns.Clock.Rate(value, seconds), value, money))
+    frame.Session:SetText(LABEL:format("Session", value > 0 and money(value) or "-"))
+    local counting = clock:Counting()
+    frame.Time:SetText(counting and duration(seconds) or ("|cff999999Paused %s|r"):format(duration(seconds)))
     local free = freeSlots()
     local color = Bar.BagColor(free)
     local bags = ("%d free"):format(free)
     if color then bags = ("|cff%s%s|r"):format(color, bags) end
-    frame.Text:SetText(table.concat({
-        LABEL:format("Gold/hour", rate and ns.MoneyText(rate, true) or "-"),
-        LABEL:format("Session", ns.MoneyText(value, true)),
-        clock:Counting() and duration(seconds) or ("|cff999999%s paused|r"):format(duration(seconds)),
-        LABEL:format("Bags", bags),
-    }, "    "))
-    frame.Pause:SetText(clock:Counting() and "Pause" or "Resume")
+    frame.Bags:SetText(LABEL:format("Bags", bags))
+    if counting then
+        frame.Pause:SetNormalTexture("Interface\\TimeManager\\PauseButton")
+        frame.Pause.tip = "Pause"
+    else
+        frame.Pause:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up")
+        frame.Pause.tip = "Resume"
+    end
 end
 
 function Bar:SetShown(show)
