@@ -177,7 +177,8 @@ local function record(isFromItem)
     local npcID = not label and Source.NpcID(key)
     if npcID then ns.NpcName(npcID) end -- dungeons hide unit names; the client's cache doesn't
     local where = zone()
-    for _, store in ipairs({ ns.store, ns.session }) do
+    ns.bar.clock:Start(GetTime())
+    for _, store in ipairs(ns.LiveStores()) do
         store:SetName(key, label)
         store:SetWhere(key, where)
         store:Record(ns.PlayerFullName(), key, items, 0, now)
@@ -208,7 +209,7 @@ ns.On("CHAT_MSG_LOOT", function(text)
             local take = math.min(left, count)
             p.left[itemKey] = left - take
             count = count - take
-            for _, store in ipairs({ ns.store, ns.session }) do
+            for _, store in ipairs(ns.LiveStores()) do
                 store:AddGot(p.char, p.key, itemKey, take)
             end
             changed = true
@@ -224,7 +225,7 @@ ns.On("PLAYER_MONEY", function()
     local gained = money - current.money
     current.money = money
     if gained > 0 then
-        for _, store in ipairs({ ns.store, ns.session }) do
+        for _, store in ipairs(ns.LiveStores()) do
             store:AddCopper(ns.PlayerFullName(), current.key, gained)
         end
         if ns.Window then ns.Window:Refresh() end

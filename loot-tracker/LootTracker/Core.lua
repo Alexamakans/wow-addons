@@ -30,11 +30,28 @@ ns.OnLoaded(function()
     LootTrackerDB = LootTrackerDB or {}
     ns.store = ns.Store.New(LootTrackerDB)
     ns.session = ns.Store.New({})
+    LootTrackerDB.bar = LootTrackerDB.bar or {}
+    LootTrackerDB.bar.store = LootTrackerDB.bar.store or {}
+    LootTrackerDB.bar.clock = LootTrackerDB.bar.clock or {}
+    ns.bar = { store = ns.Store.New(LootTrackerDB.bar.store), clock = ns.Clock.New(LootTrackerDB.bar.clock) }
     LootTrackerDB.filter = LootTrackerDB.filter or {}
     ns.filter = ns.ItemFilter.New(LootTrackerDB.filter)
     ns.itemTree = ns.AHTree.Build(ns.AuctionSubclasses, ns.ITEM_KINDS)
     ns.ItemFilter.Migrate(ns.filter, ns.itemTree, ns.ITEM_KINDS)
 end)
+
+-- The gold per hour bar starts over: its loot and its clock.
+function ns.BarReset()
+    LootTrackerDB.bar.store = {}
+    ns.bar.store = ns.Store.New(LootTrackerDB.bar.store)
+    ns.bar.clock:Reset()
+end
+
+-- The stores a loot goes into: all time, this session, and the bar's unless it's paused.
+function ns.LiveStores()
+    if ns.bar and ns.bar.clock:Counting() then return { ns.store, ns.session, ns.bar.store } end
+    return { ns.store, ns.session }
+end
 
 -- The AH's sub-class list for a class, as its own category code asks for it. nil when the
 -- client gives nothing (AHTree then uses the generated list).

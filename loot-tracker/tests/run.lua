@@ -19,7 +19,7 @@ local function load(...)
     return ns
 end
 
-local ns = load("Core", "Store", "Source", "ItemTree", "AHTree", "ItemFilter")
+local ns = load("Core", "Store", "Clock", "Source", "ItemTree", "AHTree", "ItemFilter")
 local Source, Store, IF = ns.Source, ns.Store, ns.ItemFilter
 
 test("source keys from GUIDs", function()
@@ -242,6 +242,58 @@ test("settings migrate from priceSource", function()
     eq(mig({ priceSource = "best" }).sellSource, "curMed")
     eq(mig({ priceSource = "junk" }).sellSource, nil)
     eq(mig({ sellSource = "curHigh" }).sellSource, "curHigh", "new settings untouched")
+end)
+
+test("clock: counts only after the first loot, and not while paused", function()
+    local Clock = ns.Clock
+    local saved = {}
+    local c = Clock.New(saved)
+    c:Tick(50)
+    eq(c:Seconds(), 0, "not started")
+    c:Start(100)
+    c:Tick(160)
+    eq(c:Seconds(), 60)
+    c:Pause(160)
+    eq(c:Counting(), false)
+    c:Start(170)
+    c:Tick(200)
+    eq(c:Seconds(), 60, "paused")
+    c:Resume(200)
+    c:Tick(230)
+    eq(c:Seconds(), 90)
+end)
+
+test("clock: time logged out isn't counted, and Reset waits for the next loot", function()
+    local Clock = ns.Clock
+    local saved = {}
+    local c = Clock.New(saved)
+    c:Start(0); c:Tick(90)
+    local again = Clock.New(saved) -- after a /reload or logging in again
+    again:Tick(5000)
+    again:Tick(5010)
+    eq(again:Seconds(), 100)
+    again:Reset()
+    again:Tick(6000)
+    eq(again:Seconds(), 0)
+    again:Start(6000); again:Tick(6030)
+    eq(again:Seconds(), 30)
+    eq(saved.seconds, 30, "kept in the saved table")
+end)
+
+test("clock: a paused clock stays paused after a reload", function()
+    local saved = {}
+    local c = ns.Clock.New(saved)
+    c:Start(0); c:Pause(10)
+    local again = ns.Clock.New(saved)
+    eq(again:Counting(), false)
+    again:Start(20); again:Tick(30); again:Tick(40)
+    eq(again:Seconds(), 10)
+end)
+
+test("clock: rate per hour", function()
+    eq(ns.Clock.Rate(1000, 30), nil, "under a minute")
+    eq(ns.Clock.Rate(1000, 3600), 1000)
+    eq(ns.Clock.Rate(500, 1800), 1000)
 end)
 
 print(("%d passed, %d failed"):format(passed, failures))

@@ -9,6 +9,7 @@
 Common.lua
 Core.lua
 Store.lua
+Clock.lua
 ItemTree.lua
 AHTree.lua
 ItemFilter.lua
