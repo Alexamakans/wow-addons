@@ -25,7 +25,7 @@ Everything the addon does, in full. The shipped README is the short version for 
 The addon that tags players as kill on sight and makes them impossible to miss.
 
 - **Nameplate:** a tagged player's plate gets a bright border (red by default), a pulsing glow and a bigger size.
-- **Warning sound and raid-warning text** ("KoS: First Last") when one shows up, at most once per player per cooldown (60 s by default).
+- **Warning sound and raid-warning text** ("KoS: First Last", then a line per list that has them: "by you: reason", "by Bob Jones: reason"; the frame shows 5 lines at most) when one shows up, at most once per player per cooldown (60 s by default).
 - **Tooltip:** who tagged them and why, their level, race and class, and where and when they were last seen.
 - **Right-click menu:** tag or untag a player from any unit menu (asks for a reason).
 - **List window** (`/kos`): your tags, and the lists other players share with you.

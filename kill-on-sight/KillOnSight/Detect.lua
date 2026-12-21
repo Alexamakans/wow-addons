@@ -33,19 +33,33 @@ function Detect.SoundDue(key)
     return true
 end
 
+-- The warning text: the name, then a line per list that has them, saying who
+-- tagged them and why ("by you: ganked me"). The game shows 5 lines at most.
+function Detect.AlertText(name, matches)
+    local lines = { "KoS: " .. name }
+    for _, m in ipairs(matches) do
+        local line = "by " .. (m.label or (m.owner and "?" or "you"))
+        local reason = m.entry.reason
+        if reason and reason ~= "" then line = line .. ": " .. reason end
+        lines[#lines + 1] = line
+    end
+    return table.concat(lines, "\n")
+end
+
 function Detect:Check(unit)
     -- First, so a pooled plate now showing a non-player or a secret name is unstyled.
     ns.KosPlates.UpdateUnit(unit)
     local name, info = Detect.UnitInfo(unit)
     if not name then return end
-    if not ns.Store:Match(name) then return end
+    local matches = ns.Store:Match(name)
+    if not matches then return end
 
     local s = ns.settings
     if (s.sound or s.popup) and Detect.SoundDue(ns.Store.Key(name)) then
         if s.sound then PlaySound(SOUNDKIT.RAID_WARNING) end
         -- The big centre-screen text raid warnings use (Blizzard_RaidWarning).
         if s.popup and RaidWarningUtil then
-            RaidWarningUtil.AddMessage("KoS: " .. name, ChatTypeInfo and ChatTypeInfo.RAID_WARNING or RED_FONT_COLOR)
+            RaidWarningUtil.AddMessage(Detect.AlertText(name, matches), ChatTypeInfo and ChatTypeInfo.RAID_WARNING or RED_FONT_COLOR)
         end
     end
 

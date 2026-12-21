@@ -5,8 +5,9 @@ Tag players as kill on sight and never miss them.
 
 - Nameplate: tagged players get a bright border (red by default), a pulsing
   glow and a bigger plate.
-- Warning: a sound and a raid-warning message ("KoS: First Last") when one
-  shows up, at most once a minute per player by default.
+- Warning: a sound and a raid-warning message ("KoS: First Last", then who
+  tagged them and why) when one shows up, at most once a minute per player
+  by default.
 - Tooltip: who tagged them and why, their level, race and class, and where and
   when they were last seen.
 - Tag someone: right-click them (or their name) and choose to tag them, or

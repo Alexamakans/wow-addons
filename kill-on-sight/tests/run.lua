@@ -785,6 +785,22 @@ test("sound respects cooldown per player", function()
     eq(shared, 4)
 end)
 
+test("warning text names who tagged them and why", function()
+    detectSetup({ target = { first = "Ana", last = "Smith" } })
+    local alerts = {}
+    _G.RaidWarningUtil = { AddMessage = function(t) alerts[#alerts + 1] = t end }
+    eq(ns.Detect.AlertText("Ana Smith", {
+        { entry = { reason = "ganked me" } },
+        { owner = "bbbb", label = "Bob Jones", entry = { reason = "" } },
+        { owner = "cccc", entry = { reason = "camps FP" } },
+    }), "KoS: Ana Smith\nby you: ganked me\nby Bob Jones\nby ?: camps FP")
+    ns.settings.popup = true
+    Store:Tag("Ana Smith", "ganked me")
+    ns.Detect:Check("target")
+    eq(alerts[1], "KoS: Ana Smith\nby you: ganked me")
+    _G.RaidWarningUtil = nil
+end)
+
 test("restyling a frame reuses its border and glow", function()
     detectSetup({})
     local made = 0
