@@ -30,24 +30,10 @@ that has it. The three starting tags can be deleted too.
 Items in the bank show their borders too, and can be tagged while your bags
 are open. Not covered: bags and banks from other addons.
 
-DISENCHANTING TAGGED ITEMS
-
-Make a tag named DE and tag what you want to disenchant. Then either make a
-macro with this line:
-
-/click ItemTagsDisenchant
-
-or bind a key under Key Bindings > AddOns > Disenchant next tagged item.
-Each press disenchants the first green, blue or purple weapon or armour in
-your bags that has the tag. To use another tag, pick it under Disenchant tag
-in the options. Items locked with ItemLock are skipped. If the cast fails
-(moving, already casting), nothing happens to the item. In combat it can't
-move on to the next item until combat ends.
-
 OPTIONS
 
 Esc > Options > AddOns > ItemTags: show or hide the tag borders and the
-tooltip line separately, pick the disenchant tag, and open the tag list.
+tooltip line separately, and open the tag list.
 
 MINIMAP BUTTON
 

@@ -6,7 +6,7 @@ version from the first one.
 
 ## Unreleased
 
-- **ItemTags**: disenchant your tagged items one press at a time. Make a macro with `/click ItemTagsDisenchant`, or bind a key under Key Bindings > AddOns > Disenchant next tagged item: each press disenchants the first green, blue or purple weapon or armour in your bags with a tag named **DE** (or the tag you pick under Esc > Options > AddOns > ItemTags > Disenchant tag). Items locked with ItemLock are skipped, and if the cast fails the item is left alone. It can't move on to the next item during combat.
+- **DisenchantValue**: disenchant your tagged items one press at a time. Tag them with a tag named **DE** in ItemTags, then make a macro with `/click DisenchantValueNext`, or bind a key under Key Bindings > AddOns > Disenchant next tagged item: each press disenchants the first green, blue or purple weapon or armour in your bags with that tag (pick another tag under Esc > Options > AddOns > DisenchantValue > Disenchant tag). Items locked with ItemLock are skipped, and if the cast fails the item is left alone. It can't move on to the next item during combat. Needs ItemTags.
 
 ## Version 22 (2026-12-20)
 

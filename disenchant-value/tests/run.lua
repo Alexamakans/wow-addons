@@ -393,5 +393,139 @@ test("profit: after a search, move on only when it is settled and nothing is pro
     eq(ns.AfterSearch({ { key = "x" } }, "x", bad, true), nil)
 end)
 
+-- Disenchant button ---------------------------------------------------------------
+
+local WEAPON, ARMOR, TRADE = 2, 4, 7
+local de -- { combat, bags = { [bag] = { [slot] = { itemID, quality, class, locked } } }, tags, items }
+local dns -- the namespace loaded for these tests
+local function setupDE(bags, opts)
+    opts = opts or {}
+    de = { combat = false, bags = bags, tags = { { id = 1, name = "Crafting" }, { id = 2, name = "Vendor" } },
+        items = {}, listeners = {} }
+    _G.InCombatLockdown = function() return de.combat end
+    _G.ItemLockItems = nil
+    _G.ItemTagsAPI = not opts.noItemTags and {
+        Tags = function() return de.tags end,
+        FindTag = function(name)
+            for _, t in ipairs(de.tags) do if t.name:lower() == name:lower() then return t end end
+        end,
+        ItemTag = function(id)
+            for _, t in ipairs(de.tags) do if t.id == de.items[id] then return t end end
+        end,
+        OnChange = function(fn) de.listeners[#de.listeners + 1] = fn end,
+    } or nil
+    _G.C_Container = {
+        GetContainerNumSlots = function(bag) return de.bags[bag] and 4 or 0 end,
+        GetContainerItemInfo = function(bag, slot)
+            local it = de.bags[bag] and de.bags[bag][slot]
+            return it and { itemID = it[1], quality = it[2], isLocked = it[4] or false } or nil
+        end,
+    }
+    local savedItem = C_Item
+    _G.C_Item = setmetatable({ GetItemInfoInstant = function(id)
+        for _, slots in pairs(de.bags) do
+            for _, it in pairs(slots) do
+                if it[1] == id then return id, nil, nil, nil, nil, it[3], 0 end
+            end
+        end
+    end }, { __index = savedItem })
+    local onEvent
+    local savedFrame = CreateFrame
+    _G.CreateFrame = function(_, name)
+        local f = { attrs = {}, name = name }
+        function f:SetAttribute(k, v) self.attrs[k] = v end
+        function f:RegisterForClicks() end
+        function f:RegisterEvent() end
+        function f:SetScript(n, fn) if n == "OnEvent" then onEvent = fn end end
+        function f:Hide() end
+        function f:SetShown() end
+        return f
+    end
+    _G.DisenchantValueSettings = nil
+    dns = load("Core", "Disenchant")
+    _G.CreateFrame = savedFrame
+    dns.fire = function(event, ...) onEvent(nil, event, ...) end
+    dns.fire("ADDON_LOADED", "DisenchantValue")
+    for k, v in pairs(opts.settings or {}) do dns.settings[k] = v end
+    dns.Disenchant.Update()
+end
+local function addTag(name)
+    local id = #de.tags + 1
+    de.tags[#de.tags + 1] = { id = id, name = name }
+    for _, fn in ipairs(de.listeners) do fn() end
+    return id
+end
+local function setTag(item, id)
+    de.items[item] = id
+    for _, fn in ipairs(de.listeners) do fn() end
+end
+local function target()
+    local a = dns.Disenchant.button.attrs
+    return a.type, a["target-bag"], a["target-slot"]
+end
+
+test("disenchant tag: a tag named DE unless one is chosen", function()
+    setupDE({})
+    eq(dns.Disenchant.TagID(), nil, "no DE tag yet")
+    local id = addTag("de")
+    eq(dns.Disenchant.TagID(), id, "named de, any case")
+    dns.settings.disenchantTag = 2
+    eq(dns.Disenchant.TagID(), 2, "chosen tag wins")
+    table.remove(de.tags, 2)
+    eq(dns.Disenchant.TagID(), id, "deleted choice falls back")
+    dns.settings.disenchantTag = dns.TagSetting.NONE
+    eq(dns.Disenchant.TagID(), nil, "None")
+end)
+
+test("disenchant targets the first suitable tagged item", function()
+    setupDE({
+        [0] = {
+            [1] = { 100, 2, WEAPON },        -- not tagged
+            [2] = { 101, 1, ARMOR },         -- tagged, white
+            [3] = { 102, 2, TRADE },         -- tagged, not gear
+            [4] = { 103, 2, ARMOR, true },   -- tagged, locked by the client
+        },
+        [2] = { [3] = { 104, 3, ARMOR }, [4] = { 105, 2, WEAPON } },
+        [1] = { [4] = { 106, 2, WEAPON } },  -- tagged, ItemLock'd
+    })
+    local id = addTag("DE")
+    for _, item in ipairs({ 101, 102, 103, 104, 105, 106 }) do de.items[item] = id end
+    _G.ItemLockItems = { [106] = true }
+    dns.Disenchant.Update()
+    local t, bag, slot = target()
+    eq(t, "spell"); eq(bag, 2); eq(slot, 3)
+    eq(dns.Disenchant.button.name, "DisenchantValueNext")
+    eq(dns.Disenchant.button.attrs.spell, 13262)
+    eq(dns.Disenchant.button.attrs.useOnKeyDown, false, "/click sends an up click")
+    _G.ItemLockItems = nil
+    dns.Disenchant.Update()
+    t, bag, slot = target()
+    eq(bag, 1, "bag 1 before bag 2 once unlocked"); eq(slot, 4)
+end)
+
+test("no target: the button does nothing", function()
+    setupDE({ [0] = { [1] = { 100, 2, WEAPON } } })
+    addTag("DE")
+    eq(target(), nil)
+end)
+
+test("without ItemTags the button does nothing", function()
+    setupDE({ [0] = { [1] = { 100, 2, WEAPON } } }, { noItemTags = true })
+    eq(dns.Disenchant.TagID(), nil)
+    eq(target(), nil)
+end)
+
+test("in combat the target waits for combat to end", function()
+    setupDE({ [0] = { [1] = { 100, 2, WEAPON } } })
+    local id = addTag("DE")
+    de.combat = true
+    setTag(100, id)
+    eq(target(), nil, "unchanged in combat")
+    de.combat = false
+    dns.fire("PLAYER_REGEN_ENABLED")
+    local t, bag, slot = target()
+    eq(t, "spell"); eq(bag, 0); eq(slot, 1)
+end)
+
 print(string.format("%d passed, %d failed", passed, failures))
 os.exit(failures == 0 and 0 or 1)

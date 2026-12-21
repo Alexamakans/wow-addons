@@ -9,7 +9,6 @@ Common.lua
 Core.lua
 Tags.lua
 API.lua
-Disenchant.lua
 Bags.lua
 Paint.lua
 Config.lua

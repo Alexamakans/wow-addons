@@ -18,6 +18,7 @@ For working on DisenchantValue in this repository. What it does is in [`Disencha
 11. The skill thresholds in `Skill.lua` (Wowpedia's Classic values; Forever's `ItemDisenchantLoot.SkillRequired` is 0).
 12. `GetProfessionInfo`'s rank for Enchanting (skill line 333).
 13. Refresh: `C_AuctionHouse.IsThrottledMessageSystemReady` and `AUCTION_HOUSE_THROTTLED_SYSTEM_READY` pacing addon searches (Blizzard's sell frame uses both; a 0.5 s retry backs the event up), materials answering with `COMMODITY_SEARCH_RESULTS_UPDATED`/`HasFullCommoditySearchResults` (non-commodity results are handled too), a refresh and a clicked row's search not getting in each other's way, and how long a refresh of a long list takes.
+14. Disenchant button: worked in game under its old name `ItemTagsDisenchant` (2026-12-21, "seems to work well"). After the move to `DisenchantValueNext`: `/click DisenchantValueNext` and the binding (now under the DisenchantValue header) still work; then, one by one: a failed cast (moving, mid-cast) leaves the item alone (not equipped, not sold at a vendor); ItemLock'd items are skipped; the Disenchant tag dropdown lists every ItemTags tag.
 
 ## Install
 
@@ -45,6 +46,8 @@ python3 -I scripts/gen-disenchant.py "$d"
 The generator also checks that every material in `Odds.lua` has Forever's item name in its comment. `Odds.lua` is hand-written Classic odds per bracket.
 
 ## APIs used
+
+- Disenchant button (`Disenchant.lua`, design `docs/superpowers/specs/2026-12-21-itemtags-disenchant-button-design.md`, moved from ItemTags in `2026-12-21-farming-qol-design.md`): a `SecureActionButtonTemplate` button `DisenchantValueNext`, `type=spell`, `spell=13262`, `target-bag`/`target-slot`. Blizzard's `OnActionButtonClick` uses the slot only when `SpellCanTargetItem()` after the cast. `useOnKeyDown=false` because `/click` sends an up click. No target clears `type`. Target: bags 0 to 4 in slot order, tag from `disenchantTag` through `ns.TagSetting` (ItemTags' `ItemTagsAPI`; 0 = a tag named "DE" in any case, also when the chosen tag was deleted; -1 = none; nothing without ItemTags), skipping `ItemLockItems[itemID]`, client-locked items, and anything but quality 2 to 4 weapons (class 2) and armour (class 4). Retargeted out of combat on tag changes, the option, `BAG_UPDATE_DELAYED`, `ITEM_LOCK_CHANGED` and `PLAYER_REGEN_ENABLED`. Locking an item in ItemLock retargets only at the next bag change. Binding `CLICK DisenchantValueNext:LeftButton` in `Bindings.xml`.
 
 - Disenchant tab: `AuctionValueAPI.CurrentKeys`/`Price`/`LastScan`/`OnChange`/`KeyFromLink`, `C_AuctionHouse.MakeItemKey`, `GetItemKeyInfo`, `SendSearchQuery`, `GetNumItemSearchResults`, `GetItemSearchResultInfo`, `PlaceBid`, `AuctionHouseFrameTabTemplate`, `PanelTemplates_TabResize`/`SelectTab`/`DeselectTab`/`UpdateTabs`, `GetProfessions`/`GetProfessionInfo`.
 

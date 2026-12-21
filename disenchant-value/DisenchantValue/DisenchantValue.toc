@@ -2,12 +2,13 @@
 ## Title: DisenchantValue
 ## Notes: Shows what an item is expected to be worth disenchanted.
 ## Author: Alexamakans
-## OptionalDeps: AuctionValue
+## OptionalDeps: AuctionValue, ItemTags
 ## Version: 0.1.0
 ## SavedVariables: DisenchantValueSettings, DisenchantValueDB
 
 Common.lua
 Core.lua
+Disenchant.lua
 Odds.lua
 Data.lua
 Skill.lua

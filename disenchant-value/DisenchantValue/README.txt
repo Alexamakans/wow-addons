@@ -53,6 +53,20 @@ richest disenchant it can give.
   right now. Click it again (Stop) to stop. Refreshed material prices are
   used in tooltips too, until your next scan.
 
+DISENCHANTING TAGGED ITEMS
+
+Needs the ItemTags addon. Make a tag named DE in ItemTags and tag what you
+want to disenchant. Then either make a macro with this line:
+
+/click DisenchantValueNext
+
+or bind a key under Key Bindings > AddOns > Disenchant next tagged item.
+Each press disenchants the first green, blue or purple weapon or armour in
+your bags that has the tag. To use another tag, pick it under Disenchant tag
+in the options. Items locked with ItemLock are skipped. If the cast fails
+(moving, already casting), nothing happens to the item. In combat it can't
+move on to the next item until combat ends.
+
 OPTIONS
 
 Esc > Options > AddOns > DisenchantValue:
@@ -64,6 +78,7 @@ Esc > Options > AddOns > DisenchantValue:
   price (the default, worked out with the sell options below), its vendor
   price, or nothing.
 - Disenchant tab: show all: the same as the tab's Show all tick.
+- Disenchant tag: the ItemTags tag the Disenchant macro and key use.
 - Sell price: where prices come from (Vendor, or Now / 7d low, median or
   high), whether the vendor price is used when higher, and whether the
   auction house cut is taken off.

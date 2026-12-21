@@ -1,13 +1,14 @@
--- Disenchant the next tagged item: a hidden secure button, ItemTagsDisenchant, that casts
--- Disenchant on the first bag item with the disenchant tag. Used from a macro
--- (/click ItemTagsDisenchant) or the key binding in Bindings.xml.
+-- Disenchant the next tagged item: a hidden secure button, DisenchantValueNext, that casts
+-- Disenchant on the first bag item with the disenchant tag (an ItemTags tag, read through
+-- ns.TagSetting). Used from a macro (/click DisenchantValueNext) or the key binding in
+-- Bindings.xml. Without ItemTags it does nothing.
 --
 -- The button holds the spell plus target-bag/target-slot. Blizzard's secure click handler
 -- uses that slot only when the cast left the spell waiting for an item
 -- (SpellCanTargetItem), so a failed cast never uses, equips or sells the item.
 -- Attributes can't change in combat: the target is picked again once combat ends.
 local _, ns = ...
-local Disenchant = { AUTO = 0, NONE = -1 }
+local Disenchant = {}
 ns.Disenchant = Disenchant
 
 local SPELL = 13262 -- Disenchant
@@ -16,15 +17,10 @@ local WEAPON, ARMOR = 2, 4
 local UNCOMMON, EPIC = 2, 4
 
 -- The tag to disenchant: the one chosen in the options, else (also when the chosen one
--- was deleted) a tag named "DE" in any case. nil for None or no such tag.
+-- was deleted) a tag named "DE" in any case. nil for None, no such tag or no ItemTags.
 function Disenchant.TagID()
-    local chosen = ns.settings and ns.settings.disenchantTag or Disenchant.AUTO
-    if chosen == Disenchant.NONE then return nil end
-    if chosen ~= Disenchant.AUTO and ns.Tags:Get(chosen) then return chosen end
-    for _, t in ipairs(ns.Tags:List()) do
-        if t.name:lower() == "de" then return t.id end
-    end
-    return nil
+    local chosen = ns.settings and ns.settings.disenchantTag or ns.TagSetting.AUTO
+    return ns.TagSetting.Resolve(chosen, "DE")
 end
 
 -- Uncommon to epic weapons and armour: the only things Disenchant takes.
@@ -46,23 +42,24 @@ function Disenchant.FindTarget(tagID)
             local id = info and info.itemID
             if id and not ns.IsSecret(id) and not ns.IsSecret(info.isLocked) and not info.isLocked
                 and locks[id] ~= true then
-                local tag = ns.Tags:ItemTag(id)
-                if tag and tag.id == tagID and disenchantable(id, info.quality) then return bag, slot end
+                if ns.TagSetting.ItemTagID(id) == tagID and disenchantable(id, info.quality) then
+                    return bag, slot
+                end
             end
         end
     end
     return nil
 end
 
-local button = CreateFrame("Button", "ItemTagsDisenchant", UIParent, "SecureActionButtonTemplate")
+local button = CreateFrame("Button", "DisenchantValueNext", UIParent, "SecureActionButtonTemplate")
 button:RegisterForClicks("AnyDown", "AnyUp")
 -- /click sends an up click and the binding both, so act on the up click only.
 button:SetAttribute("useOnKeyDown", false)
 button:SetAttribute("spell", SPELL)
 Disenchant.button = button
 
-BINDING_HEADER_ITEMTAGS = "ItemTags"
-_G["BINDING_NAME_CLICK ItemTagsDisenchant:LeftButton"] = "Disenchant next tagged item"
+BINDING_HEADER_DISENCHANTVALUE = "DisenchantValue"
+_G["BINDING_NAME_CLICK DisenchantValueNext:LeftButton"] = "Disenchant next tagged item"
 
 -- Points the button at the current target, or clears its action when there is none.
 function Disenchant.Update()
@@ -73,8 +70,10 @@ function Disenchant.Update()
     button:SetAttribute("target-slot", slot)
 end
 
-ns.Tags:OnChange(Disenchant.Update)
-ns.OnLoaded(Disenchant.Update)
+ns.OnLoaded(function()
+    if ns.TagSetting.Available() then ItemTagsAPI.OnChange(Disenchant.Update) end
+    Disenchant.Update()
+end)
 ns.On("BAG_UPDATE_DELAYED", Disenchant.Update)
 ns.On("ITEM_LOCK_CHANGED", Disenchant.Update)
 ns.On("PLAYER_REGEN_ENABLED", Disenchant.Update)
