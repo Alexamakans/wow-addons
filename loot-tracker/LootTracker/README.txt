@@ -89,8 +89,9 @@ are free.
 - The count is kept through /reload and logging out.
 - Bag slots turn orange at 5 free and red when your bags are full.
 
-/lt bar or Esc > Options > AddOns > LootTracker shows or hides it. Drag it
-anywhere; the X hides it.
+/lt bar or Esc > Options > AddOns > LootTracker shows or hides it. Move it in
+Edit Mode (Esc > Edit Mode), where it snaps like Blizzard's frames when Snap
+is ticked; the X hides it.
 
 COMMANDS
 

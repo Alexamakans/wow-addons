@@ -67,31 +67,12 @@ local function iconButton(parent, texture, tip, onClick)
     return b
 end
 
-local function savePosition()
-    local p, _, _, x, y = frame:GetPoint()
-    ns.settings.barPoint, ns.settings.barX, ns.settings.barY = p, x, y
-end
-
 local function create()
-    -- Not ns.NewWindow: a one-line HUD wants no title bar. Same drag and saved position.
+    -- Not ns.NewWindow: a one-line HUD wants no title bar. Moved in Edit Mode.
     frame = CreateFrame("Frame", nil, UIParent, "TooltipBackdropTemplate")
     frame:SetSize(WIDTH, HEIGHT)
-    local s = ns.settings
-    if s.barPoint then
-        frame:SetPoint(s.barPoint, UIParent, s.barPoint, s.barX or 0, s.barY or 0)
-    else
-        frame:SetPoint("CENTER", 0, 200)
-    end
     frame:SetFrameStrata("MEDIUM")
-    frame:SetClampedToScreen(true)
-    frame:SetMovable(true)
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        savePosition()
-    end)
+    ns.EditMode.Add(frame, { label = "Gold per hour", save = "bar" })
 
     -- Its close button turns the bar off (hiding at logout mustn't).
     frame.Close = CreateFrame("Button", nil, frame, "UIPanelCloseButtonNoScripts")

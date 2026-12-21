@@ -1158,6 +1158,135 @@ function ns.NewWindow(opts)
     return f
 end
 
+-- Edit Mode for addon frames that stay on screen (bars, HUD panels). Blizzard's Edit Mode
+-- has no place for addon frames: adding one to its systems or its magnetism list taints
+-- Edit Mode, which moves the protected action bars. So this imitates it. While Edit Mode
+-- is open the frame shows Blizzard's highlight and its label and can be dragged; outside
+-- it the frame stays put. With Edit Mode's Snap ticked, a drop snaps to the grid and to
+-- the edges and centres of the screen, Blizzard's frames and other addons' frames (only
+-- their positions are read). The position is saved per character, not per layout.
+ns.EditMode = {}
+
+-- How far to move rect { left, bottom, width, height } so its nearest edge or centre
+-- lands on one of lines { x = {...}, y = {...} }, per axis; 0 when none is within range.
+function ns.EditMode.Snap(rect, lines, range)
+    local function axis(low, size, targets)
+        local best, move = range + 1, 0
+        for _, here in ipairs({ low, low + size / 2, low + size }) do
+            for _, there in ipairs(targets or {}) do
+                local d = math.abs(there - here)
+                if d < best then best, move = d, there - here end
+            end
+        end
+        return best <= range and move or 0
+    end
+    return axis(rect.left, rect.width, lines.x), axis(rect.bottom, rect.height, lines.y)
+end
+
+-- Frames using this, across every addon's copy of Common.lua, to snap to each other.
+_G.AddOnEditModeFrames = _G.AddOnEditModeFrames or {}
+
+-- Same nine-slice layout and atlases Edit Mode uses for its own frames.
+local EDIT_HIGHLIGHT = {
+    ["TopRightCorner"] = { atlas = "%s-NineSlice-Corner", mirrorLayout = true, x = 8, y = 8 },
+    ["TopLeftCorner"] = { atlas = "%s-NineSlice-Corner", mirrorLayout = true, x = -8, y = 8 },
+    ["BottomLeftCorner"] = { atlas = "%s-NineSlice-Corner", mirrorLayout = true, x = -8, y = -8 },
+    ["BottomRightCorner"] = { atlas = "%s-NineSlice-Corner", mirrorLayout = true, x = 8, y = -8 },
+    ["TopEdge"] = { atlas = "_%s-NineSlice-EdgeTop" },
+    ["BottomEdge"] = { atlas = "_%s-NineSlice-EdgeBottom" },
+    ["LeftEdge"] = { atlas = "!%s-NineSlice-EdgeLeft" },
+    ["RightEdge"] = { atlas = "!%s-NineSlice-EdgeRight" },
+    ["Center"] = { atlas = "%s-NineSlice-Center", x = -8, y = 8, x1 = 8, y1 = -8 },
+}
+local EDIT_KIT = "editmode-actionbar-highlight"
+
+-- A frame's rect in UIParent units: left, bottom, width, height (nil when it has none).
+local function uiRect(f)
+    local l, b, w, h = f:GetRect()
+    if not l then return end
+    local k = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    return l * k, b * k, w * k, h * k
+end
+
+-- Where a frame dropped in Edit Mode may snap to, in UIParent units.
+local function snapLines(self)
+    local lines = { x = {}, y = {} }
+    local function add(f)
+        if f == self or not (f.IsVisible and f:IsVisible()) then return end
+        local l, b, w, h = uiRect(f)
+        if not l then return end
+        table.insert(lines.x, l); table.insert(lines.x, l + w / 2); table.insert(lines.x, l + w)
+        table.insert(lines.y, b); table.insert(lines.y, b + h / 2); table.insert(lines.y, b + h)
+    end
+    add(UIParent)
+    local magnets = _G.EditModeMagnetismManager
+    for f in pairs(magnets and magnets.magneticFrames or {}) do add(f) end
+    for f in pairs(_G.AddOnEditModeFrames) do add(f) end
+    local grid = magnets and magnets.magneticGridLines
+    if grid then
+        for _, x in pairs(grid.vertical or {}) do table.insert(lines.x, x) end
+        for _, y in pairs(grid.horizontal or {}) do table.insert(lines.y, y) end
+    end
+    return lines
+end
+
+-- Makes `frame` (parented to UIParent) movable in Edit Mode and places it where it was
+-- saved. opts: label (shown on the highlight), save (the position is kept as <save>Point,
+-- <save>X, <save>Y in opts.saveIn, default ns.settings, where ns.DEFAULTS must hold
+-- them), onMoved().
+function ns.EditMode.Add(frame, opts)
+    local saved = opts.saveIn or ns.settings
+    local key = opts.save
+    local point = saved[key .. "Point"] or "CENTER"
+    frame:ClearAllPoints()
+    frame:SetPoint(point, UIParent, point, saved[key .. "X"] or 0, saved[key .. "Y"] or 0)
+    frame:SetMovable(true)
+    frame:SetClampedToScreen(true)
+
+    local overlay = CreateFrame("Frame", nil, frame, "NineSliceCodeTemplate")
+    overlay:SetAllPoints()
+    overlay:SetFrameLevel(frame:GetFrameLevel() + 50) -- over the frame's buttons
+    if C_Texture.GetAtlasInfo(EDIT_KIT .. "-NineSlice-Corner") then
+        NineSliceUtil.ApplyLayout(overlay, EDIT_HIGHLIGHT, EDIT_KIT)
+    else
+        local t = overlay:CreateTexture(nil, "OVERLAY")
+        t:SetAllPoints()
+        t:SetColorTexture(0.25, 0.55, 1, 0.3)
+    end
+    overlay.Label = overlay:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+    overlay.Label:SetPoint("CENTER")
+    overlay.Label:SetText(opts.label or "")
+    overlay:EnableMouse(true)
+    overlay:RegisterForDrag("LeftButton")
+    overlay:SetScript("OnDragStart", function() frame:StartMoving() end)
+    overlay:SetScript("OnDragStop", function()
+        frame:StopMovingOrSizing()
+        local p, _, _, x, y = frame:GetPoint()
+        local manager = _G.EditModeManagerFrame
+        if manager and manager:IsSnapEnabled() then
+            local l, b, w, h = uiRect(frame)
+            local magnets = _G.EditModeMagnetismManager
+            local range = ((magnets and magnets.magnetismRange) or 8) / UIParent:GetEffectiveScale()
+            local dx, dy = ns.EditMode.Snap({ left = l, bottom = b, width = w, height = h }, snapLines(frame), range)
+            local k = UIParent:GetEffectiveScale() / frame:GetEffectiveScale()
+            x, y = x + dx * k, y + dy * k
+            frame:ClearAllPoints()
+            frame:SetPoint(p, UIParent, p, x, y)
+        end
+        saved[key .. "Point"], saved[key .. "X"], saved[key .. "Y"] = p, x, y
+        if opts.onMoved then opts.onMoved() end
+    end)
+    overlay:Hide()
+    frame.EditModeOverlay = overlay
+    _G.AddOnEditModeFrames[frame] = true
+
+    EventRegistry:RegisterCallback("EditMode.Enter", function() overlay:Show() end, overlay)
+    EventRegistry:RegisterCallback("EditMode.Exit", function() overlay:Hide() end, overlay)
+    local manager = _G.EditModeManagerFrame
+    if manager and manager:IsEditModeActive() then overlay:Show() end
+    return overlay
+end
+
 -- A scrolling list (WowScrollBoxList, MinimalScrollBar on its right) inside `parent`,
 -- usually a window's Inset. Returns the box (give it rows with SetDataProvider) and
 -- its scroll bar.

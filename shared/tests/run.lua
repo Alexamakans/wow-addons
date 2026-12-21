@@ -583,6 +583,20 @@ test("options: setting types follow the defaults, callbacks fire", function()
     eq(settings.opened, "Demo")
 end)
 
+test("edit mode snap: nearest edge or centre within range, per axis", function()
+    local ns = common("Demo", {})
+    local Snap = ns.EditMode.Snap
+    local rect = { left = 100, bottom = 200, width = 50, height = 20 } -- x 100/125/150, y 200/210/220
+    local dx, dy = Snap(rect, { x = { 153, 96 }, y = { 300 } }, 8)
+    eq(dx, 3, "right edge to 153 beats left edge to 96")
+    eq(dy, 0, "nothing within range")
+    dx, dy = Snap(rect, { x = { 127, 152 }, y = { 213 } }, 8)
+    eq(dx, 2, "centre to 127 is closer than right edge to 152")
+    eq(dy, 3, "centre to 213")
+    dx, dy = Snap(rect, { x = { 109 }, y = {} }, 8)
+    eq(dx, 0, "9 away is out of range")
+end)
+
 test("tag setting: resolves through ItemTagsAPI, falls back by name", function()
     local ns, env = common("Demo", {})
     local TS = ns.TagSetting
