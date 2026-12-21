@@ -4,6 +4,10 @@ Changes to the packaged addons (`scripts/package.sh`), newest first. Before pack
 a new version, add a `## Version N (date)` section at the top (or rename `## Unreleased`): the package takes its
 version from the first one.
 
+## Unreleased
+
+- **ItemTags**: disenchant your tagged items one press at a time. Make a macro with `/click ItemTagsDisenchant`, or bind a key under Key Bindings > AddOns > Disenchant next tagged item: each press disenchants the first green, blue or purple weapon or armour in your bags with a tag named **DE** (or the tag you pick under Esc > Options > AddOns > ItemTags > Disenchant tag). Items locked with ItemLock are skipped, and if the cast fails the item is left alone. It can't move on to the next item during combat.
+
 ## Version 22 (2026-12-20)
 
 - **DisenchantValue**: the auction house's Disenchant tab now looks like part of the auction house instead of a dark panel laid over it: the window's own background, auction house lists with striped rows and column headings, the window title reads Disenchant, and Show all and Buy cheapest sit on the bottom row beside your money.
