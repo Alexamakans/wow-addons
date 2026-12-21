@@ -51,12 +51,17 @@ local function recordRecipe(guid, recipeID, seen, lines)
     local skillLine = profession and (profession.parentProfessionID or profession.professionID)
     if skillLine then lines[skillLine] = true end
     local schematic = C_TradeSkillUI.GetRecipeSchematic(info.recipeID, false)
-    if not (schematic and schematic.outputItemID) then return end
+    if not schematic then return end
+    local slots = ns.RecipeSlots(schematic)
+    -- An enchant makes no item, so it has no outputItemID; its reagents still count for
+    -- queues. One with no slots yet is taken as not loaded.
+    local enchant = Enum.TradeskillRecipeType and schematic.recipeType == Enum.TradeskillRecipeType.Enchant
+    if not (schematic.outputItemID or (enchant and #slots > 0)) then return end
     ns.recipes:Record(guid, info.recipeID, {
         output = schematic.outputItemID,
         qmin = schematic.quantityMin,
         qmax = schematic.quantityMax,
-        slots = ns.RecipeSlots(schematic),
+        slots = slots,
         skillLine = skillLine,
     })
 end

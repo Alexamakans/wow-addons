@@ -6,6 +6,7 @@ version from the first one.
 
 ## Unreleased
 
+- **CraftPlanner**: queued enchants now list their reagents to buy, collect and send. Enchanting recipes weren't remembered before because they don't make an item; open Enchanting once to pick them up.
 - **DisenchantValue**: disenchant your tagged items one press at a time. Tag them with a tag named **DE** in ItemTags, then make a macro with `/click DisenchantValueNext`, or bind a key under Key Bindings > AddOns > Disenchant next tagged item: each press disenchants the first green, blue or purple weapon or armour in your bags with that tag (pick another tag under Esc > Options > AddOns > DisenchantValue > Disenchant tag). Items locked with ItemLock are skipped, and if the cast fails the item is left alone. It can't move on to the next item during combat. Needs ItemTags.
 - **KillOnSight**: the mid-screen warning now says who tagged the player and why, one line per list that has them ("by you: ganked me at the flight path").
 - **LootTracker**: a **gold per hour** bar for farming: what this session has earned per hour and in total (money plus the items you received, at the window's prices), how long you've been at it, and your free bag slots, orange when nearly full and red when full. The clock starts with your first loot, **Pause** stops it for a break, **Reset** starts over, and the count survives a /reload. Turn it on with `/lt bar` or in Esc > Options > AddOns > LootTracker.

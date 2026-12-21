@@ -60,6 +60,7 @@ This has only been checked offline. Things to check in game:
 36. The tracker sits right under the last section the objective tracker shows (Quests, Achievements, ...), following it as quests are added, removed or collapsed, and under "All Objectives" when everything is collapsed. It follows the tracker's layout by hooking its background's `SetPoint` and show/hide; no taint from those hooks.
 37. No taint or "action blocked" on Buy Now after pressing Next or clicking a row in the AH buy panel.
 38. A queued recipe nobody has learned (from ProfessionPlan) shows in the tracker by its item name with its reagents to buy; clicking it does nothing until learned; after learning it, crafting counts it down.
+39. Enchanting: after opening the profession, a queued enchant (no output item) lists its reagents in the tracker and the AH buy panel. Recorded only when `schematic.recipeType == Enum.TradeskillRecipeType.Enchant` with at least one reagent slot.
 
 ## Tests
 
