@@ -353,6 +353,69 @@ test("events: a handler that errors doesn't stop the ones after it", function()
     eq(ran, true); eq(tostring(reported):match("boom") ~= nil, true)
 end)
 
+-- ns.Requests: two embedded copies in one client share the registry.
+local function requestsClient()
+    local env = client({})
+    local queued = {}
+    env.C_Timer = { After = function(_, fn) queued[#queued + 1] = fn end }
+    local function load(name)
+        local ns = { DEFAULTS = {} }
+        local chunk = assert(loadfile("shared/Common.lua"))
+        setfenv(chunk, env)
+        chunk(name, ns)
+        return ns
+    end
+    local function runFrame()
+        local q = queued
+        queued = {}
+        for _, fn in ipairs(q) do fn() end
+    end
+    return load("A"), load("B"), runFrame
+end
+
+test("common: Requests are shared between copies and merged in order", function()
+    local a, b, runFrame = requestsClient()
+    b.Requests.Register("Lists", 20, function()
+        return { keep = { g1 = { [5] = { count = 2, reason = "for list X" } } },
+            sends = { { from = "g2", to = "g1", toName = "Ann", itemID = 5, count = 3, reason = "for list X" } } }
+    end)
+    a.Requests.Register("Queue", 10, function()
+        return { keep = { g1 = { [5] = { count = 1, reason = "queued for crafting" } } },
+            sends = { { from = "g2", to = "g3", toName = "Bo", itemID = 7, count = 4, reason = "for crafting" } } }
+    end)
+    local keep = b.Requests.Keep("g1")
+    eq(keep[5].count, 3); eq(keep[5].reason, "queued for crafting")
+    local sends = a.Requests.Sends("g2")
+    eq(#sends, 2); eq(sends[1].itemID, 7); eq(sends[2].toName, "Ann")
+    eq(#a.Requests.Sends("g1"), 0)
+    eq(a.Requests.Any(), true)
+    -- What sources before "Lists" claimed: keeps on and sends from each character.
+    local before = a.Requests.ClaimedBefore("Lists")
+    eq(before.g1[5], 1); eq(before.g2[7], 4); eq(before.g2[5], nil)
+    eq(next(a.Requests.ClaimedBefore("Queue")), nil)
+    -- Re-registering replaces; listeners run once per frame with the changed names.
+    local calls, seen = 0, nil
+    b.Requests.OnChange(function(changed) calls = calls + 1; seen = changed end)
+    runFrame(); calls = 0
+    a.Requests.Register("Queue", 10, function() return {} end)
+    a.Requests.Changed("Queue")
+    runFrame()
+    eq(calls, 1); eq(seen.Queue, true); eq(seen.Lists, nil)
+    eq(b.Requests.Keep("g1")[5].count, 2)
+    eq(#b.Requests.Sends("g2"), 1)
+end)
+
+test("common: Requests caches a source until it changes", function()
+    local a, _, runFrame = requestsClient()
+    local n = 0
+    a.Requests.Register("S", 1, function() n = n + 1; return { keep = { g = { [1] = { count = n } } } } end)
+    eq(a.Requests.Keep("g")[1].count, 1)
+    eq(a.Requests.Keep("g")[1].count, 1)
+    a.Requests.Changed("S")
+    eq(a.Requests.Keep("g")[1].count, 2)
+    runFrame()
+end)
+
 -- A client whose item names load on request: names[id] appears once fire()d.
 local function itemClient()
     local ns, env, fire = common("Demo", {})

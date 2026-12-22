@@ -1158,6 +1158,128 @@ function ns.NewWindow(opts)
     return f
 end
 
+-- Item requests between your characters: addons register what each character must keep
+-- and what it should mail to another (CraftPlanner's craft queue, AuctionValue's owned
+-- shopping lists); MailStash reads the merged result. One registry for every embedded copy,
+-- in the global ForeverItemRequests. Sources are asked in `order`, lowest first, so a later
+-- one can leave alone what earlier ones claimed (ClaimedBefore).
+--   fn() -> { keep = { [guid] = { [itemID] = { count, reason } } },
+--             sends = { { from, to, toName, itemID, count, reason } } }  (GUIDs)
+ns.Requests = {}
+do
+    local R = rawget(_G, "ForeverItemRequests")
+    if not R then
+        R = { sources = {}, listeners = {}, changed = {}, pending = false }
+        _G.ForeverItemRequests = R
+    end
+
+    local function report(err)
+        local handler = geterrorhandler and geterrorhandler()
+        if handler then handler(err) end
+    end
+
+    local function result(s)
+        if not s.cache then
+            local ok, res = pcall(s.fn)
+            if not ok then report(res); res = nil end
+            s.cache = type(res) == "table" and res or {}
+        end
+        return s.cache
+    end
+
+    -- Marks a source stale; listeners run once on the next frame with { [name] = true }
+    -- for every source changed since.
+    function ns.Requests.Changed(name)
+        for _, s in ipairs(R.sources) do
+            if s.name == name then s.cache = nil end
+        end
+        R.changed[name] = true
+        if R.pending then return end
+        R.pending = true
+        C_Timer.After(0, function()
+            R.pending = false
+            local changed = R.changed
+            R.changed = {}
+            for _, fn in ipairs(R.listeners) do xpcall(function() fn(changed) end, report) end
+        end)
+    end
+
+    -- Adds a source, or replaces the one with the same name.
+    function ns.Requests.Register(name, order, fn)
+        local found
+        for _, s in ipairs(R.sources) do
+            if s.name == name then found = s end
+        end
+        if found then
+            found.order, found.fn = order, fn
+        else
+            R.sources[#R.sources + 1] = { name = name, order = order, fn = fn }
+        end
+        table.sort(R.sources, function(a, b)
+            if a.order ~= b.order then return a.order < b.order end
+            return a.name < b.name
+        end)
+        ns.Requests.Changed(name)
+    end
+
+    function ns.Requests.OnChange(fn) R.listeners[#R.listeners + 1] = fn end
+
+    -- Whether any addon registered a source.
+    function ns.Requests.Any() return #R.sources > 0 end
+
+    -- What guid keeps for every source: { [itemID] = { count, reason } }, counts added,
+    -- the earliest source's reason.
+    function ns.Requests.Keep(guid)
+        local out = {}
+        for _, s in ipairs(R.sources) do
+            for id, k in pairs((result(s).keep or {})[guid] or {}) do
+                local o = out[id]
+                if o then
+                    o.count = o.count + (k.count or 0)
+                else
+                    out[id] = { count = k.count or 0, reason = k.reason }
+                end
+            end
+        end
+        return out
+    end
+
+    -- Every source's rows mailing from guid, in source order (copies).
+    function ns.Requests.Sends(guid)
+        local out = {}
+        for _, s in ipairs(R.sources) do
+            for _, row in ipairs(result(s).sends or {}) do
+                if row.from == guid then
+                    local copy = {}
+                    for k, v in pairs(row) do copy[k] = v end
+                    out[#out + 1] = copy
+                end
+            end
+        end
+        return out
+    end
+
+    -- { [guid] = { [itemID] = count } }: what sources before `name` keep on, or send
+    -- from, each character.
+    function ns.Requests.ClaimedBefore(name)
+        local out = {}
+        local function add(guid, id, n)
+            if not (guid and id) then return end
+            out[guid] = out[guid] or {}
+            out[guid][id] = (out[guid][id] or 0) + (n or 0)
+        end
+        for _, s in ipairs(R.sources) do
+            if s.name == name then break end
+            local res = result(s)
+            for guid, items in pairs(res.keep or {}) do
+                for id, k in pairs(items) do add(guid, id, k.count) end
+            end
+            for _, row in ipairs(res.sends or {}) do add(row.from, row.itemID, row.count) end
+        end
+        return out
+    end
+end
+
 -- Edit Mode for addon frames that stay on screen (bars, HUD panels). Blizzard's Edit Mode
 -- has no place for addon frames: adding one to its systems or its magnetism list taints
 -- Edit Mode, which moves the protected action bars. So this imitates it. While Edit Mode
