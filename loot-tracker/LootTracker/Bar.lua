@@ -1,6 +1,7 @@
 -- The gold per hour bar: what this farming session has earned (money taken plus the
 -- items you received, at the window's prices and through its Filter), per hour of the
--- bar's clock (Clock.lua), and free bag space. Its loot is its own store (ns.bar), so
+-- bar's clock (Clock.lua), the same with every item sold to a vendor, and free bag
+-- space. Its loot is its own store (ns.bar), so
 -- Reset leaves the window's "This session" alone. Shown with /lt bar or the option.
 local _, ns = ...
 local Bar = {}
@@ -48,8 +49,14 @@ function Bar.Headline(rate, value, money)
     return money(rate) .. " |cffccccccper hour|r"
 end
 
+-- The vendor line's rate: "-" until there is one.
+function Bar.VendorRate(rate, value, money)
+    if not rate or value <= 0 then return "-" end
+    return money(rate) .. " |cffccccccper hour|r"
+end
+
 local frame, ticker
-local WIDTH, HEIGHT = 300, 52
+local WIDTH, HEIGHT = 300, 68
 
 -- A small icon button with a tooltip, like the stopwatch's.
 local function iconButton(parent, texture, tip, onClick)
@@ -101,9 +108,17 @@ local function create()
     frame.Rate:SetJustifyH("LEFT")
     frame.Rate:SetWordWrap(false)
     frame.Session = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    frame.Session:SetPoint("BOTTOMLEFT", 10, 9)
+    frame.Session:SetPoint("BOTTOMLEFT", 10, 25)
     frame.Bags = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    frame.Bags:SetPoint("BOTTOMRIGHT", -10, 9)
+    frame.Bags:SetPoint("BOTTOMRIGHT", -10, 25)
+    -- Everything sold to a vendor: per hour on the left, the session's total on the right.
+    frame.VendorTotal = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    frame.VendorTotal:SetPoint("BOTTOMRIGHT", -10, 9)
+    frame.VendorRate = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    frame.VendorRate:SetPoint("BOTTOMLEFT", 10, 9)
+    frame.VendorRate:SetPoint("RIGHT", frame.VendorTotal, "LEFT", -6, 0)
+    frame.VendorRate:SetJustifyH("LEFT")
+    frame.VendorRate:SetWordWrap(false)
 
     frame:SetScript("OnShow", function()
         ticker = C_Timer.NewTicker(TICK, function() Bar:Refresh() end)
@@ -131,10 +146,13 @@ function Bar:Refresh()
     end
     local sources = ns.ItemFilter.Apply(ns.filter, ns.bar.store:Sources(ns.PlayerFullName()), ns.Window.ItemInfo)
     local value = Bar.Value(sources, valueOf)
+    local vendor = Bar.Value(sources, ns.VendorValue)
     local seconds = clock:Seconds()
     local money = function(c) return ns.MoneyText(c, true) end
     frame.Rate:SetText(Bar.Headline(ns.Clock.Rate(value, seconds), value, money))
     frame.Session:SetText(LABEL:format("Session", value > 0 and money(value) or "-"))
+    frame.VendorRate:SetText(LABEL:format("Vendor", Bar.VendorRate(ns.Clock.Rate(vendor, seconds), vendor, money)))
+    frame.VendorTotal:SetText(LABEL:format("Total", vendor > 0 and money(vendor) or "-"))
     local counting = clock:Counting()
     frame.Time:SetText(counting and duration(seconds) or ("|cff999999Paused %s|r"):format(duration(seconds)))
     local free = freeSlots()

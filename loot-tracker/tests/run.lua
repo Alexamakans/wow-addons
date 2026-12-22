@@ -318,5 +318,23 @@ test("bar: headline before loot, in the first minute, then the rate", function()
     eq(B.Headline(7200, 500, money), "7200c |cffccccccper hour|r")
 end)
 
+test("bar: vendor line's rate, or a dash", function()
+    local B = load("Core", "Store", "Clock", "Bar").Bar
+    local money = function(c) return c .. "c" end
+    eq(B.VendorRate(nil, 500, money), "-")
+    eq(B.VendorRate(0, 0, money), "-")
+    eq(B.VendorRate(7200, 500, money), "7200c |cffccccccper hour|r")
+end)
+
+test("vendor value ignores the price settings", function()
+    local n = load("Core", "Store")
+    n.store = n.Store.New({ vendor = { [7] = 30 } })
+    n.settings = { sellSource = "curMed", vendorWhenHigher = false, ahCut = false }
+    AuctionValueAPI = { Price = function() return 500 end }
+    local value, vendor = n.Value("7"), n.VendorValue("7")
+    AuctionValueAPI = nil
+    eq(value, 500); eq(vendor, 30)
+end)
+
 print(("%d passed, %d failed"):format(passed, failures))
 os.exit(failures == 0 and 0 or 1)

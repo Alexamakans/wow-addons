@@ -76,10 +76,12 @@ GOLD PER HOUR
 
 A small bar with what your farming session earns: gold per hour in large
 text, the Session total, how long you've been at it, and how many bag slots
-are free.
+are free. The Vendor line shows the same if you sold every item to a vendor:
+gold per hour, and the session's Total.
 
 - It counts money you took and items you received yourself (not what
   others won), at the window's prices, leaving out what the Filter hides.
+  The Vendor line counts the same money and items, at vendor prices.
 - The clock starts at your first loot after a Reset, so time spent in town
   before you start doesn't lower the rate. Time logged out isn't counted.
 - The pause button stops the clock and the counting, for a break or a trip

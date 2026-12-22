@@ -101,6 +101,9 @@ local function storedVendor(itemKey)
     return price
 end
 
+-- What a merchant pays for one item whatever the price settings, copper or nil.
+ns.VendorValue = storedVendor
+
 -- Value of one item under the sell price settings, copper or nil.
 function ns.Value(itemKey)
     return (ns.Price.Sell(itemKey, ns.settings, storedVendor(itemKey)))
