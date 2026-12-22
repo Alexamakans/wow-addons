@@ -41,22 +41,36 @@ local function duration(seconds)
 end
 
 local LABEL = "|cffffd100%s|r %s"
+local NONE = "|cff999999-|r"
 
--- The big line: the rate, or why there is none yet. money(copper) formats copper.
-function Bar.Headline(rate, value, money)
-    if not value or value <= 0 then return "|cff999999No loot yet|r" end
-    if not rate then return "|cff999999Rate after a minute|r" end
-    return money(rate) .. " |cffccccccper hour|r"
-end
-
--- The vendor line's rate: "-" until there is one.
-function Bar.VendorRate(rate, value, money)
-    if not rate or value <= 0 then return "-" end
-    return money(rate) .. " |cffccccccper hour|r"
+-- A row's two cells, per hour and session total, or why there is none yet. value nil: a
+-- row that doesn't apply. money(copper) formats copper.
+function Bar.Cells(value, seconds, money)
+    if not value or value <= 0 then return NONE, NONE end
+    local rate = ns.Clock.Rate(value, seconds)
+    return rate and money(rate) or "|cff999999after 1m|r", money(value)
 end
 
 local frame, ticker
-local WIDTH, HEIGHT = 300, 68
+local WIDTH, HEIGHT = 300, 80
+local RATE_RIGHT, TOTAL_RIGHT = 185, 290 -- right edges of the two columns
+
+-- Text whose right edge is x from the frame's left, y its middle from the top.
+local function cell(font, x, y, text)
+    local t = frame:CreateFontString(nil, "OVERLAY", font)
+    t:SetPoint("RIGHT", frame, "TOPLEFT", x, y)
+    t:SetJustifyH("RIGHT")
+    if text then t:SetText(text) end
+    return t
+end
+
+-- A labelled row of the table: { Rate, Total }.
+local function tableRow(label, y)
+    local name = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    name:SetPoint("LEFT", frame, "TOPLEFT", 10, y)
+    name:SetText(label)
+    return { Rate = cell("GameFontHighlight", RATE_RIGHT, y), Total = cell("GameFontHighlight", TOTAL_RIGHT, y) }
+end
 
 -- A small icon button with a tooltip, like the stopwatch's.
 local function iconButton(parent, texture, tip, onClick)
@@ -101,24 +115,14 @@ local function create()
     frame.Pause:SetPoint("RIGHT", frame.Reset, "LEFT", 2, 0)
 
     frame.Time = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    frame.Time:SetPoint("RIGHT", frame.Pause, "LEFT", -4, 0)
-    frame.Rate = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    frame.Rate:SetPoint("LEFT", frame, "TOPLEFT", 10, -15)
-    frame.Rate:SetPoint("RIGHT", frame.Time, "LEFT", -6, 0)
-    frame.Rate:SetJustifyH("LEFT")
-    frame.Rate:SetWordWrap(false)
-    frame.Session = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    frame.Session:SetPoint("BOTTOMLEFT", 10, 25)
+    frame.Time:SetPoint("LEFT", frame, "TOPLEFT", 10, -14)
     frame.Bags = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    frame.Bags:SetPoint("BOTTOMRIGHT", -10, 25)
-    -- Everything sold to a vendor: per hour on the left, the session's total on the right.
-    frame.VendorTotal = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    frame.VendorTotal:SetPoint("BOTTOMRIGHT", -10, 9)
-    frame.VendorRate = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    frame.VendorRate:SetPoint("BOTTOMLEFT", 10, 9)
-    frame.VendorRate:SetPoint("RIGHT", frame.VendorTotal, "LEFT", -6, 0)
-    frame.VendorRate:SetJustifyH("LEFT")
-    frame.VendorRate:SetWordWrap(false)
+    frame.Bags:SetPoint("LEFT", frame.Time, "RIGHT", 12, 0)
+
+    cell("GameFontDisableSmall", RATE_RIGHT, -32, "Per hour")
+    cell("GameFontDisableSmall", TOTAL_RIGHT, -32, "Session")
+    frame.Auction = tableRow("Auction", -47)
+    frame.Vendor = tableRow("Vendor", -64)
 
     frame:SetScript("OnShow", function()
         ticker = C_Timer.NewTicker(TICK, function() Bar:Refresh() end)
@@ -145,16 +149,20 @@ function Bar:Refresh()
         return v
     end
     local sources = ns.ItemFilter.Apply(ns.filter, ns.bar.store:Sources(ns.PlayerFullName()), ns.Window.ItemInfo)
-    local value = Bar.Value(sources, valueOf)
-    local vendor = Bar.Value(sources, ns.VendorValue)
     local seconds = clock:Seconds()
     local money = function(c) return ns.MoneyText(c, true) end
-    frame.Rate:SetText(Bar.Headline(ns.Clock.Rate(value, seconds), value, money))
-    frame.Session:SetText(LABEL:format("Session", value > 0 and money(value) or "-"))
-    frame.VendorRate:SetText(LABEL:format("Vendor", Bar.VendorRate(ns.Clock.Rate(vendor, seconds), vendor, money)))
-    frame.VendorTotal:SetText(LABEL:format("Total", vendor > 0 and money(vendor) or "-"))
+    -- Without auction prices the first row would only repeat the vendor's.
+    local auction = ns.HasAuction() and ns.settings.sellSource ~= "vendor" and Bar.Value(sources, valueOf) or nil
+    local function fill(row, value)
+        local rate, total = Bar.Cells(value, seconds, money)
+        row.Rate:SetText(rate)
+        row.Total:SetText(total)
+    end
+    fill(frame.Auction, auction)
+    fill(frame.Vendor, Bar.Value(sources, ns.VendorValue))
     local counting = clock:Counting()
-    frame.Time:SetText(counting and duration(seconds) or ("|cff999999Paused %s|r"):format(duration(seconds)))
+    frame.Time:SetText(LABEL:format("Time", counting and duration(seconds)
+        or ("|cff999999%s, paused|r"):format(duration(seconds))))
     local free = freeSlots()
     local color = Bar.BagColor(free)
     local bags = ("%d free"):format(free)

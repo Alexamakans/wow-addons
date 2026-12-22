@@ -310,20 +310,17 @@ test("bar: bag space colour", function()
     eq(B.BagColor(0), "ff4040"); eq(B.BagColor(1), "ff9900"); eq(B.BagColor(5), "ff9900"); eq(B.BagColor(6), nil)
 end)
 
-test("bar: headline before loot, in the first minute, then the rate", function()
+test("bar: cells before loot, in the first minute, then the rate", function()
     local B = load("Core", "Store", "Clock", "Bar").Bar
     local money = function(c) return c .. "c" end
-    eq(B.Headline(nil, 0, money), "|cff999999No loot yet|r")
-    eq(B.Headline(nil, 500, money), "|cff999999Rate after a minute|r")
-    eq(B.Headline(7200, 500, money), "7200c |cffccccccper hour|r")
-end)
-
-test("bar: vendor line's rate, or a dash", function()
-    local B = load("Core", "Store", "Clock", "Bar").Bar
-    local money = function(c) return c .. "c" end
-    eq(B.VendorRate(nil, 500, money), "-")
-    eq(B.VendorRate(0, 0, money), "-")
-    eq(B.VendorRate(7200, 500, money), "7200c |cffccccccper hour|r")
+    local function is(value, seconds, rate, total)
+        local r, t = B.Cells(value, seconds, money)
+        eq(r, rate); eq(t, total)
+    end
+    is(nil, 3600, "|cff999999-|r", "|cff999999-|r")
+    is(0, 3600, "|cff999999-|r", "|cff999999-|r")
+    is(500, 30, "|cff999999after 1m|r", "500c")
+    is(500, 1800, "1000c", "500c")
 end)
 
 test("vendor value ignores the price settings", function()
