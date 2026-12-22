@@ -537,6 +537,16 @@ test("needs: fromStock also counts stock sent to another character's queue", fun
     eq(r.byChar[C].fromStock[30], 20); eq(r.byChar[B].fromStock[30], 4)
 end)
 
+test("needs: Requests lists own use as keep and sends with what they take from stock", function()
+    local ns = load("Plan", "Needs")
+    local r = needsFor({ stock = { [A] = { [30] = { bags = 10, bank = 5 } }, [B] = { [30] = { bags = 4 } } } })
+    local req = ns.Needs.Requests(r, function(g) return "Name " .. g end)
+    eq(req.keep[A][30].count, 15); eq(req.keep[A][30].reason, "queued for crafting")
+    local s = find(req.sends, { from = B, itemID = 30 })
+    eq(s.to, A); eq(s.toName, "Name " .. A); eq(s.count, 4); eq(s.claim, 4); eq(s.reason, "for crafting")
+    eq(req.keep[B], nil)
+end)
+
 test("needs: alts largest first, bags before bank", function()
     local r = needsFor({ stock = { [B] = { [30] = { bags = 4 } }, [C] = { [30] = { bank = 20 } } } })
     local a = r.byChar[A]

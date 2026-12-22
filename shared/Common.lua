@@ -1164,7 +1164,9 @@ end
 -- in the global ForeverItemRequests. Sources are asked in `order`, lowest first, so a later
 -- one can leave alone what earlier ones claimed (ClaimedBefore).
 --   fn() -> { keep = { [guid] = { [itemID] = { count, reason } } },
---             sends = { { from, to, toName, itemID, count, reason } } }  (GUIDs)
+--             sends = { { from, to, toName, itemID, count, reason, claim } } }  (GUIDs)
+-- claim (optional, default count): how much of the row comes from stock the sender holds
+-- now, when part of it is still to be crafted.
 ns.Requests = {}
 do
     local R = rawget(_G, "ForeverItemRequests")
@@ -1274,7 +1276,7 @@ do
             for guid, items in pairs(res.keep or {}) do
                 for id, k in pairs(items) do add(guid, id, k.count) end
             end
-            for _, row in ipairs(res.sends or {}) do add(row.from, row.itemID, row.count) end
+            for _, row in ipairs(res.sends or {}) do add(row.from, row.itemID, row.claim or row.count) end
         end
         return out
     end

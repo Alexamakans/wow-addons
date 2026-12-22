@@ -112,6 +112,7 @@ function State.Recompute()
         pending = false
         if not ns.queue then return end
         result = compute()
+        ns.Requests.Changed("Craft queue")
         fire()
     end)
 end
@@ -173,6 +174,7 @@ ns.OnRefresh(State.Recompute)
 
 ns.OnLoaded(function()
     api()
+    ns.Requests.Register("Craft queue", 10, function() return ns.Needs.Requests(result, nameOf) end)
     if GlobalInventoryAPI and GlobalInventoryAPI.OnChange then GlobalInventoryAPI.OnChange(State.Recompute) end
     if AuctionValueAPI and AuctionValueAPI.OnChange then AuctionValueAPI.OnChange(State.Recompute) end
     State.Recompute()

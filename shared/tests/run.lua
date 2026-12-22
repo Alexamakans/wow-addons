@@ -381,7 +381,7 @@ test("common: Requests are shared between copies and merged in order", function(
     end)
     a.Requests.Register("Queue", 10, function()
         return { keep = { g1 = { [5] = { count = 1, reason = "queued for crafting" } } },
-            sends = { { from = "g2", to = "g3", toName = "Bo", itemID = 7, count = 4, reason = "for crafting" } } }
+            sends = { { from = "g2", to = "g3", toName = "Bo", itemID = 7, count = 6, claim = 4, reason = "for crafting" } } }
     end)
     local keep = b.Requests.Keep("g1")
     eq(keep[5].count, 3); eq(keep[5].reason, "queued for crafting")

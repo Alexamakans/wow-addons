@@ -202,7 +202,28 @@ end
 -- returns the crafter GUID), holdings(itemID) (GlobalInventoryAPI.Holdings shape), usable(guid),
 -- unit(itemID, n) -> copper|nil (per unit, buying n), costFor(itemID, n) -> copper|nil, available (may be nil),
 -- nameOf(guid). Returns { byChar = { [guid] = { entries, crafts, collect, requests, sends,
--- buys, items, fromBags, fromStock } } }; see the craft queue plan, Task 4, for each row's fields.
+-- buys, items, fromBags, fromStock, ownStock } } }; see the craft queue plan, Task 4, for each row's fields.
+-- The craft queue as an ns.Requests source: what each character's own queue takes from its
+-- own stock (keep), and what it is to mail to other characters' queues (sends; claim is the
+-- part it holds now, the rest it crafts first). nameOf(guid) -> "First Last".
+function Needs.Requests(result, nameOf)
+    local keep, sends = {}, {}
+    for guid, c in pairs(result and result.byChar or {}) do
+        for id, n in pairs(c.ownStock or {}) do
+            if n > 0 then
+                keep[guid] = keep[guid] or {}
+                keep[guid][id] = { count = n, reason = "queued for crafting" }
+            end
+        end
+        for _, s in ipairs(c.sends or {}) do
+            sends[#sends + 1] = { from = guid, to = s.to, toName = nameOf(s.to), itemID = s.itemID,
+                count = s.count, claim = s.bags + s.bank + s.mail, reason = "for crafting",
+                bags = s.bags, bank = s.bank, mail = s.mail }
+        end
+    end
+    return { keep = keep, sends = sends }
+end
+
 function Needs.Compute(input)
     -- Pass 1 guesses each owner's share from its own stock alone; a first pass 2 shows what
     -- it really takes once alts supply some of it (say, an intermediate), and the final walk
@@ -216,6 +237,8 @@ function Needs.Compute(input)
     -- plus what it is to send to other characters' queues.
     for guid, c in pairs(byChar) do
         c.fromStock = took[guid] or {}
+        c.ownStock = {}
+        for id, n in pairs(c.fromStock) do c.ownStock[id] = n end
         for _, s in ipairs(c.sends) do
             c.fromStock[s.itemID] = (c.fromStock[s.itemID] or 0) + s.bags + s.bank + s.mail
         end
