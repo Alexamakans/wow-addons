@@ -37,8 +37,8 @@ what the cheapest one costs, what disenchanting it is expected to give, and
 the difference. Worst and Best are the profit from the poorest and the
 richest disenchant it can give.
 
-- Only items your Enchanting skill can disenchant are listed. Tick Show
-  all to see everything (to buy for another character, say).
+- Items of every level are listed: any enchanter can disenchant them,
+  whatever their Enchanting skill.
 - Click the Profit, ROI, Worst or Best heading to sort by it. Worst puts
   the safest buys first. ROI is the profit as a
   share of the price: +50% means you get back what you paid and half again.
@@ -77,7 +77,6 @@ Esc > Options > AddOns > DisenchantValue:
 - Compare with: what disenchanting is weighed against. The item's sell
   price (the default, worked out with the sell options below), its vendor
   price, or nothing.
-- Disenchant tab: show all: the same as the tab's Show all tick.
 - Disenchant tag: the ItemTags tag the Disenchant macro and key use.
 - Sell price: where prices come from (Vendor, or Now / 7d low, median or
   high), whether the vendor price is used when higher, and whether the

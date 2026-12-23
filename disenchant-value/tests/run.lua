@@ -18,7 +18,7 @@ local function load(...)
     return ns
 end
 
-local ns = load("Core", "Odds", "Data", "Skill", "Profit")
+local ns = load("Core", "Odds", "Data", "Profit")
 
 local GREEN_BLUE = { 5, 16, 21, 26, 31, 36, 41, 46, 51, 56, 61 }
 local PURPLE = { 40, 46, 51, 56, 61 }
@@ -216,38 +216,6 @@ test("compare gives the difference or nil", function()
     eq(ns.Compare(100, nil), nil)
 end)
 
-test("skill: thresholds by bracket", function()
-    for id in pairs(ns.DE_BRACKETS) do assert(ns.SkillFor(id), "no skill for bracket " .. id) end
-    eq(ns.SkillFor(4), 1)     -- armor uncommon 5-15
-    eq(ns.SkillFor(338), 25)  -- weapon rare 5-15
-    eq(ns.SkillFor(9), 25)    -- armor rare 21-25
-    eq(ns.SkillFor(44), 200)  -- armor rare 56-60
-    eq(ns.SkillFor(50), 225)  -- armor rare 61-99
-    eq(ns.SkillFor(38), 100)  -- armor epic 40-45
-    eq(ns.SkillFor(48), 200)  -- armor epic 56-60
-    eq(ns.SkillFor(99999), nil)
-end)
-
-test("skill: can disenchant", function()
-    eq(ns.CanDisenchant(44, 199), false)
-    eq(ns.CanDisenchant(44, 200), true)
-    eq(ns.CanDisenchant(44, nil), false)
-    eq(ns.CanDisenchant(99999, 300), false)
-end)
-
-test("skill: enchanting rank", function()
-    GetProfessions = function() return 1, 2 end
-    GetProfessionInfo = function(i)
-        if i == 1 then return "Mining", nil, 120, 150, nil, nil, 186 end
-        return "Enchanting", nil, 210, 225, nil, nil, 333
-    end
-    eq(ns.EnchantingRank(), 210)
-    GetProfessions = function() end
-    eq(ns.EnchantingRank(), nil)
-    GetProfessions, GetProfessionInfo = nil, nil
-    eq(ns.EnchantingRank(), nil)
-end)
-
 local function keysOf(rows)
     local out = {}
     for _, r in ipairs(rows) do out[#out + 1] = r.key end
@@ -259,17 +227,17 @@ test("profit: rows by profit, suffixed keys kept apart", function()
     local costs = { ["900001"] = 100, ["900001:7"] = 50 }
     local function costOf(k) return costs[k] end
     local function valueOf(b) eq(b, 4); return 120, false end
-    local rows = ns.ProfitRows({ "900001", "900001:7", "12345" }, costOf, valueOf, 300, false)
+    local rows = ns.ProfitRows({ "900001", "900001:7", "12345" }, costOf, valueOf)
     eq(keysOf(rows), "900001:7,900001")
     eq(rows[1].profit, 70); eq(rows[1].itemID, 900001); eq(rows[1].bracket, 4)
     eq(rows[1].cost, 50); eq(rows[1].value, 120); eq(rows[1].partial, false)
     eq(rows[2].profit, 20)
     costs["900001"] = 200
-    eq(keysOf(ns.ProfitRows({ "900001" }, costOf, valueOf, 300, false)), "")
+    eq(keysOf(ns.ProfitRows({ "900001" }, costOf, valueOf)), "")
     costs["900001"] = 120 -- profit 0 is not listed
-    eq(keysOf(ns.ProfitRows({ "900001" }, costOf, valueOf, 300, false)), "")
+    eq(keysOf(ns.ProfitRows({ "900001" }, costOf, valueOf)), "")
     costs["900001"] = nil
-    eq(keysOf(ns.ProfitRows({ "900001" }, costOf, valueOf, 300, false)), "")
+    eq(keysOf(ns.ProfitRows({ "900001" }, costOf, valueOf)), "")
     ns.DE_ITEMS[900001] = nil
 end)
 
@@ -283,8 +251,8 @@ test("profit: ROI order puts the best return per copper first", function()
     local function valueOf() return values[current], false end
     local function cost(k) current = k; return costOf(k) end
     local keys = { "900001", "900002" }
-    eq(keysOf(ns.ProfitRows(keys, cost, valueOf, 300, false)), "900001,900002")
-    local rows = ns.ProfitRows(keys, cost, valueOf, 300, false, "roi")
+    eq(keysOf(ns.ProfitRows(keys, cost, valueOf)), "900001,900002")
+    local rows = ns.ProfitRows(keys, cost, valueOf, "roi")
     eq(keysOf(rows), "900002,900001")
     eq(rows[1].roi, 2); eq(rows[2].roi, 0.5)
     ns.DE_ITEMS[900001], ns.DE_ITEMS[900002] = nil, nil
@@ -300,9 +268,9 @@ test("profit: worst and best orders, unknown last", function()
     local function cost(k) current = k; return 100 end
     local function valueOf() return unpack(vals[current]) end
     local keys = { "900001", "900002", "900003" }
-    eq(keysOf(ns.ProfitRows(keys, cost, valueOf, 300, false, "worst")), "900002,900001,900003")
-    eq(keysOf(ns.ProfitRows(keys, cost, valueOf, 300, false, "best")), "900001,900002,900003")
-    eq(keysOf(ns.ProfitRows(keys, cost, valueOf, 300, false, "nonsense")), "900003,900001,900002")
+    eq(keysOf(ns.ProfitRows(keys, cost, valueOf, "worst")), "900002,900001,900003")
+    eq(keysOf(ns.ProfitRows(keys, cost, valueOf, "best")), "900001,900002,900003")
+    eq(keysOf(ns.ProfitRows(keys, cost, valueOf, "nonsense")), "900003,900001,900002")
     ns.DE_ITEMS[900001], ns.DE_ITEMS[900002], ns.DE_ITEMS[900003] = nil, nil, nil
 end)
 
@@ -333,23 +301,12 @@ end)
 test("profit: unknown value dropped, partial carried", function()
     ns.DE_ITEMS[900001] = 4
     local function costOf() return 10 end
-    eq(#ns.ProfitRows({ "900001" }, costOf, function() return nil end, 300, false), 0)
-    local rows = ns.ProfitRows({ "900001" }, costOf, function() return 50, true end, 300, false)
+    eq(#ns.ProfitRows({ "900001" }, costOf, function() return nil end), 0)
+    local rows = ns.ProfitRows({ "900001" }, costOf, function() return 50, true end)
     eq(rows[1].partial, true)
     eq(rows[1].worst, nil); eq(rows[1].best, nil)
-    rows = ns.ProfitRows({ "900001" }, costOf, function() return 50, false, 5, 90 end, 300, false)
+    rows = ns.ProfitRows({ "900001" }, costOf, function() return 50, false, 5, 90 end)
     eq(rows[1].worst, -5); eq(rows[1].best, 80)
-    ns.DE_ITEMS[900001] = nil
-end)
-
-test("profit: skill filter and show all", function()
-    ns.DE_ITEMS[900001] = 44 -- needs 200
-    local function costOf() return 10 end
-    local function valueOf() return 50 end
-    eq(#ns.ProfitRows({ "900001" }, costOf, valueOf, nil, false), 0)
-    eq(#ns.ProfitRows({ "900001" }, costOf, valueOf, 199, false), 0)
-    eq(#ns.ProfitRows({ "900001" }, costOf, valueOf, 200, false), 1)
-    eq(#ns.ProfitRows({ "900001" }, costOf, valueOf, nil, true), 1)
     ns.DE_ITEMS[900001] = nil
 end)
 

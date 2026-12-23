@@ -44,14 +44,14 @@ local SORTS = { profit = byProfit, roi = byROI, worst = byField("worst"), best =
 -- (roi = profit / cost) first, "worst" the highest worst-case profit first, "best" the
 -- highest best-case profit first. costOf(key) and valueOf(bracketID) give copper or nil
 -- (valueOf also whether the value is partial, and the least and most one disenchant gives,
--- which make worst and best: the least and most profit, nil when unknown). Without
--- showAll, only brackets rank can disenchant are listed.
-function ns.ProfitRows(keys, costOf, valueOf, rank, showAll, sortBy)
+-- which make worst and best: the least and most profit, nil when unknown). No Enchanting
+-- skill check: Forever lets any enchanter disenchant any item (docs/forever-notes.md).
+function ns.ProfitRows(keys, costOf, valueOf, sortBy)
     local rows = {}
     for _, key in ipairs(keys) do
         local itemID = tonumber(key:match("^%d+"))
         local bracket = itemID and ns.BracketOf(itemID)
-        if bracket and (showAll or ns.CanDisenchant(bracket, rank)) then
+        if bracket then
             local cost = costOf(key)
             local value, partial, lo, hi = nil, nil, nil, nil
             if cost then value, partial, lo, hi = valueOf(bracket) end

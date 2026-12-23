@@ -21,8 +21,6 @@ ns.OnLoaded(function()
         "List each material under the value: its chance, amount and price, and whether the odds are Classic estimates or yours.")
     o:Dropdown("compareWith", "Compare with", ns.COMPARE_CHOICES,
         "Show how much more or less disenchanting gives than the item itself: green for profit, red for loss. Item's sell price uses the sell options below, like the Value line.")
-    o:Checkbox("deShowAll", "Disenchant tab: show all",
-        "List items your Enchanting skill is too low for too, at the auction house's Disenchant tab.")
     o:Dropdown("disenchantTag", "Disenchant tag", function() return ns.TagSetting.Choices("DE") end,
         "The ItemTags tag whose items the Disenchant macro and key disenchant, one per press: "
             .. "/click DisenchantValueNext, or Key Bindings > AddOns > Disenchant next tagged item."

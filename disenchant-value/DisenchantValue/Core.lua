@@ -13,7 +13,6 @@ ns.DEFAULTS = {
     learnMin = 10,           -- your own disenchants replace Classic odds from this many
     compareWith = "value",   -- ns.COMPARE_CHOICES: what the disenchant value is weighed against
     deSort = "profit",       -- auction house Disenchant tab order: "profit", "roi", "worst" or "best"
-    deShowAll = false,       -- auction house Disenchant tab: also list what your skill can't disenchant
     disenchantTag = 0,       -- ItemTags tag for the Disenchant button (ns.TagSetting: 0 = named "DE", -1 = none)
 }
 

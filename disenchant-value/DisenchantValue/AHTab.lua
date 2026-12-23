@@ -15,7 +15,7 @@ local ROW_H, AUCTION_H = 20, 20
 local SEARCH_TIMEOUT, BUY_TIMEOUT = 5, 5
 local TIME_LEFT = { [0] = "Short", [1] = "Medium", [2] = "Long", [3] = "Very long" }
 
-local tab, page, listBox, auctionBox, buyButton, showAllBox, footer, emptyText, auctionText, auctionsTitle
+local tab, page, listBox, auctionBox, buyButton, footer, emptyText, auctionText, auctionsTitle
 local refreshButton
 local rows = {}         -- the profit rows shown
 local neutral = false   -- the open auction house is a neutral one
@@ -59,8 +59,7 @@ local function buildRows()
         end
         return v[1], v[2], v[3], v[4]
     end
-    return ns.ProfitRows(keys or {}, costOf, valueOf, ns.EnchantingRank(), ns.settings.deShowAll,
-        ns.settings.deSort)
+    return ns.ProfitRows(keys or {}, costOf, valueOf, ns.settings.deSort)
 end
 
 -- The page ----------------------------------------------------------------------------
@@ -114,9 +113,7 @@ function redraw()
     else
         footer:SetText(("%d items, scan %s"):format(#rows, ns.Ago(time() - scan, true)))
     end
-    if #rows == 0 and not ns.settings.deShowAll and not ns.EnchantingRank() then
-        emptyText:SetText("Your character doesn't know Enchanting. Tick Show all to list everything.")
-    elseif #rows == 0 and scan then
+    if #rows == 0 and scan then
         emptyText:SetText("Nothing listed is worth more disenchanted than it costs.")
     else
         emptyText:SetText("")
@@ -613,7 +610,7 @@ local function build()
     page:EnableMouse(true)
     page:Hide()
 
-    -- Bottom row, beside Blizzard's money frame: Show all, the footer, Buy.
+    -- Bottom row, beside Blizzard's money frame: the footer, Refresh, Buy.
     buyButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
     buyButton:SetSize(240, 22)
     buyButton:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -642,27 +639,8 @@ local function build()
     end)
     refreshButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    showAllBox = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
-    showAllBox:SetSize(24, 24)
-    showAllBox:SetPoint("BOTTOMLEFT", 172, 0) -- right of the money frame
-    showAllBox.label = showAllBox:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    showAllBox.label:SetText("Show all")
-    showAllBox.label:SetPoint("LEFT", showAllBox, "RIGHT", 2, 0)
-    showAllBox:SetHitRectInsets(0, -((tonumber(showAllBox.label:GetStringWidth()) or 50) + 4), 0, 0)
-    showAllBox:SetScript("OnClick", function(self)
-        ns.settings.deShowAll = self:GetChecked() and true or false
-        redraw()
-    end)
-    showAllBox:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Show all")
-        GameTooltip:AddLine("Also list items your Enchanting skill is too low for (unticked: only what this character can disenchant).", 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    showAllBox:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
     footer = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    footer:SetPoint("LEFT", showAllBox, "RIGHT", 70, 0)
+    footer:SetPoint("LEFT", page, "BOTTOMLEFT", 176, 12) -- right of the money frame
     footer:SetPoint("RIGHT", refreshButton, "LEFT", -8, 0)
     footer:SetJustifyH("LEFT")
 
@@ -723,7 +701,6 @@ local function build()
     PanelTemplates_DeselectTab(tab)
     tab:SetScript("OnClick", function()
         PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
-        showAllBox:SetChecked(ns.settings.deShowAll)
         showPage()
     end)
 
@@ -766,5 +743,4 @@ ns.On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(auctionID)
     if pending and (auctionID == nil or auctionID == pending) then purchaseDone() end
 end)
 ns.On("AUCTION_HOUSE_SHOW_ERROR", purchaseDone)
-ns.On("SKILL_LINES_CHANGED", function() redraw() end)
 ns.On("PLAYER_MONEY", function() if page and page:IsShown() then updateBuy() end end)
