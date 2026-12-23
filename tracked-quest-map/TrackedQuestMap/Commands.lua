@@ -7,6 +7,7 @@ local function help()
         "/qm toggle || on || off — only show tracked quests on the world map",
         "/qm zoomed — quest markers on the continent and world maps on or off",
         "/qm options — open the options window",
+        "/way [zone] 45.2 63.8 — put the map pin at coordinates (/way clear removes it)",
     })
 end
 

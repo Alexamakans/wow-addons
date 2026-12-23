@@ -11,7 +11,7 @@ Link or copy the `TrackedQuestMap` folder into `_forever_/Interface/AddOns/`, th
 ## Tests
 
 ```sh
-luajit tests/run.lua   # the filter, toggles and zoomed-out markers against a stubbed world map
+luajit tests/run.lua   # the filter, toggles, zoomed-out markers and /way against a stubbed world map
 ```
 
 ## Detailed behaviour
@@ -36,6 +36,10 @@ A post-hook on the provider's `RemoveAllData` (first thing in every refresh) rem
 - The shaded objective areas already only show for the quest you're following, selected or hovering, so they're left alone. They never show on zoomed-out maps.
 - Quest givers ("!") aren't quests you've accepted, so they still show.
 
+### /way
+
+`Way.lua`. `/way [zone] x y` sets the game's own user waypoint and super-tracks it (the arrow). Without a zone it uses the shown world map, else the player's zone. A zone is matched by name with `ns.FuzzyScore` (letters-in-order matches are refused, apostrophes don't matter) or given as `#<map ID>`. `45.2,63.8`, `45,2 63,8` and brackets work, and text after the coordinates is ignored. A map that refuses pins hands it up to its parent map, as in VendorFinder. `/way clear` removes the pin. Chat only shows errors. TomTom also uses `/way`: with both on, only one of them gets it.
+
 ### Turning things on and off
 
 On the world map: open the filter menu (the dropdown at the top right of the map) and tick **Quests on zoomed-out maps** or **Only tracked quests** at the bottom. If this client's map has no filter menu, the addon puts an **Only tracked quests** checkbox in the map's top right corner instead (the other setting is then only in the options).
@@ -46,3 +50,4 @@ Also in Esc → Options → AddOns → **QuestMap**, or with `/qm toggle` and `/
 
 - Whether `GetQuestsOnMap(zoneID)` gives quests outside the player's current zone, and whether `GetMapChildrenInfo` / `GetMapRectOnMap` place the zones on Forever's continent and world maps.
 - Pins added from addon code through the provider's `AddQuest`: no taint errors (clicking a marker to follow its quest, the map in combat). The combined template: that `CreateFrame` accepts it from the map's pool, and that the "Interface action failed" warning is gone.
+- `/way`: the pin and arrow, a zone by name (that `GetMapChildrenInfo` from the top map lists every zone), a city whose map refuses pins, and `/way clear`.

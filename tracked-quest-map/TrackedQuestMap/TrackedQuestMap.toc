@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: QuestMap
-## Notes: Quest markers on the zoomed-out world maps, and optionally only for the quests you track.
+## Notes: Quest markers on the zoomed-out world maps, and optionally only for the quests you track. /way puts a pin at coordinates.
 ## Author: Alexamakans
 ## Version: 0.2.0
 ## SavedVariables: TrackedQuestMapSettings
@@ -10,4 +10,5 @@ Core.lua
 Map.lua
 Pin.xml
 Options.lua
+Way.lua
 Commands.lua

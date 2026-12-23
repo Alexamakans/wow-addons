@@ -289,5 +289,51 @@ test("one quest in two overlapping zones gets one marker", function()
     eq(shown(), "1 2 3")
 end)
 
+test("/way reads coordinates with and without a zone", function()
+    setup()
+    _G.SlashCmdList = _G.SlashCmdList or {}
+    assert(loadfile("TrackedQuestMap/Way.lua"))("TrackedQuestMap", ns)
+    local function parsed(msg)
+        local zone, x, y = ns.Way.Parse(msg)
+        return zone and ("%s|%g|%g"):format(zone, x, y) or "none"
+    end
+    eq(parsed("45.2 63.8"), "|45.2|63.8")
+    eq(parsed("45.2,63.8"), "|45.2|63.8")
+    eq(parsed("(45, 63)"), "|45|63")
+    eq(parsed("45,2 63,8"), "|45.2|63.8")
+    eq(parsed("Stranglethorn Vale 45.2, 63.8 the cave"), "Stranglethorn Vale|45.2|63.8")
+    eq(parsed("#1436 45 63"), "#1436|45|63")
+    eq(parsed("45"), "none")
+    eq(parsed("450 63"), "none")
+    eq(parsed("Westfall"), "none")
+end)
+
+test("/way finds zones by name, and pins the parent of a map that refuses pins", function()
+    setup()
+    assert(loadfile("TrackedQuestMap/Way.lua"))("TrackedQuestMap", ns)
+    local maps = { [1] = { parentMapID = 0 }, [2] = { parentMapID = 1 }, [10] = { parentMapID = 2 } }
+    C_Map.GetFallbackWorldMapID = function() return 2 end
+    C_Map.GetMapInfo = function(id) return maps[id] end
+    C_Map.GetMapChildrenInfo = function(id)
+        eq(id, 1, "searches from the top map")
+        return { { mapID = 10, name = "Stormwind City" }, { mapID = 11, name = "Un'Goro Crater" } }
+    end
+    eq(ns.Way.FindZone("stormwind"), 10)
+    eq(ns.Way.FindZone("ungoro"), 11)
+    eq(ns.Way.FindZone("#10"), 10)
+    eq(ns.Way.FindZone("swc"), nil)
+
+    local pin
+    _G.CreateVector2D = function(x, y) return { x = x, y = y, GetXY = function() return x, y end } end
+    _G.UiMapPoint = { CreateFromCoordinates = function(m, x, y) return ("%d@%g,%g"):format(m, x, y) end }
+    C_SuperTrack.SetSuperTrackedUserWaypoint = function() end
+    C_Map.SetUserWaypoint = function(p) pin = p end
+    C_Map.CanSetUserWaypointOnMap = function(id) return id == 2 end
+    C_Map.GetWorldPosFromMapPos = function(_, p) return 0, CreateVector2D(p.x * 100, p.y * 100) end
+    C_Map.GetMapPosFromWorldPos = function(_, w) return 2, CreateVector2D(w.x / 200, w.y / 200) end
+    eq(ns.Way.Set(10, 50, 20), true)
+    eq(pin, "2@0.25,0.1")
+end)
+
 realPrint(("%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)
