@@ -32,6 +32,7 @@ The zip's `INSTALL.txt` walks through this in more detail. Settings are under Es
 | ItemLock | Locks items so a vendor right-click can't sell them | - | - |
 | ItemTags | Tag items (Crafting, Vendor, AH...) and see the tag as a coloured border in your bags | - | - |
 | KillOnSight | Kill-on-sight lists you can share, with a nameplate and sound warning | - | - |
+| LeashList | A movable list of the mobs chasing you, with a countdown to when each gives up | - | - |
 | LootTracker | Drop counts, chances and value per mob, chest, herb or fishing spot | - | AuctionValue (auction prices) |
 | MailStash | Mails everything a character isn't using to your bank alt | - | CraftPlanner (keeps and mails craft reagents) |
 | MouseTooltip | Tooltips appear at the mouse instead of the corner | - | - |

@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: LeashList
+## Notes: A movable list of the mobs chasing you, with a countdown to when each should give up.
+## Author: Alexamakans
+## Version: 0.1.0
+## SavedVariables: LeashListSettings
+
+Common.lua
+Core.lua
+Leash.lua
+List.lua
+Track.lua
+Options.lua
+Commands.lua
