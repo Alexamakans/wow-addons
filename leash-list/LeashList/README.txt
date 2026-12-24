@@ -5,8 +5,7 @@ A list of the mobs chasing you, with about how many seconds until each one
 gives up and runs home. The mob with the most time left is on top, so the
 first number is how long you still have to run.
 
-- The number goes from green (10 seconds or more) through yellow (5) to red
-  (about to give up).
+- The number is green from 10 seconds, orange from 6 and red below that.
 - A dimmed mob is out of nameplate range. It stays until its time runs out.
 - A mob still on you at 0 stays there: the estimate was too short.
 - Hidden when nothing is chasing you, and off in dungeons, raids and

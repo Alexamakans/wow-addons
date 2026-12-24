@@ -6,8 +6,8 @@ local List = {}
 ns.List = List
 
 local SAMPLE = {
-    { name = "Defias Bandit", seconds = 9.4, visible = true },
-    { name = "Defias Mage", seconds = 5.2, visible = true },
+    { name = "Defias Bandit", seconds = 10.4, visible = true },
+    { name = "Defias Mage", seconds = 7.2, visible = true },
     { name = "Young Wolf", seconds = 1.8, visible = false },
 }
 local PADDING = 4
@@ -16,10 +16,11 @@ local frame, background
 local rows, current = {}, {}
 local editing = false
 
--- Green with 10 seconds or more left, through yellow at 5, to red at 0.
-function List.Color(seconds)
-    local part = math.min(seconds, 10) / 5
-    return math.min(2 - part, 1), math.min(part, 1), 0.1
+-- Green from 10 seconds, orange from 6, red below.
+local function color(seconds)
+    if seconds >= 10 then return 0.2, 1, 0.2 end
+    if seconds >= 6 then return 1, 0.6, 0 end
+    return 1, 0.2, 0.2
 end
 
 local function text(justify)
@@ -60,7 +61,7 @@ local function paint()
             local alpha = data.visible and 1 or 0.5
             row.name:SetText(data.name)
             row.seconds:SetText(("%.1f"):format(data.seconds))
-            row.seconds:SetTextColor(List.Color(data.seconds))
+            row.seconds:SetTextColor(color(data.seconds))
             row.name:SetAlpha(alpha)
             row.seconds:SetAlpha(alpha)
         end
