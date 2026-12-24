@@ -91,9 +91,11 @@ test("rows: longest first, same-named mobs apart, equal seconds in joining order
     mob(1, "Wolf"); mob(2, "Boss", { level = 60 }); mob(3, "Wolf")
     eq(seen(), "Boss15 Wolf11 Wolf11")
     now = 104.5
-    eq(seen(), "Boss11 Wolf7 Wolf7", "rounded up")
+    eq(seen(), "Boss10.5 Wolf6.5 Wolf6.5", "tenths")
+    now = 104.54
+    eq(seen(), "Boss10.5 Wolf6.5 Wolf6.5", "rounded up")
     ns.settings.maxRows = 1
-    eq(seen(), "Boss11")
+    eq(seen(), "Boss10.5")
 end)
 
 test("a hit restarts the mob and its pack, seen as target too, but not another pull", function()

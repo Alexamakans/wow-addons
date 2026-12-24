@@ -15,7 +15,7 @@ luajit tests/run.lua   # leash timing, and tracking on simulated nameplates
 ## Files
 
 - `Leash.lua`: timing rules and the list of mobs, no game calls.
-- `Track.lua`: reads nameplates every 0.2 s in combat, and `UNIT_COMBAT`, `UNIT_DIED` and your casts.
+- `Track.lua`: reads nameplates every 0.1 s in combat, and `UNIT_COMBAT`, `UNIT_DIED` and your casts.
 - `List.lua`: the frame, with samples in Edit Mode.
 
 ## Untested in game

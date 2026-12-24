@@ -88,7 +88,7 @@ function Leash:Clear() self.mobs, self.lastJoin = {}, nil end
 function Leash:Rows(now, max)
     local rows = {}
     for guid, mob in pairs(self.mobs) do
-        local seconds = math.max(0, math.ceil(mob.expires - now))
+        local seconds = math.max(0, math.ceil((mob.expires - now) * 10 - 0.001) / 10) -- tenths
         if seconds == 0 and not mob.visible then
             self.mobs[guid] = nil
         else

@@ -6,9 +6,9 @@ local List = {}
 ns.List = List
 
 local SAMPLE = {
-    { name = "Defias Bandit", seconds = 9, visible = true },
-    { name = "Defias Mage", seconds = 5, visible = true },
-    { name = "Young Wolf", seconds = 2, visible = false },
+    { name = "Defias Bandit", seconds = 9.4, visible = true },
+    { name = "Defias Mage", seconds = 5.2, visible = true },
+    { name = "Young Wolf", seconds = 1.8, visible = false },
 }
 local PADDING = 4
 
@@ -16,10 +16,10 @@ local frame, background
 local rows, current = {}, {}
 local editing = false
 
-local function color(seconds)
-    if seconds <= 2 then return 0.3, 1, 0.3 end
-    if seconds <= 5 then return 1, 0.82, 0 end
-    return 1, 1, 1
+-- Red with 10 seconds or more left, through yellow at 5, to green at 0.
+function List.Color(seconds)
+    local part = math.min(seconds, 10) / 5
+    return math.min(part, 1), math.min(2 - part, 1), 0.1
 end
 
 local function text(justify)
@@ -43,9 +43,9 @@ local function placeRow(i)
         t:ClearAllPoints()
     end
     row.seconds:SetPoint("TOPRIGHT", -PADDING, y)
-    row.seconds:SetWidth(size * 2)
+    row.seconds:SetWidth(size * 3)
     row.name:SetPoint("TOPLEFT", PADDING, y)
-    row.name:SetPoint("TOPRIGHT", -PADDING - size * 2, y)
+    row.name:SetPoint("TOPRIGHT", -PADDING - size * 3, y)
     return row
 end
 
@@ -59,8 +59,8 @@ local function paint()
         if data then
             local alpha = data.visible and 1 or 0.5
             row.name:SetText(data.name)
-            row.seconds:SetText(data.seconds)
-            row.seconds:SetTextColor(color(data.seconds))
+            row.seconds:SetText(("%.1f"):format(data.seconds))
+            row.seconds:SetTextColor(List.Color(data.seconds))
             row.name:SetAlpha(alpha)
             row.seconds:SetAlpha(alpha)
         end
@@ -78,7 +78,7 @@ end
 -- After a setting changed.
 function List.Layout()
     if not frame then return end
-    frame:SetSize(ns.settings.textSize * 13, ns.settings.maxRows * rowHeight() + PADDING * 2)
+    frame:SetSize(ns.settings.textSize * 14, ns.settings.maxRows * rowHeight() + PADDING * 2)
     for i = 1, #rows do placeRow(i) end
     frame:SetShown(ns.settings.enabled)
     paint()

@@ -3,7 +3,7 @@ local _, ns = ...
 local Track = {}
 ns.Track = Track
 
-local TICK = 0.2
+local TICK = 0.1
 local list = ns.Leash.New()
 local ticker, lastCast
 
