@@ -26,7 +26,7 @@ A fixed list on screen of the mobs chasing you, each with an estimated countdown
     Young Wolf      1.8
 
 - Most time left on top, so the top row says how long to keep running. Ties keep the order the mobs joined, so rows don't jump.
-- One decimal. Coloured smoothly from red (10 s or more) through yellow (5 s) to green (0). (Changed by the user after the first build.)
+- One decimal. Coloured smoothly from green (10 s or more) through yellow (5 s) to red (0). (Changed by the user after the first build.)
 - A mob without a nameplate (out of range) stays, dimmed, until its time runs out.
 - A visible mob that is still on you at 0 stays, showing 0: the estimate was short.
 - Moved in Edit Mode through `ns.EditMode.Add`. Hidden when nothing is chasing you.

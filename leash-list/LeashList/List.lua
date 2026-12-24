@@ -16,10 +16,10 @@ local frame, background
 local rows, current = {}, {}
 local editing = false
 
--- Red with 10 seconds or more left, through yellow at 5, to green at 0.
+-- Green with 10 seconds or more left, through yellow at 5, to red at 0.
 function List.Color(seconds)
     local part = math.min(seconds, 10) / 5
-    return math.min(part, 1), math.min(2 - part, 1), 0.1
+    return math.min(2 - part, 1), math.min(part, 1), 0.1
 end
 
 local function text(justify)
